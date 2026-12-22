@@ -1,4 +1,4 @@
-const CACHE_NAME = "vibe-digital-shell-v1";
+const CACHE_NAME = "vibe-digital-shell-v2";
 const APP_SHELL = [
   "/",
   "/index.html",
@@ -7,6 +7,8 @@ const APP_SHELL = [
   "/portal-config.js",
   "/manifest.webmanifest",
   "/assets/vibe-mark.png",
+  "/assets/vibe-app-icon-192.png",
+  "/assets/vibe-app-icon-512.png",
   "/assets/vibe-app-icon.svg"
 ];
 
