@@ -35,10 +35,10 @@ function showApp(){
  $('welcomeTitle').textContent=isAdmin?'Olá, Jorge.':'Olá, '+(user.user_metadata?.full_name||'vamos a isso')+'.';
  $('welcomeText').textContent=isAdmin?'Aqui está a visão geral da Vibe Digital.':'Aqui tens tudo o que precisas para acompanhar o teu projeto.';
  $('today').textContent=new Intl.DateTimeFormat('pt-PT',{dateStyle:'full'}).format(new Date());
- renderNav();const globalSearch=$('globalClientSearch');if(globalSearch&&!globalSearch.dataset.bound){globalSearch.dataset.bound='1';globalSearch.addEventListener('input',()=>{openView('clients');renderClients()})}loadData();startLiveUpdates();
+ renderNav();const requestedPanel=new URLSearchParams(window.location.search).get('view');if(!isAdmin&&requestedPanel==='notifications')openView('notifications');const globalSearch=$('globalClientSearch');if(globalSearch&&!globalSearch.dataset.bound){globalSearch.dataset.bound='1';globalSearch.addEventListener('input',()=>{openView('clients');renderClients()})}loadData();startLiveUpdates();
 }
 function renderNav(){const nav=navItems(),html=nav.map(([id,ico,label],i)=>'<button class="side-link '+(i===0?'active':'')+'" data-view="'+id+'"><span>'+ico+'</span>'+label+'</button>').join('');$('sideNav').innerHTML=html;$('mobileNav').innerHTML=html;document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>openView(b.dataset.view))}
-function openView(id){document.querySelectorAll('.section-view').forEach(v=>v.classList.remove('active'));$('view-'+id)?.classList.add('active');document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===id));if(id==='deliveries'&&typeof renderDeliveryClients==='function')renderDeliveryClients();}
+function openView(id){document.querySelectorAll('.section-view').forEach(v=>v.classList.remove('active'));$('view-'+id)?.classList.add('active');document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===id));if(id==='deliveries'&&typeof renderDeliveryClients==='function')renderDeliveryClients();if(id==='notifications'&&!isAdmin)refreshPushButton();}
 function statusTag(status){let c=status==='Concluído'||status==='Aprovado'||status==='Publicado'?'':status==='A aguardar cliente'||status==='Em revisão'||status==='Novo'?'orange':'blue';return '<span class="tag '+c+'">'+escapeHtml(status||'Em preparação')+'</span>'}
 async function loadData(){
  if(!supabase)return;
@@ -367,6 +367,7 @@ $('projectMaterialsUploadBtn').onclick=async()=>{
   const {error}=await supabase.storage.from(BUCKET).upload(path,file,{upsert:false,contentType:file.type||'application/octet-stream'});
   if(error){say('projectMaterialsStatus','Erro ao enviar '+file.name+': '+error.message);btn.disabled=false;btn.textContent='Enviar materiais';return}
   await supabase.rpc('log_vibe_file_upload',{p_client_id:project.client_id,p_file_path:path});
+  await sendProjectNotification(project,path);
  }
  btn.disabled=false;btn.textContent='Enviar materiais';input.value='';
  say('projectMaterialsStatus','Materiais enviados com sucesso.');
@@ -437,6 +438,7 @@ $('sendDeliveryBtn').onclick=async()=>{
    if(error)throw new Error('Erro ao enviar '+file.name+': '+error.message);
    uploaded++;
    try{await supabase.rpc('log_vibe_file_upload',{p_client_id:project.client_id,p_file_path:path});}catch(_){}
+   await sendProjectNotification(project,path);
   }
   input.value='';
   say('deliveryStatus',uploaded+' ficheiro(s) enviado(s) para '+project.title+'. O cliente já os pode consultar em Projetos → Ver materiais.');
@@ -479,6 +481,93 @@ function startLiveUpdates(){
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)loadData()});
   window.addEventListener('online',()=>loadData());
  }
+}
+
+// Subscrição de notificações push do cliente.
+function decodeVapidKey(value){
+ const normalized=value.replace(/-/g,'+').replace(/_/g,'/');
+ const padded=normalized+'='.repeat((4-normalized.length%4)%4);
+ const raw=atob(padded),bytes=new Uint8Array(raw.length);
+ for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);
+ return bytes;
+}
+async function refreshPushButton(){
+ const button=$('pushNotificationToggle'),status=$('pushSettingsStatus');
+ if(!button||isAdmin)return;
+ if(!('serviceWorker' in navigator)||!('PushManager' in window)||typeof Notification==='undefined'){
+  button.disabled=true;button.textContent='Não suportado neste navegador';
+  if(status)status.textContent='Este navegador ou dispositivo não suporta notificações push.';
+  return;
+ }
+ if(!window.VIBE_VAPID_PUBLIC_KEY){
+  button.disabled=true;button.textContent='Configuração pendente';
+  if(status)status.textContent='As notificações ainda não estão configuradas no servidor.';
+  return;
+ }
+ try{
+  const registration=await navigator.serviceWorker.ready;
+  const subscription=await registration.pushManager.getSubscription();
+  button.disabled=false;
+  button.textContent=subscription?'Desativar alertas':'Ativar alertas no telemóvel';
+  if(status)status.textContent=Notification.permission==='denied'
+   ?'As notificações estão bloqueadas nas definições do navegador.'
+   :subscription?'Os alertas estão ativos neste dispositivo.':'Recebe um aviso quando a Vibe Digital disponibilizar novos materiais.';
+ }catch(error){
+  button.disabled=true;button.textContent='Indisponível';
+  if(status)status.textContent='Não foi possível verificar este dispositivo.';
+  console.warn('Push subscription status failed:',error);
+ }
+}
+async function togglePushNotifications(){
+ const button=$('pushNotificationToggle'),status=$('pushSettingsStatus');
+ if(!button||!user||isAdmin)return;
+ button.disabled=true;button.textContent='A atualizar…';
+ try{
+  const registration=await navigator.serviceWorker.ready;
+  const current=await registration.pushManager.getSubscription();
+  if(current){
+   const endpoint=current.endpoint;
+   await current.unsubscribe();
+   const {error}=await supabase.from('push_subscriptions').delete().eq('user_id',user.id).eq('endpoint',endpoint);
+   if(error)throw error;
+   if(status)status.textContent='Alertas desativados neste dispositivo.';
+  }else{
+   const permission=await Notification.requestPermission();
+   if(permission!=='granted'){
+    if(status)status.textContent='Não foi dada autorização para mostrar notificações.';
+    return;
+   }
+   const subscription=await registration.pushManager.subscribe({
+    userVisibleOnly:true,
+    applicationServerKey:decodeVapidKey(window.VIBE_VAPID_PUBLIC_KEY)
+   });
+   const {error}=await supabase.from('push_subscriptions').upsert({
+    user_id:user.id,
+    endpoint:subscription.endpoint,
+    subscription:subscription.toJSON(),
+    updated_at:new Date().toISOString()
+   },{onConflict:'endpoint'});
+   if(error){await subscription.unsubscribe();throw error;}
+   if(status)status.textContent='Alertas ativados neste dispositivo.';
+  }
+ }catch(error){
+  if(status)status.textContent='Não foi possível configurar os alertas: '+(error.message||'erro desconhecido');
+  console.warn('Could not update push subscription:',error);
+ }finally{
+  await refreshPushButton();
+ }
+}
+if($('pushNotificationToggle'))$('pushNotificationToggle').addEventListener('click',togglePushNotifications);
+
+async function sendProjectNotification(project,filePath){
+ if(!supabase||!project||!filePath)return;
+ try{
+  const {data,error}=await supabase.functions.invoke('send-project-notification',{
+   body:{client_id:project.client_id,project_id:project.id,file_path:filePath}
+  });
+  if(error)console.warn('A entrega ficou disponível, mas não foi possível enviar os alertas externos:',error);
+  else console.info('Resultado dos alertas da entrega:',data?.delivery||data);
+ }catch(error){console.warn('A entrega ficou disponível, mas os alertas externos falharam:',error);}
 }
 
 // Caixa de notificações do cliente: cada ficheiro entregue fica visível aqui.
