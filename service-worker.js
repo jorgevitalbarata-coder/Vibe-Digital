@@ -1,4 +1,4 @@
-const CACHE_NAME = "vibe-digital-shell-v9";
+const CACHE_NAME = "vibe-digital-shell-v10";
 const APP_SHELL = [
   "/",
   "/index.html",
@@ -7,6 +7,8 @@ const APP_SHELL = [
   "/portal-config.js",
   "/pwa.js",
   "/manifest.webmanifest",
+  "/privacidade.html",
+  "/termos.html",
   "/assets/vibe-mark.png",
   "/assets/vibe-app-icon-192.png",
   "/assets/vibe-app-icon-512.png",
@@ -68,5 +70,42 @@ self.addEventListener("fetch", event => {
       }
       return Response.error();
     }
+  })());
+});
+
+
+self.addEventListener("push", event => {
+  let data = {};
+  try {
+    data = event.data ? event.data.json() : {};
+  } catch {
+    data = { body: event.data ? event.data.text() : "" };
+  }
+  event.waitUntil(self.registration.showNotification(data.title || "Vibe Digital", {
+    body: data.body || "Tens uma nova atualização na tua área de cliente.",
+    icon: "/assets/vibe-app-icon-192.png",
+    badge: "/assets/vibe-app-icon-192.png",
+    tag: data.tag || "vibe-digital-notification",
+    renotify: false,
+    data: { url: data.url || "/portal.html?view=notifications" }
+  }));
+});
+
+self.addEventListener("notificationclick", event => {
+  event.notification.close();
+  const targetUrl = new URL(
+    event.notification.data?.url || "/portal.html?view=notifications",
+    self.location.origin
+  ).href;
+  event.waitUntil((async () => {
+    const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    for (const client of windows) {
+      if (client.url.startsWith(self.location.origin) && "focus" in client) {
+        if ("navigate" in client) await client.navigate(targetUrl);
+        await client.focus();
+        return;
+      }
+    }
+    await self.clients.openWindow(targetUrl);
   })());
 });
