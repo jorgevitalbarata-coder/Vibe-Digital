@@ -349,18 +349,17 @@ grant select,insert,update on public.project_requests to authenticated;
 create or replace function public.create_project_from_request()
 returns trigger language plpgsql security definer set search_path=public as $$
 begin
-  if new.decision_status not in ('Aceite','Em espera') then return new; end if;
+  -- Só cria o projeto na conta do cliente depois de a administração o aceitar.
+  if new.decision_status <> 'Aceite' then return new; end if;
   insert into public.projects(client_id,parent_project_id,title,description,status,request_id)
   values(new.client_id,new.parent_project_id,new.title,
-    concat_ws(E'\n\n',nullif(trim(new.service),''),nullif(trim(new.description),'')),
-    case when new.decision_status='Em espera' then 'A aguardar cliente' else 'Em preparação' end,new.id)
+    concat_ws(E'\\n\\n',nullif(trim(new.service),''),nullif(trim(new.description),'')),
+    'Em preparação',new.id)
   on conflict (request_id) where request_id is not null
-  do update set client_id=excluded.client_id,parent_project_id=excluded.parent_project_id,title=excluded.title,description=excluded.description,status=excluded.status;
+  do update set client_id=excluded.client_id,parent_project_id=excluded.parent_project_id,
+    title=excluded.title,description=excluded.description,status=excluded.status;
   return new;
 end; $$;
-drop trigger if exists vibe_create_project_from_project_request on public.project_requests;
-create trigger vibe_create_project_from_project_request after insert or update of decision_status on public.project_requests
-for each row when (new.decision_status in ('Aceite','Em espera')) execute function public.create_project_from_request();
 create or replace function public.log_vibe_project_request_activity()
 returns trigger language plpgsql security definer set search_path=public as $$
 declare v_description text;
