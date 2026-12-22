@@ -2,8 +2,18 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 import webpush from "npm:web-push@3.6.7";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
-const SUPABASE_ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY")!;
-const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+function defaultApiKey(jsonVariable: string, legacyVariable: string): string {
+  try {
+    const values = JSON.parse(Deno.env.get(jsonVariable) || "{}");
+    const key = values.default || Object.values(values)[0];
+    if (typeof key === "string" && key) return key;
+  } catch {
+    // Compatibilidade com projetos que ainda só disponibilizam as chaves antigas.
+  }
+  return Deno.env.get(legacyVariable) || "";
+}
+const SUPABASE_ANON_KEY = defaultApiKey("SUPABASE_PUBLISHABLE_KEYS", "SUPABASE_ANON_KEY");
+const SUPABASE_SERVICE_ROLE_KEY = defaultApiKey("SUPABASE_SECRET_KEYS", "SUPABASE_SERVICE_ROLE_KEY");
 const VAPID_PUBLIC_KEY = Deno.env.get("VAPID_PUBLIC_KEY") || "";
 const VAPID_PRIVATE_KEY = Deno.env.get("VAPID_PRIVATE_KEY") || "";
 const VAPID_SUBJECT = Deno.env.get("VAPID_SUBJECT") || "mailto:jorge.vital.barata@gmail.com";
