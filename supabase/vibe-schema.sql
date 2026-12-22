@@ -374,3 +374,74 @@ end; $$;
 drop trigger if exists vibe_project_request_activity on public.project_requests;
 create trigger vibe_project_request_activity after insert or update of decision_status on public.project_requests
 for each row execute function public.log_vibe_project_request_activity();
+
+
+-- Notificações de novas entregas e atualização em tempo real.
+create table if not exists public.project_notifications (
+  id uuid primary key default gen_random_uuid(),
+  client_id uuid not null references public.profiles(id) on delete cascade,
+  project_id uuid not null references public.projects(id) on delete cascade,
+  file_path text not null unique,
+  file_name text not null,
+  project_title text not null,
+  message text not null default '',
+  is_read boolean not null default false,
+  created_at timestamptz not null default now()
+);
+create index if not exists project_notifications_client_created_idx
+  on public.project_notifications(client_id, created_at desc);
+alter table public.project_notifications enable row level security;
+drop policy if exists "clients read own project notifications" on public.project_notifications;
+create policy "clients read own project notifications"
+  on public.project_notifications for select to authenticated
+  using (client_id = auth.uid() or public.is_vibe_admin());
+grant select on public.project_notifications to authenticated;
+
+create or replace function public.mark_project_notification_read(p_notification_id uuid)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is null then raise exception 'É necessário iniciar sessão.'; end if;
+  update public.project_notifications set is_read=true
+   where id=p_notification_id and client_id=auth.uid();
+end;
+$$;
+revoke all on function public.mark_project_notification_read(uuid) from public;
+grant execute on function public.mark_project_notification_read(uuid) to authenticated;
+
+create or replace function public.notify_client_of_project_file()
+returns trigger language plpgsql security definer set search_path = public as $$
+declare v_client_id uuid; v_project_id uuid; v_project_title text; v_file_name text;
+begin
+  if new.bucket_id <> 'vibe-client-files' or array_length(string_to_array(new.name,'/'),1) <> 3 then return new; end if;
+  begin
+    v_client_id := split_part(new.name,'/',1)::uuid;
+    v_project_id := split_part(new.name,'/',2)::uuid;
+  exception when invalid_text_representation then return new;
+  end;
+  select p.title into v_project_title from public.projects p
+   where p.id=v_project_id and p.client_id=v_client_id;
+  if not found then return new; end if;
+  v_file_name := split_part(new.name,'/',3);
+  insert into public.project_notifications(client_id,project_id,file_path,file_name,project_title,message)
+  values(v_client_id,v_project_id,new.name,v_file_name,v_project_title,
+   'A Vibe Digital enviou um novo ficheiro para o teu projeto.')
+  on conflict(file_path) do nothing;
+  return new;
+end;
+$$;
+drop trigger if exists vibe_notify_client_project_file on storage.objects;
+create trigger vibe_notify_client_project_file after insert on storage.objects
+for each row execute function public.notify_client_of_project_file();
+
+do $$
+declare t text;
+begin
+ if exists(select 1 from pg_publication where pubname='supabase_realtime') then
+  foreach t in array array['projects','project_requests','content_posts','activity_logs','profiles','contact_requests','project_notifications'] loop
+   if not exists(select 1 from pg_publication_tables where pubname='supabase_realtime' and schemaname='public' and tablename=t) then
+    execute format('alter publication supabase_realtime add table public.%I',t);
+   end if;
+  end loop;
+ end if;
+end;
+$$;
