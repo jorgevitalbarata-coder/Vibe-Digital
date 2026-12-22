@@ -59,19 +59,25 @@ async function loadFiles(){
  for(const folder of folders){const {data,error}=await supabase.storage.from(BUCKET).list(folder,{limit:100,sortBy:{column:'created_at',order:'desc'}});if(!error&&data)for(const f of data){if(f.name&&f.id)files.push({name:f.name,path:folder+'/'+f.name,created_at:f.created_at,metadata:f.metadata,client_id:folder})}}
 }
 function customerProfiles(){return profiles.filter(p=>String(p.email||'').trim().toLowerCase()!==ADMIN_EMAIL)}
-function findClientRequest(profile){
- const email=String(profile.email||'').trim().toLowerCase();
- return requests.filter(r=>String(r.client_id||'')===String(profile.id)||(email&&String(r.email||'').trim().toLowerCase()===email)).sort((a,b)=>new Date(b.created_at)-new Date(a.created_at))[0]||null;
+function findClientProjectRequests(profile){
+ return projectRequests
+  .filter(r=>String(r.client_id||'')===String(profile.id))
+  .sort((a,b)=>new Date(b.created_at)-new Date(a.created_at));
 }
 function renderClients(){
  const query=$('globalClientSearch')?.value.trim().toLocaleLowerCase('pt-PT')||'';
  const accounts=customerProfiles();
  const matches=accounts.filter(c=>[c.full_name,c.email].some(v=>String(v||'').toLocaleLowerCase('pt-PT').includes(query)));
- $('allClients').innerHTML=!accounts.length?'<div class="empty">Ainda não existem contas de cliente. A conta de administração não aparece nesta lista.</div>':!matches.length?'<div class="empty">Não foram encontrados clientes com esse nome ou email.</div>':'<div class="table-wrap"><table><thead><tr><th>Cliente</th><th>Email</th><th>Conta criada</th><th>Pedido</th><th></th></tr></thead><tbody>'+matches.map(c=>{const req=findClientRequest(c);return '<tr class="client-row" data-client-row="'+escapeHtml(c.id)+'" title="Faz duplo clique para abrir os dados do cliente"><td><b>'+escapeHtml(c.full_name||'Cliente')+'</b></td><td>'+escapeHtml(c.email)+'</td><td>'+new Date(c.created_at).toLocaleDateString('pt-PT')+'</td><td>'+(req?statusTag(req.decision_status||'Pendente'):'<span class="tag orange">Sem formulário</span>')+'</td><td><button class="action" data-client-detail="'+escapeHtml(c.id)+'" type="button">Ver dados</button></td></tr>'}).join('')+'</tbody></table></div>';
+ $('allClients').innerHTML=!accounts.length?'<div class="empty">Ainda não existem contas de cliente. A conta de administração não aparece nesta lista.</div>':!matches.length?'<div class="empty">Não foram encontrados clientes com esse nome ou email.</div>':'<div class="table-wrap"><table><thead><tr><th>Cliente</th><th>Email</th><th>Conta criada</th><th>Pedido de projeto</th><th></th></tr></thead><tbody>'+matches.map(c=>{
+  const clientRequests=findClientProjectRequests(c),latest=clientRequests[0];
+  const requestCell=latest
+   ? '<b>'+escapeHtml(latest.title)+'</b><small style="display:block;color:#91a0b0">'+(latest.request_type==='Subprojeto'?'Subprojeto':'Projeto novo')+' · '+statusTag(latest.decision_status)+(clientRequests.length>1?' · +'+(clientRequests.length-1)+' pedido(s)':'')+'</small>'
+   : '<span class="tag orange">Sem pedido de projeto</span>';
+  return '<tr class="client-row" data-client-row="'+escapeHtml(c.id)+'" title="Faz duplo clique para abrir os formulários de projeto do cliente"><td><b>'+escapeHtml(c.full_name||'Cliente')+'</b></td><td>'+escapeHtml(c.email)+'</td><td>'+new Date(c.created_at).toLocaleDateString('pt-PT')+'</td><td>'+requestCell+'</td><td><button class="action" data-client-detail="'+escapeHtml(c.id)+'" type="button">Ver dados</button></td></tr>';
+ }).join('')+'</tbody></table></div>';
  document.querySelectorAll('[data-client-row]').forEach(row=>row.ondblclick=()=>openClientDetails(row.dataset.clientRow));
  document.querySelectorAll('[data-client-detail]').forEach(button=>button.onclick=()=>openClientDetails(button.dataset.clientDetail));
 }
-
 function projectParent(project){return projects.find(p=>p.id===project.parent_project_id)||null}
 function renderProjectsTable(){
  if(!projects.length)return '<div class="empty">Ainda não existem projetos aprovados ou em espera.</div>';
@@ -238,14 +244,18 @@ $('dataForm').onsubmit=async e=>{e.preventDefault();const type=e.currentTarget.d
 async function approvePost(id,decision){const {error}=await supabase.rpc('submit_vibe_approval',{p_post_id:id,p_decision:decision,p_comment:''});if(error){alert('Não foi possível registar a decisão: '+error.message);return}await loadData();alert(decision==='Aprovado'?'Conteúdo aprovado.':'Pedido de alterações enviado.')}
 function openClientDetails(id){
  const client=profiles.find(p=>String(p.id)===String(id));if(!client)return;
- const linkedRequest=findClientRequest(client);
- if(linkedRequest){openRequestDetails(linkedRequest.id);return}
- $('requestDetailTitle').textContent=client.full_name||'Dados do cliente';
- $('requestDetailBody').innerHTML='<div class="item"><div><b>'+escapeHtml(client.full_name||'Cliente')+'</b><small>'+escapeHtml(client.email||'')+'</small></div><span class="tag orange">Sem formulário</span></div>'+
- '<div class="field"><label>Email da conta</label><div>'+escapeHtml(client.email||'—')+'</div></div>'+
- '<div class="field"><label>Conta criada</label><div>'+new Date(client.created_at).toLocaleString('pt-PT')+'</div></div>';
+ const clientRequests=findClientProjectRequests(client);
+ if(clientRequests.length===1){openProjectRequestDetails(clientRequests[0].id);return}
  $('requestDecisionActions').classList.add('hidden');
- $('requestDetailStatus').textContent='Este cliente ainda não submeteu o formulário de contacto. Os botões Aceitar, Colocar em espera e Recusar ficam disponíveis depois de existir um pedido.';
+ $('requestDetailTitle').textContent='Projetos de '+(client.full_name||'cliente');
+ $('requestDetailBody').innerHTML='<div class="item"><div><b>'+escapeHtml(client.full_name||'Cliente')+'</b><small>'+escapeHtml(client.email||'')+'</small></div></div>'+
+  '<div class="field"><label>Email da conta</label><div>'+escapeHtml(client.email||'—')+'</div></div>'+
+  '<div class="field"><label>Conta criada</label><div>'+new Date(client.created_at).toLocaleString('pt-PT')+'</div></div>'+
+  (clientRequests.length
+   ? '<div class="field"><label>Formulários de projeto enviados</label>'+clientRequests.map(r=>'<div class="item"><div><b>'+escapeHtml(r.title)+'</b><small>'+(r.request_type==='Subprojeto'?'Subprojeto':'Projeto novo')+' · '+new Date(r.created_at).toLocaleDateString('pt-PT')+'</small></div>'+statusTag(r.decision_status)+' <button type="button" class="action" data-client-project-form="'+r.id+'">Ver formulário</button></div>').join('')+'</div>'
+   : '<div class="notice">Este cliente ainda não enviou um formulário através de «Criar projeto» ou «Criar subprojeto».</div>');
+ $('requestDetailStatus').textContent=clientRequests.length?'Seleciona um pedido para consultar as respostas e decidir.':'';
+ document.querySelectorAll('[data-client-project-form]').forEach(button=>button.onclick=()=>openProjectRequestDetails(button.dataset.clientProjectForm));
  $('requestDetailBack').classList.remove('hidden');
 }
 function openRequestDetails(id){
