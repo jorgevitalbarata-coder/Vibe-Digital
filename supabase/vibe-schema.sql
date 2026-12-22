@@ -458,3 +458,33 @@ begin
  end if;
 end;
 $$;
+
+
+-- Arquivar e terminar trabalhos sem apagar os projetos nem os materiais.
+alter table public.projects
+  add column if not exists archived_at timestamptz,
+  add column if not exists archived_by uuid references auth.users(id) on delete set null,
+  add column if not exists finished_at timestamptz,
+  add column if not exists finished_by uuid references auth.users(id) on delete set null,
+  add column if not exists previous_status text;
+
+do $$
+begin
+  if not exists (
+    select 1 from pg_constraint
+     where conrelid='public.projects'::regclass
+       and conname='projects_previous_status_check'
+  ) then
+    alter table public.projects
+      add constraint projects_previous_status_check
+      check (previous_status is null or previous_status in ('Em preparação','Em curso','A aguardar cliente'));
+  end if;
+end;
+$$;
+
+create index if not exists projects_archived_finished_idx
+  on public.projects (archived_at, finished_at)
+  where archived_at is not null or status='Concluído';
+
+update public.projects set finished_at=created_at
+ where status='Concluído' and finished_at is null;
