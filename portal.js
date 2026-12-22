@@ -118,7 +118,7 @@ function renderData(){
  document.querySelectorAll('[data-modal]').forEach(b=>b.onclick=()=>openModal(b.dataset.modal));
  const newProjectButton=$('newProjectRequestBtn');if(newProjectButton)newProjectButton.onclick=()=>openProjectRequestModal('Projeto novo');
   const newSubprojectButton=$('newSubprojectRequestBtn');if(newSubprojectButton)newSubprojectButton.onclick=()=>openProjectRequestModal('Subprojeto');
- document.querySelectorAll('[data-view="new-project-request"]').forEach(b=>b.onclick=openProjectRequestModal);
+ document.querySelectorAll('[data-view="new-project-request"]').forEach(b=>b.onclick=()=>openProjectRequestModal('Projeto novo'));
  document.querySelectorAll('[data-approve]').forEach(b=>b.onclick=()=>approvePost(b.dataset.approve,b.dataset.decision));
  $('activityList').className=activity.length?'':'empty';
  $('activityList').innerHTML=activity.length?activity.map(a=>'<div class="item"><div><b>'+escapeHtml(a.description)+'</b><small>'+new Date(a.created_at).toLocaleString('pt-PT')+'</small></div></div>').join(''):'Ainda não existem atualizações.';
@@ -140,15 +140,20 @@ function openProjectRequestModal(requestType='Projeto novo'){
  $('projectRequestType').value=requestType;
  $('projectRequestStatus').textContent='';
  const parentSelect=$('projectRequestParent');
- parentSelect.innerHTML='<option value="">Seleciona o projeto principal</option>'+projects.map(p=>'<option value="'+p.id+'">'+escapeHtml(p.title)+(p.parent_project_id?' (subprojeto)':'')+'</option>').join('');
- $('projectRequestParentField').classList.add('hidden');
- parentSelect.required=false;
+ const parentProjects=projects.filter(p=>!p.parent_project_id);
+ parentSelect.innerHTML='<option value="">Seleciona o projeto principal</option>'+
+  (parentProjects.length?parentProjects.map(p=>'<option value="'+p.id+'">'+escapeHtml(p.title)+'</option>').join(''):'<option value="" disabled>Não tens projetos aprovados para anexar</option>');
+ const isSubproject=requestType==='Subprojeto';
+ $('projectRequestParentField').classList.toggle('hidden',!isSubproject);
+ parentSelect.required=isSubproject;
+ $('projectRequestForm').querySelector('h3').textContent=isSubproject?'Pedido de subprojeto':'Pedido de novo projeto';
  $('projectRequestBack').classList.remove('hidden');
 }
 $('projectRequestType').onchange=()=>{
  const isSub=$('projectRequestType').value==='Subprojeto';
  $('projectRequestParentField').classList.toggle('hidden',!isSub);
  $('projectRequestParent').required=isSub;
+ if(!isSub)$('projectRequestParent').value='';
 };
 $('projectRequestCancel').onclick=()=>$('projectRequestBack').classList.add('hidden');
 $('projectRequestBack').onclick=e=>{if(e.target===$('projectRequestBack'))$('projectRequestBack').classList.add('hidden')};
@@ -160,17 +165,46 @@ $('projectRequestForm').onsubmit=async e=>{
  const requestType=$('projectRequestType').value;
  const parentId=requestType==='Subprojeto' ? $('projectRequestParent').value : null;
  if(!title||!service||description.length<10){say('projectRequestStatus','Preenche todos os campos. A descrição deve ter pelo menos 10 caracteres.');return}
- if(requestType==='Subprojeto'&&!parentId){say('projectRequestStatus','Seleciona o projeto a que este subprojeto pertence.');return}
+ if(requestType==='Subprojeto'&&!parentId){say('projectRequestStatus','Seleciona o projeto principal a que este subprojeto ficará ligado.');return}
  const submit=$('projectRequestSubmit');submit.disabled=true;submit.textContent='A enviar…';
- const {error}=await supabase.from('project_requests').insert({
-  client_id:user.id,request_type:requestType,parent_project_id:parentId,
-  title,service,description,decision_status:'Pendente'
- });
- submit.disabled=false;submit.textContent='Enviar pedido';
- if(error){say('projectRequestStatus','Não foi possível enviar o pedido: '+error.message);return}
- $('projectRequestBack').classList.add('hidden');
- await loadData();
- alert('Pedido enviado. Vais poder acompanhar o estado na secção Projetos.');
+ try{
+  const {error}=await supabase.from('project_requests').insert({
+   client_id:user.id,request_type:requestType,parent_project_id:parentId,
+   title,service,description,decision_status:'Pendente'
+  });
+  if(error)throw error;
+  let emailNotified=false;
+  try{
+   const parentTitle=projects.find(p=>p.id===parentId)?.title||'—';
+   const notification=new FormData();
+   notification.append('name',user.user_metadata?.full_name||user.email||'Cliente');
+   notification.append('email',user.email||'');
+   notification.append('_replyto',user.email||'');
+   notification.append('_subject',(requestType==='Subprojeto'?'Novo pedido de subprojeto: ':'Novo pedido de projeto: ')+title);
+   notification.append('message',
+    'Novo pedido recebido na Vibe Digital.\n\n'+
+    'Cliente: '+(user.user_metadata?.full_name||'')+'\n'+
+    'Email do cliente: '+(user.email||'')+'\n'+
+    'Tipo: '+requestType+'\n'+
+    'Projeto principal: '+(requestType==='Subprojeto'?parentTitle:'Não aplicável')+'\n'+
+    'Nome: '+title+'\nServiço: '+service+'\n\nDescrição:\n'+description+
+    '\n\nAceder à administração: https://vibe-digital.onrender.com/portal.html'
+   );
+   const emailResponse=await fetch('https://formspree.io/f/mrpkobza',{
+    method:'POST',body:notification,headers:{Accept:'application/json'}
+   });
+   emailNotified=emailResponse.ok;
+  }catch(emailError){console.warn('Pedido guardado, mas a notificação por email não foi confirmada:',emailError)}
+  $('projectRequestBack').classList.add('hidden');
+  await loadData();
+  alert(emailNotified
+   ?'Pedido enviado! Já aparece na tua área de Projetos e na conta de administração. Foi também enviada uma notificação por email.'
+   :'Pedido guardado e enviado para a conta de administração. Não foi possível confirmar o envio do email.');
+ }catch(error){
+  say('projectRequestStatus','Não foi possível enviar o pedido: '+(error.message||'erro desconhecido'));
+ }finally{
+  submit.disabled=false;submit.textContent='Enviar pedido';
+ }
 };
 function openProjectRequestDetails(id){
  const r=projectRequests.find(x=>x.id===id);if(!r)return;
