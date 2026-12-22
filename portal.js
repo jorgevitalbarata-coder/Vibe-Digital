@@ -523,6 +523,11 @@ async function togglePushNotifications(){
  if(!button||!user||isAdmin)return;
  button.disabled=true;button.textContent='A atualizar…';
  try{
+  const permission=await Notification.requestPermission();
+  if(permission!=='granted'){
+   if(status)status.textContent='Não foi dada autorização para mostrar notificações.';
+   return;
+  }
   const registration=await navigator.serviceWorker.ready;
   const current=await registration.pushManager.getSubscription();
   if(current){
@@ -532,11 +537,6 @@ async function togglePushNotifications(){
    if(error)throw error;
    if(status)status.textContent='Alertas desativados neste dispositivo.';
   }else{
-   const permission=await Notification.requestPermission();
-   if(permission!=='granted'){
-    if(status)status.textContent='Não foi dada autorização para mostrar notificações.';
-    return;
-   }
    const subscription=await registration.pushManager.subscribe({
     userVisibleOnly:true,
     applicationServerKey:decodeVapidKey(window.VIBE_VAPID_PUBLIC_KEY)
