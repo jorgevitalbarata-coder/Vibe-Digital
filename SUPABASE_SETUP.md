@@ -33,6 +33,10 @@ O esquema SQL original está em `supabase/vibe-schema.sql`. Não é necessário 
 
 ## Funcionalidades adicionais instaladas
 
+- Pedidos de novos projetos e subprojetos enviados a partir da aba **Projetos** da área de cliente.
+- O cliente pode pedir um projeto novo ou um subprojeto associado a um projeto que já possui; os pedidos ficam com estado **Pendente** até decisão administrativa.
+- A administração tem a aba **Pedidos de projetos**, onde consulta os dados e pode **Aceitar**, **Colocar em espera** ou **Recusar**. Um projeto só é criado/associado à conta do cliente depois de ser aceite.
+- Os clientes só consultam os seus próprios pedidos e projetos. As decisões são exclusivas da administração, através de RLS no Supabase.
 - Pedidos do formulário público guardados em `contact_requests` e visíveis no painel de administração.
 - Aprovações guardadas em `content_approvals` e atualização do estado da publicação através da função segura `submit_vibe_approval`.
 - Histórico de atividade em `activity_logs`, com eventos de projetos, conteúdos, aprovações, pedidos de contacto e envios de ficheiros.
