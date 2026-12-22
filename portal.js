@@ -3,6 +3,20 @@
 const ADMIN_EMAIL='jorge.vital.barata@gmail.com', BUCKET='vibe-client-files';
 const $=id=>document.getElementById(id);
 let supabase=null,user=null,isAdmin=false,projects=[],posts=[],profiles=[],requests=[],activity=[],files=[],mode='login';
+const RETURN_KEY='vibeDigitalAfterLogin';
+function safeReturnTarget(raw){
+ if(!raw)return '';
+ try{const target=new URL(raw,window.location.origin);if(target.origin!==window.location.origin||!['/','/index.html'].includes(target.pathname)||target.hash!=='#contacto')return '';return target.pathname+target.hash;}catch{return ''}
+}
+const requestedReturn=safeReturnTarget(new URLSearchParams(window.location.search).get('returnTo'));
+if(requestedReturn)localStorage.setItem(RETURN_KEY,requestedReturn);
+function redirectAfterLogin(){
+ const target=requestedReturn||safeReturnTarget(localStorage.getItem(RETURN_KEY));
+ if(!target)return false;
+ localStorage.removeItem(RETURN_KEY);
+ window.location.replace(target);
+ return true;
+}
 const navItems=()=>isAdmin?[['overview','⌂','Visão geral'],['projects','▦','Projetos'],['content','▤','Conteúdos'],['clients','♙','Clientes'],['requests','✉','Pedidos'],['rejected','⊘','Recusados'],['files','▧','Ficheiros'],['settings','⚙','Definições']]:[['overview','⌂','Visão geral'],['projects','▦','O meu projeto'],['content','▤','Conteúdos'],['approvals','✓','Aprovações'],['files','▧','Materiais'],['settings','⚙','Definições']];
 function say(id,msg){if($(id))$(id).textContent=msg}
 function escapeHtml(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
@@ -10,6 +24,7 @@ function switchAuth(next){mode=next;$('loginTab').classList.toggle('active',mode
 $('loginTab').onclick=()=>switchAuth('login');$('signupTab').onclick=()=>switchAuth('signup');
 $('togglePassword').onclick=()=>{const input=$('authPassword'),show=input.type==='password';input.type=show?'text':'password';$('togglePassword').textContent=show?'◉':'◎';$('togglePassword').setAttribute('aria-label',show?'Ocultar palavra-passe':'Mostrar palavra-passe');$('togglePassword').setAttribute('aria-pressed',String(show));$('togglePassword').title=show?'Ocultar palavra-passe':'Mostrar palavra-passe'};
 function showApp(){
+ if(redirectAfterLogin())return;
  $('authView').classList.add('hidden');$('appView').classList.remove('hidden');document.querySelectorAll('.admin-only').forEach(el=>el.classList.toggle('hidden',!isAdmin));
  $('avatar').textContent=(user.email||'V').slice(0,1).toUpperCase();
  $('userName').textContent=user.user_metadata?.full_name||user.email.split('@')[0];
