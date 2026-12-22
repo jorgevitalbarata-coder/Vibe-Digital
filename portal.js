@@ -17,7 +17,7 @@ function redirectAfterLogin(){
  window.location.replace(target);
  return true;
 }
-const navItems=()=>isAdmin?[['overview','⌂','Visão geral'],['projects','▦','Projetos'],['project-requests','◉','Pedidos de projetos'],['content','▤','Conteúdos'],['clients','♙','Clientes'],['requests','✉','Pedidos'],['rejected','⊘','Recusados'],['files','▧','Ficheiros'],['settings','⚙','Definições']]:[['overview','⌂','Visão geral'],['projects','▦','Projetos'],['content','▤','Conteúdos'],['approvals','✓','Aprovações'],['files','▧','Materiais'],['settings','⚙','Definições']];
+const navItems=()=>isAdmin?[['overview','⌂','Visão geral'],['projects','▦','Projetos'],['project-requests','◉','Pedidos de projetos'],['deliveries','⇧','Entregas'],['content','▤','Conteúdos'],['clients','♙','Clientes'],['requests','✉','Pedidos'],['rejected','⊘','Recusados'],['files','▧','Ficheiros'],['settings','⚙','Definições']]:[['overview','⌂','Visão geral'],['projects','▦','Projetos'],['content','▤','Conteúdos'],['approvals','✓','Aprovações'],['files','▧','Materiais'],['settings','⚙','Definições']];
 function say(id,msg){if($(id))$(id).textContent=msg}
 function escapeHtml(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function switchAuth(next){mode=next;$('loginTab').classList.toggle('active',mode==='login');$('signupTab').classList.toggle('active',mode==='signup');$('nameField').classList.toggle('hidden',mode!=='signup');$('authSubmit').textContent=mode==='login'?'Entrar na minha área ↗':'Criar a minha conta ↗';$('authPassword').autocomplete=mode==='login'?'current-password':'new-password';say('authStatus','')}
@@ -120,7 +120,7 @@ function renderData(){
  renderAdminProjectRequests();
  const pendingPosts=posts.filter(p=>p.status==='Em revisão');
  $('approvalList').innerHTML=pendingPosts.length?pendingPosts.map(p=>'<div class="item"><div><b>'+escapeHtml(p.title)+'</b><small>'+escapeHtml(p.platform)+'</small></div><div><button class="action" data-approve="'+p.id+'" data-decision="Aprovado">Aprovar</button> <button class="action" data-approve="'+p.id+'" data-decision="Alterações pedidas">Pedir alterações</button></div></div>').join(''):'<div class="empty">Não tens conteúdos pendentes de aprovação.</div>';
- $('quickActions').innerHTML=(isAdmin?[['▦','Ver projetos','projects'],['◉','Pedidos de projetos','project-requests'],['▤','Adicionar conteúdo','post']]:[['＋','Novo projeto','new-project-request'],['✓','Ver aprovações','approvals'],['▧','Ver materiais','files']]).map(x=>'<button '+(x[2]==='project'||x[2]==='post'?'data-modal="'+x[2]+'"':'data-view="'+x[2]+'"')+'><span>'+x[0]+'</span>'+x[1]+'</button>').join('');
+ $('quickActions').innerHTML=(isAdmin?[['▦','Ver projetos','projects'],['◉','Pedidos de projetos','project-requests'],['⇧','Entregar materiais','deliveries'],['▤','Adicionar conteúdo','post']]:[['＋','Novo projeto','new-project-request'],['✓','Ver aprovações','approvals'],['▧','Ver materiais','files']]).map(x=>'<button '+(x[2]==='project'||x[2]==='post'?'data-modal="'+x[2]+'"':'data-view="'+x[2]+'"')+'><span>'+x[0]+'</span>'+x[1]+'</button>').join('');
  document.querySelectorAll('[data-modal]').forEach(b=>b.onclick=()=>openModal(b.dataset.modal));
  const newProjectButton=$('newProjectRequestBtn');if(newProjectButton)newProjectButton.onclick=()=>openProjectRequestModal('Projeto novo');
   const newSubprojectButton=$('newSubprojectRequestBtn');if(newSubprojectButton)newSubprojectButton.onclick=()=>openProjectRequestModal('Subprojeto');
@@ -339,7 +339,7 @@ $('projectMaterialsUploadBtn').onclick=async()=>{
  const project=projects.find(p=>p.id===activeMaterialsProjectId),input=$('projectMaterialsInput');
  if(!isAdmin||!project||!input.files.length)return;
  const chosen=Array.from(input.files);
- if(chosen.some(f=>f.size>100*1024*1024)){say('projectMaterialsStatus','Cada ficheiro tem de ter no máximo 100 MB.');return}
+ if(chosen.some(f=>f.size>50*1024*1024)){say('projectMaterialsStatus','Cada ficheiro tem de ter no máximo 50 MB.');return}
  const btn=$('projectMaterialsUploadBtn');btn.disabled=true;btn.textContent='A enviar…';
  for(const file of chosen){
   const safe=file.name.normalize('NFKD').replace(/[^\w.-]+/g,'_');
@@ -351,4 +351,79 @@ $('projectMaterialsUploadBtn').onclick=async()=>{
  btn.disabled=false;btn.textContent='Enviar materiais';input.value='';
  say('projectMaterialsStatus','Materiais enviados com sucesso.');
  await refreshProjectMaterials();
+};
+
+
+// Área de entrega da administração: os anexos são guardados no projeto escolhido.
+function renderDeliveryProjects(){
+ const clientSelect=$('deliveryClientSelect'),projectSelect=$('deliveryProjectSelect');
+ if(!clientSelect||!projectSelect)return;
+ const clientId=clientSelect.value,previous=projectSelect.value;
+ const clientProjects=projects.filter(p=>p.client_id===clientId).sort((a,b)=>new Date(b.created_at)-new Date(a.created_at));
+ projectSelect.innerHTML='<option value="">'+(clientId?(clientProjects.length?'Seleciona um projeto':'Este cliente ainda não tem projetos aprovados'):'Seleciona primeiro um cliente')+'</option>'+
+  clientProjects.map(p=>{const parent=projects.find(x=>x.id===p.parent_project_id);return '<option value="'+p.id+'">'+escapeHtml(p.title)+(parent?' — Subprojeto de '+escapeHtml(parent.title):'')+'</option>'}).join('');
+ projectSelect.disabled=!clientId||!clientProjects.length;
+ if(clientProjects.some(p=>p.id===previous))projectSelect.value=previous;
+ const viewButton=$('viewDeliveredMaterialsBtn');if(viewButton)viewButton.disabled=!projectSelect.value;
+}
+function renderDeliveryClients(){
+ const select=$('deliveryClientSelect');if(!select||!isAdmin)return;
+ const previous=select.value;
+ const clients=customerProfiles();
+ select.innerHTML='<option value="">Seleciona um cliente</option>'+clients.map(p=>'<option value="'+p.id+'">'+escapeHtml(p.full_name||p.email)+' — '+escapeHtml(p.email)+'</option>').join('');
+ if(clients.some(p=>p.id===previous))select.value=previous;
+ renderDeliveryProjects();
+}
+const renderDataBeforeDelivery=renderData;
+renderData=function(){renderDataBeforeDelivery();renderDeliveryClients();};
+$('deliveryClientSelect').addEventListener('change',()=>{
+ $('deliveryStatus').textContent='';
+ renderDeliveryProjects();
+});
+$('deliveryProjectSelect').addEventListener('change',()=>{
+ $('deliveryStatus').textContent='';
+ $('viewDeliveredMaterialsBtn').disabled=!$('deliveryProjectSelect').value;
+});
+$('viewDeliveredMaterialsBtn').onclick=()=>{
+ const id=$('deliveryProjectSelect').value;
+ if(id)openProjectMaterials(id);
+};
+$('sendDeliveryBtn').onclick=async()=>{
+ if(!isAdmin){say('deliveryStatus','Só a administração pode enviar materiais.');return}
+ const clientId=$('deliveryClientSelect').value,projectId=$('deliveryProjectSelect').value;
+ const project=projects.find(p=>p.id===projectId),input=$('deliveryFilesInput');
+ const chosen=Array.from(input.files||[]);
+ if(!clientId){say('deliveryStatus','Seleciona primeiro um cliente.');return}
+ if(!project||project.client_id!==clientId){say('deliveryStatus','Seleciona um projeto pertencente a este cliente.');return}
+ if(!chosen.length){say('deliveryStatus','Anexa pelo menos um ficheiro.');return}
+ const maxSize=50*1024*1024;
+ if(chosen.some(f=>f.size>maxSize)){say('deliveryStatus','Cada ficheiro pode ter no máximo 50 MB.');return}
+ const allowed=new Set(['image/jpeg','image/png','image/webp','image/gif','video/mp4','video/webm','video/quicktime','video/x-m4v','application/pdf','text/plain','application/zip','application/vnd.openxmlformats-officedocument.wordprocessingml.document','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet']);
+ const extensions={'.jpg':'image/jpeg','.jpeg':'image/jpeg','.png':'image/png','.webp':'image/webp','.gif':'image/gif','.mp4':'video/mp4','.webm':'video/webm','.mov':'video/quicktime','.m4v':'video/x-m4v','.pdf':'application/pdf','.txt':'text/plain','.zip':'application/zip','.docx':'application/vnd.openxmlformats-officedocument.wordprocessingml.document','.xlsx':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'};
+ for(const file of chosen){
+  const ext='.'+file.name.split('.').pop().toLowerCase();
+  const mime=file.type||extensions[ext]||'';
+  if(!allowed.has(mime)){say('deliveryStatus','Formato não permitido: '+file.name+'. Usa imagens, vídeos MP4/WEBM/MOV, PDF, TXT, ZIP, DOCX ou XLSX.');return}
+ }
+ const btn=$('sendDeliveryBtn');btn.disabled=true;btn.textContent='A enviar…';
+ let uploaded=0;
+ try{
+  for(const file of chosen){
+   const ext='.'+file.name.split('.').pop().toLowerCase();
+   const mime=file.type||extensions[ext];
+   const safe=file.name.normalize('NFKD').replace(/[^\w.-]+/g,'_');
+   const path=project.client_id+'/'+project.id+'/'+Date.now()+'-'+uploaded+'-'+safe;
+   const {error}=await supabase.storage.from(BUCKET).upload(path,file,{upsert:false,contentType:mime});
+   if(error)throw new Error('Erro ao enviar '+file.name+': '+error.message);
+   uploaded++;
+   try{await supabase.rpc('log_vibe_file_upload',{p_client_id:project.client_id,p_file_path:path});}catch(_){}
+  }
+  input.value='';
+  say('deliveryStatus',uploaded+' ficheiro(s) enviado(s) para '+project.title+'. O cliente já os pode consultar em Projetos → Ver materiais.');
+  $('viewDeliveredMaterialsBtn').disabled=false;
+ }catch(error){
+  say('deliveryStatus',uploaded+' ficheiro(s) enviado(s). '+(error.message||'Ocorreu um erro durante o envio.'));
+ }finally{
+  btn.disabled=false;btn.textContent='Enviar entrega';
+ }
 };
