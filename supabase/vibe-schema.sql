@@ -397,15 +397,23 @@ create policy "clients read own project notifications"
   using (client_id = auth.uid() or public.is_vibe_admin());
 grant select on public.project_notifications to authenticated;
 
+drop policy if exists "clients mark own notifications read" on public.project_notifications;
+create policy "clients mark own notifications read"
+  on public.project_notifications for update to authenticated
+  using (client_id = auth.uid())
+  with check (client_id = auth.uid());
+grant update (is_read) on public.project_notifications to authenticated;
+
 create or replace function public.mark_project_notification_read(p_notification_id uuid)
-returns void language plpgsql security definer set search_path = public as $$
+returns void language plpgsql security invoker set search_path = public as $
 begin
   if auth.uid() is null then raise exception 'É necessário iniciar sessão.'; end if;
   update public.project_notifications set is_read=true
    where id=p_notification_id and client_id=auth.uid();
 end;
-$$;
+$;
 revoke all on function public.mark_project_notification_read(uuid) from public;
+revoke all on function public.mark_project_notification_read(uuid) from anon;
 grant execute on function public.mark_project_notification_read(uuid) to authenticated;
 
 create or replace function public.notify_client_of_project_file()
@@ -432,6 +440,9 @@ $$;
 drop trigger if exists vibe_notify_client_project_file on storage.objects;
 create trigger vibe_notify_client_project_file after insert on storage.objects
 for each row execute function public.notify_client_of_project_file();
+revoke all on function public.notify_client_of_project_file() from public;
+revoke all on function public.notify_client_of_project_file() from anon;
+revoke all on function public.notify_client_of_project_file() from authenticated;
 
 do $$
 declare t text;
