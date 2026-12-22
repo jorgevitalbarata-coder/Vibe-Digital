@@ -40,3 +40,10 @@ O esquema SQL original está em `supabase/vibe-schema.sql`. Não é necessário 
 - O formulário público envia para a base de dados e continua a tentar enviar uma cópia por Formspree.
 
 A migração destas funcionalidades já foi aplicada no projeto Supabase ativo. Não voltes a executar o SQL no projeto já configurado.
+
+
+## Autenticação sem confirmação de email e recuperação de palavra-passe
+
+Para permitir que novos clientes entrem imediatamente após o registo, abre Supabase Dashboard → Authentication → Sign In / Providers → Email e desativa **Confirm email**. A aplicação já trata o registo com sessão imediata quando esta opção está desligada. O controlo é uma definição do serviço Auth e não pode ser alterado pelo JavaScript público do site.
+
+A ligação **Esqueceu a palavra-passe?** envia um email de recuperação. O cliente abre o link e define uma nova palavra-passe no próprio portal. O endereço do portal publicado deve estar incluído em Authentication → URL Configuration → Redirect URLs.
