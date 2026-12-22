@@ -116,7 +116,8 @@ function renderData(){
  $('approvalList').innerHTML=pendingPosts.length?pendingPosts.map(p=>'<div class="item"><div><b>'+escapeHtml(p.title)+'</b><small>'+escapeHtml(p.platform)+'</small></div><div><button class="action" data-approve="'+p.id+'" data-decision="Aprovado">Aprovar</button> <button class="action" data-approve="'+p.id+'" data-decision="Alterações pedidas">Pedir alterações</button></div></div>').join(''):'<div class="empty">Não tens conteúdos pendentes de aprovação.</div>';
  $('quickActions').innerHTML=(isAdmin?[['▦','Criar projeto','project'],['◉','Pedidos de projetos','project-requests'],['▤','Adicionar conteúdo','post']]:[['＋','Novo projeto','new-project-request'],['✓','Ver aprovações','approvals'],['▧','Ver materiais','files']]).map(x=>'<button '+(x[2]==='project'||x[2]==='post'?'data-modal="'+x[2]+'"':'data-view="'+x[2]+'"')+'><span>'+x[0]+'</span>'+x[1]+'</button>').join('');
  document.querySelectorAll('[data-modal]').forEach(b=>b.onclick=()=>openModal(b.dataset.modal));
- const newProjectButton=$('newProjectRequestBtn');if(newProjectButton)newProjectButton.onclick=openProjectRequestModal;
+ const newProjectButton=$('newProjectRequestBtn');if(newProjectButton)newProjectButton.onclick=()=>openProjectRequestModal('Projeto novo');
+  const newSubprojectButton=$('newSubprojectRequestBtn');if(newSubprojectButton)newSubprojectButton.onclick=()=>openProjectRequestModal('Subprojeto');
  document.querySelectorAll('[data-view="new-project-request"]').forEach(b=>b.onclick=openProjectRequestModal);
  document.querySelectorAll('[data-approve]').forEach(b=>b.onclick=()=>approvePost(b.dataset.approve,b.dataset.decision));
  $('activityList').className=activity.length?'':'empty';
@@ -133,9 +134,10 @@ function renderData(){
  $('filesList').innerHTML=files.length?files.map(f=>'<div class="file-row"><div><b>'+escapeHtml(f.name)+'</b><small style="display:block;color:#91a0b0">'+(isAdmin?'Cliente: '+escapeHtml(profiles.find(p=>p.id===f.client_id)?.full_name||profiles.find(p=>p.id===f.client_id)?.email||'')+' · ':'')+new Date(f.created_at||Date.now()).toLocaleDateString('pt-PT')+'</small></div><a href="#" data-file="'+escapeHtml(f.path)+'">Abrir ficheiro ↗</a></div>').join(''):'Ainda não existem ficheiros.';
  document.querySelectorAll('[data-file]').forEach(a=>a.onclick=async e=>{e.preventDefault();const {data,error}=await supabase.storage.from(BUCKET).createSignedUrl(a.dataset.file,60);if(error){alert('Não foi possível abrir o ficheiro: '+error.message);return}window.open(data.signedUrl,'_blank','noopener')});
 }
-function openProjectRequestModal(){
+function openProjectRequestModal(requestType='Projeto novo'){
  const form=$('projectRequestForm');if(!form)return;
  form.reset();
+ $('projectRequestType').value=requestType;
  $('projectRequestStatus').textContent='';
  const parentSelect=$('projectRequestParent');
  parentSelect.innerHTML='<option value="">Seleciona o projeto principal</option>'+projects.map(p=>'<option value="'+p.id+'">'+escapeHtml(p.title)+(p.parent_project_id?' (subprojeto)':'')+'</option>').join('');
