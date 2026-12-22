@@ -95,7 +95,7 @@ function renderClientProjectRequests(){
  if(!projectRequests.length){container.className='empty';container.textContent='Ainda não enviaste pedidos de projetos.';return}
  container.className='';
  container.innerHTML='<div class="table-wrap"><table><thead><tr><th>Pedido</th><th>Tipo</th><th>Data</th><th>Estado</th><th>Projeto criado</th></tr></thead><tbody>'+
- projectRequests.map(r=>{const created=projects.find(p=>p.request_id===r.id);const parent=projects.find(p=>p.id===r.parent_project_id);return '<tr><td><b>'+escapeHtml(r.title)+'</b><small style="display:block;color:#91a0b0">'+escapeHtml(r.service)+'</small></td><td>'+(r.request_type==='Subprojeto'?'Subprojeto de '+escapeHtml(parent?.title||'projeto existente'):'Projeto novo')+'</td><td>'+new Date(r.created_at).toLocaleDateString('pt-PT')+'</td><td>'+statusTag(r.decision_status)+'</td><td>'+(created?escapeHtml(created.title)+' · '+statusTag(created.status):'—')+'</td></tr>'}).join('')+
+ projectRequests.map(r=>{const created=projects.find(p=>p.project_request_id===r.id);const parent=projects.find(p=>p.id===r.parent_project_id);return '<tr><td><b>'+escapeHtml(r.title)+'</b><small style="display:block;color:#91a0b0">'+escapeHtml(r.service)+'</small></td><td>'+(r.request_type==='Subprojeto'?'Subprojeto de '+escapeHtml(parent?.title||'projeto existente'):'Projeto novo')+'</td><td>'+new Date(r.created_at).toLocaleDateString('pt-PT')+'</td><td>'+statusTag(r.decision_status)+'</td><td>'+(created?escapeHtml(created.title)+' · '+statusTag(created.status):'—')+'</td></tr>'}).join('')+
  '</tbody></table></div>';
 }
 function renderAdminProjectRequests(){
