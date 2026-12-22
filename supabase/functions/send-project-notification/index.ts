@@ -49,16 +49,26 @@ Deno.serve(async (req: Request) => {
   });
   const { data: userData, error: userError } = await userClient.auth.getUser();
   if (userError || !userData.user) return json({ error: "Invalid session" }, 401);
-  if ((userData.user.email || "").toLowerCase() !== ADMIN_EMAIL) {
-    return json({ error: "Only the Vibe Digital administrator can send delivery notifications" }, 403);
-  }
 
-  let input: { client_id?: string; project_id?: string; file_path?: string };
+  let input: { action?: string; client_id?: string; project_id?: string; file_path?: string };
   try {
     input = await req.json();
   } catch {
     return json({ error: "Invalid JSON body" }, 400);
   }
+
+  // Os clientes autenticados podem consultar apenas se os canais estão configurados.
+  if (input.action === "status") {
+    return json({
+      pushConfigured: Boolean(VAPID_PUBLIC_KEY && VAPID_PRIVATE_KEY),
+      emailConfigured: Boolean(RESEND_API_KEY && EMAIL_FROM),
+    });
+  }
+
+  if ((userData.user.email || "").toLowerCase() !== ADMIN_EMAIL) {
+    return json({ error: "Only the Vibe Digital administrator can send delivery notifications" }, 403);
+  }
+
   const clientId = input.client_id || "";
   const projectId = input.project_id || "";
   const filePath = input.file_path || "";
