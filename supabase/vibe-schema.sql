@@ -155,8 +155,8 @@ revoke all on function public.submit_vibe_approval(uuid,text,text) from public;
 grant execute on function public.submit_vibe_approval(uuid,text,text) to authenticated;
 
 insert into storage.buckets(id,name,public,file_size_limit,allowed_mime_types)
-values('vibe-client-files','vibe-client-files',false,20971520,
- array['image/jpeg','image/png','image/webp','application/pdf','text/plain','application/zip','application/vnd.openxmlformats-officedocument.wordprocessingml.document','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'])
+values('vibe-client-files','vibe-client-files',false,52428800,
+ array['image/jpeg','image/png','image/webp','image/gif','video/mp4','video/webm','video/quicktime','video/x-m4v','application/pdf','text/plain','application/zip','application/vnd.openxmlformats-officedocument.wordprocessingml.document','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'])
 on conflict(id) do update set public=false,file_size_limit=20971520,allowed_mime_types=excluded.allowed_mime_types;
 drop policy if exists "vibe files read own or admin" on storage.objects;
 create policy "vibe files read own or admin" on storage.objects for select to authenticated using(bucket_id='vibe-client-files' and (public.is_vibe_admin() or (storage.foldername(name))[1]=auth.uid()::text));
