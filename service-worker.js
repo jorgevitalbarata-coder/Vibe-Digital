@@ -1,10 +1,11 @@
-const CACHE_NAME = "vibe-digital-shell-v2";
+const CACHE_NAME = "vibe-digital-shell-v3";
 const APP_SHELL = [
   "/",
   "/index.html",
   "/portal.html",
   "/portal.js",
   "/portal-config.js",
+  "/pwa.js",
   "/manifest.webmanifest",
   "/assets/vibe-mark.png",
   "/assets/vibe-app-icon-192.png",
@@ -13,19 +14,29 @@ const APP_SHELL = [
 ];
 
 self.addEventListener("install", event => {
-  event.waitUntil(
-    caches.open(CACHE_NAME)
-      .then(cache => cache.addAll(APP_SHELL))
-      .then(() => self.skipWaiting())
-  );
+  event.waitUntil((async () => {
+    const cache = await caches.open(CACHE_NAME);
+    await Promise.all(APP_SHELL.map(async path => {
+      try {
+        const request = new Request(path, { cache: "reload" });
+        const response = await fetch(request);
+        if (response && response.ok) await cache.put(path, response);
+      } catch (error) {
+        console.warn("Não foi possível guardar no modo offline:", path, error);
+      }
+    }));
+    await self.skipWaiting();
+  })());
 });
 
 self.addEventListener("activate", event => {
-  event.waitUntil(
-    caches.keys()
-      .then(keys => Promise.all(keys.filter(key => key !== CACHE_NAME).map(key => caches.delete(key))))
-      .then(() => self.clients.claim())
-  );
+  event.waitUntil((async () => {
+    const keys = await caches.keys();
+    await Promise.all(keys
+      .filter(key => key.startsWith("vibe-digital-shell-") && key !== CACHE_NAME)
+      .map(key => caches.delete(key)));
+    await self.clients.claim();
+  })());
 });
 
 self.addEventListener("fetch", event => {
@@ -35,33 +46,27 @@ self.addEventListener("fetch", event => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
 
-  if (request.mode === "navigate") {
-    const cacheKey = new Request(url.origin + url.pathname);
-    event.respondWith(
-      fetch(request).then(response => {
-        if (response && response.ok) {
-          const copy = response.clone();
-          caches.open(CACHE_NAME).then(cache => cache.put(cacheKey, copy));
-        }
-        return response;
-      }).catch(async () => {
-        const cached = await caches.match(cacheKey);
-        return cached || caches.match("/index.html");
-      })
-    );
-    return;
-  }
+  event.respondWith((async () => {
+    const cache = await caches.open(CACHE_NAME);
+    const cacheKey = request.mode === "navigate"
+      ? new Request(url.origin + url.pathname)
+      : request;
 
-  event.respondWith(
-    caches.match(request).then(cached => {
+    // Primeiro tenta sempre a versão publicada. A cache serve apenas como alternativa offline.
+    try {
+      const freshRequest = new Request(request, { cache: "no-store" });
+      const response = await fetch(freshRequest);
+      if (response && response.ok && response.type === "basic") {
+        await cache.put(cacheKey, response.clone());
+      }
+      return response;
+    } catch (error) {
+      const cached = await cache.match(cacheKey);
       if (cached) return cached;
-      return fetch(request).then(response => {
-        if (response && response.ok && response.type === "basic") {
-          const copy = response.clone();
-          caches.open(CACHE_NAME).then(cache => cache.put(request, copy));
-        }
-        return response;
-      });
-    })
-  );
+      if (request.mode === "navigate") {
+        return (await cache.match("/index.html")) || Response.error();
+      }
+      return Response.error();
+    }
+  })());
 });
