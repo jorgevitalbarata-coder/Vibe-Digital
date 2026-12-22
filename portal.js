@@ -3,7 +3,7 @@
 const ADMIN_EMAIL='jorge.vital.barata@gmail.com', BUCKET='vibe-client-files';
 const $=id=>document.getElementById(id);
 let supabase=null,user=null,isAdmin=false,projects=[],posts=[],profiles=[],requests=[],activity=[],files=[],mode='login';
-const navItems=()=>isAdmin?[['overview','⌂','Visão geral'],['projects','▦','Projetos'],['content','▤','Conteúdos'],['clients','♙','Clientes'],['requests','✉','Pedidos'],['files','▧','Ficheiros'],['settings','⚙','Definições']]:[['overview','⌂','Visão geral'],['projects','▦','O meu projeto'],['content','▤','Conteúdos'],['approvals','✓','Aprovações'],['files','▧','Materiais'],['settings','⚙','Definições']];
+const navItems=()=>isAdmin?[['overview','⌂','Visão geral'],['projects','▦','Projetos'],['content','▤','Conteúdos'],['clients','♙','Clientes'],['requests','✉','Pedidos'],['rejected','⊘','Recusados'],['files','▧','Ficheiros'],['settings','⚙','Definições']]:[['overview','⌂','Visão geral'],['projects','▦','O meu projeto'],['content','▤','Conteúdos'],['approvals','✓','Aprovações'],['files','▧','Materiais'],['settings','⚙','Definições']];
 function say(id,msg){if($(id))$(id).textContent=msg}
 function escapeHtml(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function switchAuth(next){mode=next;$('loginTab').classList.toggle('active',mode==='login');$('signupTab').classList.toggle('active',mode==='signup');$('nameField').classList.toggle('hidden',mode!=='signup');$('authSubmit').textContent=mode==='login'?'Entrar na minha área ↗':'Criar a minha conta ↗';$('authPassword').autocomplete=mode==='login'?'current-password':'new-password';say('authStatus','')}
@@ -59,9 +59,12 @@ function renderData(){
  document.querySelectorAll('[data-approve]').forEach(b=>b.onclick=()=>approvePost(b.dataset.approve,b.dataset.decision));
  $('activityList').className=activity.length?'':'empty';
  $('activityList').innerHTML=activity.length?activity.map(a=>'<div class="item"><div><b>'+escapeHtml(a.description)+'</b><small>'+new Date(a.created_at).toLocaleString('pt-PT')+'</small></div></div>').join(''):'Ainda não existem atualizações.';
- $('requestsList').className=requests.length?'':'empty';
- $('requestsList').innerHTML=requests.length?'<div class="table-wrap"><table><thead><tr><th>Contacto</th><th>Serviço</th><th>Mensagem</th><th>Data</th><th>Estado</th><th></th></tr></thead><tbody>'+requests.map(r=>'<tr><td><b>'+escapeHtml(r.name)+'</b><br>'+escapeHtml(r.email)+'<br>'+escapeHtml(r.business)+'</td><td>'+escapeHtml(r.service)+'</td><td>'+escapeHtml(r.message)+'</td><td>'+new Date(r.created_at).toLocaleDateString('pt-PT')+'</td><td>'+statusTag(r.status)+'</td><td><select data-request-status="'+r.id+'" class="request-status"><option '+(r.status==='Novo'?'selected':'')+'>Novo</option><option '+(r.status==='Em contacto'?'selected':'')+'>Em contacto</option><option '+(r.status==='Concluído'?'selected':'')+'>Concluído</option></select></td></tr>').join('')+'</tbody></table></div>':'Ainda não há pedidos de contacto.';
- document.querySelectorAll('[data-request-status]').forEach(s=>s.onchange=()=>updateRequest(s.dataset.requestStatus,s.value));
+ const activeRequests=requests.filter(r=>(r.decision_status||'Pendente')!=='Recusado');
+ const rejectedRequests=requests.filter(r=>r.decision_status==='Recusado');
+ const requestRows=rows=>rows.length?'<div class="table-wrap"><table><thead><tr><th>Cliente</th><th>Projeto / marca</th><th>Serviço</th><th>Data</th><th>Decisão</th><th></th></tr></thead><tbody>'+rows.map(r=>'<tr><td><b>'+escapeHtml(r.name)+'</b><br>'+escapeHtml(r.email)+'</td><td>'+escapeHtml(r.business||'—')+'</td><td>'+escapeHtml(r.service||'—')+'</td><td>'+new Date(r.created_at).toLocaleDateString('pt-PT')+'</td><td>'+statusTag(r.decision_status||'Pendente')+'</td><td><button class="action" data-request-detail="'+r.id+'">Ver pedido</button></td></tr>').join('')+'</tbody></table></div>':'<div class="empty">Não existem pedidos nesta secção.</div>';
+ $('requestsList').className='';$('requestsList').innerHTML=requestRows(activeRequests);
+ $('rejectedList').className='';$('rejectedList').innerHTML=requestRows(rejectedRequests);
+ document.querySelectorAll('[data-request-detail]').forEach(b=>b.onclick=()=>openRequestDetails(b.dataset.requestDetail));
  const clientSelect=$('fileClientSelect');if(clientSelect){clientSelect.innerHTML='<option value="">Seleciona um cliente</option>'+profiles.map(p=>'<option value="'+p.id+'">'+escapeHtml(p.full_name||p.email)+' — '+escapeHtml(p.email)+'</option>').join('');clientSelect.classList.toggle('hidden',!isAdmin)}
  $('filesList').className=files.length?'':'empty';
  $('filesList').innerHTML=files.length?files.map(f=>'<div class="file-row"><div><b>'+escapeHtml(f.name)+'</b><small style="display:block;color:#91a0b0">'+(isAdmin?'Cliente: '+escapeHtml(profiles.find(p=>p.id===f.client_id)?.full_name||profiles.find(p=>p.id===f.client_id)?.email||'')+' · ':'')+new Date(f.created_at||Date.now()).toLocaleDateString('pt-PT')+'</small></div><a href="#" data-file="'+escapeHtml(f.path)+'">Abrir ficheiro ↗</a></div>').join(''):'Ainda não existem ficheiros.';
@@ -71,7 +74,30 @@ function openModal(type){$('modalBack').classList.remove('hidden');$('modalTitle
 $('modalCancel').onclick=()=>$('modalBack').classList.add('hidden');$('modalBack').onclick=e=>{if(e.target===$('modalBack'))$('modalBack').classList.add('hidden')};
 $('dataForm').onsubmit=async e=>{e.preventDefault();const type=e.currentTarget.dataset.type,values=Object.fromEntries(new FormData(e.currentTarget).entries());if(!values.project_id)delete values.project_id;const result=await supabase.from(type==='project'?'projects':'content_posts').insert(values);if(result.error){say('modalStatus',result.error.message);return}$('modalBack').classList.add('hidden');await loadData()};
 async function approvePost(id,decision){const {error}=await supabase.rpc('submit_vibe_approval',{p_post_id:id,p_decision:decision,p_comment:''});if(error){alert('Não foi possível registar a decisão: '+error.message);return}await loadData();alert(decision==='Aprovado'?'Conteúdo aprovado.':'Pedido de alterações enviado.')}
-async function updateRequest(id,status){const {error}=await supabase.from('contact_requests').update({status}).eq('id',id);if(error){alert('Não foi possível atualizar o pedido: '+error.message);return}await loadData()}
+function openRequestDetails(id){
+ const r=requests.find(x=>x.id===id);if(!r)return;
+ $('requestDetailTitle').textContent=r.business||'Pedido de '+r.name;
+ $('requestDetailBody').innerHTML='<div class="item"><div><b>'+escapeHtml(r.name)+'</b><small>'+escapeHtml(r.email)+'</small></div>'+statusTag(r.decision_status||'Pendente')+'</div>'+
+ '<div class="field"><label>Nome do projeto / marca</label><div>'+escapeHtml(r.business||'—')+'</div></div>'+
+ '<div class="field"><label>Serviço pretendido</label><div>'+escapeHtml(r.service||'—')+'</div></div>'+
+ '<div class="field"><label>O que o cliente pretende fazer</label><div style="white-space:pre-wrap;line-height:1.7">'+escapeHtml(r.message||'—')+'</div></div>'+
+ '<div class="field"><label>Data do pedido</label><div>'+new Date(r.created_at).toLocaleString('pt-PT')+'</div></div>';
+ $('requestDetailStatus').textContent='';
+ $('requestDecisionActions').classList.toggle('hidden',r.decision_status==='Recusado');
+ $('requestDetailBack').classList.remove('hidden');
+ document.querySelectorAll('[data-request-decision]').forEach(b=>b.onclick=()=>updateRequestDecision(id,b.dataset.requestDecision));
+}
+$('requestDetailClose').onclick=()=>$('requestDetailBack').classList.add('hidden');
+$('requestDetailBack').onclick=e=>{if(e.target===$('requestDetailBack'))$('requestDetailBack').classList.add('hidden')};
+async function updateRequestDecision(id,decision){
+ const {error}=await supabase.from('contact_requests').update({decision_status:decision}).eq('id',id);
+ if(error){say('requestDetailStatus','Não foi possível guardar a decisão: '+error.message);return}
+ $('requestDetailBack').classList.add('hidden');
+ await loadData();
+ if(decision==='Aceite')alert('Cliente aceite. O projeto será associado automaticamente à conta com este email.');
+ else if(decision==='Em espera')alert('Cliente colocado em espera. O projeto ficará registado com esse estado.');
+ else alert('Pedido recusado. Foi movido para a secção Recusados.');
+}
 $('uploadFileBtn').onclick=async()=>{const file=$('fileInput').files[0];if(!file){alert('Escolhe primeiro um ficheiro.');return}if(file.size>20*1024*1024){alert('O ficheiro ultrapassa o limite de 20 MB.');return}const clientId=isAdmin?$('fileClientSelect').value:user.id;if(!clientId){alert('Seleciona o cliente a quem pertence o ficheiro.');return}const safeName=file.name.normalize('NFKD').replace(/[^\w.-]+/g,'_');const path=clientId+'/'+Date.now()+'-'+safeName;$('uploadFileBtn').disabled=true;$('uploadFileBtn').textContent='A enviar…';const {error}=await supabase.storage.from(BUCKET).upload(path,file,{upsert:false,contentType:file.type||'application/octet-stream'});$('uploadFileBtn').disabled=false;$('uploadFileBtn').textContent='Enviar ficheiro';if(error){alert('Não foi possível enviar: '+error.message);return}const activityResult=await supabase.rpc('log_vibe_file_upload',{p_client_id:clientId,p_file_path:path});if(activityResult.error)console.warn('O ficheiro foi enviado, mas não foi possível registar a atividade:',activityResult.error);$('fileInput').value='';await loadData();alert('Ficheiro enviado com sucesso.')};
 $('logoutBtn').onclick=async()=>{await supabase.auth.signOut();location.reload()};
 $('authForm').onsubmit=async e=>{e.preventDefault();if(!supabase){say('authStatus','A área reservada ainda não está ligada ao Supabase.');return}const email=$('authEmail').value.trim(),password=$('authPassword').value,btn=$('authSubmit');btn.disabled=true;btn.textContent='A processar…';try{let result;if(mode==='signup')result=await supabase.auth.signUp({email,password,options:{data:{full_name:$('fullName').value.trim()}}});else result=await supabase.auth.signInWithPassword({email,password});if(result.error)throw result.error;if(mode==='signup'&&!result.data.session){say('authStatus','A conta foi criada, mas o Supabase ainda está a exigir confirmação por email. Desativa «Confirm email» nas definições de autenticação para permitir entrada imediata.');}else if(result.data.user){user=result.data.user;isAdmin=user.email?.toLowerCase()===ADMIN_EMAIL;showApp()}}catch(err){say('authStatus',err.message||'Não foi possível autenticar.')}finally{btn.disabled=false;btn.textContent=mode==='login'?'Entrar na minha área ↗':'Criar a minha conta ↗'}};
