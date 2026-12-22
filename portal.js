@@ -2,7 +2,8 @@
 'use strict';
 const ADMIN_EMAIL='jorge.vital.barata@gmail.com', BUCKET='vibe-client-files';
 const $=id=>document.getElementById(id);
-let supabase=null,user=null,isAdmin=false,projects=[],posts=[],profiles=[],requests=[],projectRequests=[],activity=[],files=[],mode='login';
+let supabase=null,user=null,isAdmin=false,projects=[],posts=[],profiles=[],requests=[],projectRequests=[],activity=[],files=[],projectNotifications=[],mode='login';
+let realtimeChannel=null,refreshInterval=null,liveRefreshTimeout=null,dataRefreshInProgress=false,dataRefreshQueued=false,visibilityRefreshBound=false;
 const RETURN_KEY='vibeDigitalAfterLogin';
 function safeReturnTarget(raw){
  if(!raw)return '';
@@ -17,7 +18,7 @@ function redirectAfterLogin(){
  window.location.replace(target);
  return true;
 }
-const navItems=()=>isAdmin?[['overview','⌂','Visão geral'],['projects','▦','Projetos'],['project-requests','◉','Pedidos de projetos'],['deliveries','⇧','Entregas'],['content','▤','Conteúdos'],['clients','♙','Clientes'],['requests','✉','Pedidos'],['rejected','⊘','Recusados'],['files','▧','Ficheiros'],['settings','⚙','Definições']]:[['overview','⌂','Visão geral'],['projects','▦','Projetos'],['content','▤','Conteúdos'],['approvals','✓','Aprovações'],['files','▧','Materiais'],['settings','⚙','Definições']];
+const navItems=()=>isAdmin?[['overview','⌂','Visão geral'],['projects','▦','Projetos'],['project-requests','◉','Pedidos de projetos'],['deliveries','⇧','Entregas'],['content','▤','Conteúdos'],['clients','♙','Clientes'],['requests','✉','Pedidos'],['rejected','⊘','Recusados'],['files','▧','Ficheiros'],['settings','⚙','Definições']]:[['overview','⌂','Visão geral'],['projects','▦','Projetos'],['notifications','♧','Notificações'],['content','▤','Conteúdos'],['approvals','✓','Aprovações'],['files','▧','Materiais'],['settings','⚙','Definições']];
 function say(id,msg){if($(id))$(id).textContent=msg}
 function escapeHtml(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function switchAuth(next){mode=next;$('loginTab').classList.toggle('active',mode==='login');$('signupTab').classList.toggle('active',mode==='signup');$('nameField').classList.toggle('hidden',mode!=='signup');$('authSubmit').textContent=mode==='login'?'Entrar na minha área ↗':'Criar a minha conta ↗';$('authPassword').autocomplete=mode==='login'?'current-password':'new-password';say('authStatus','')}
@@ -34,24 +35,35 @@ function showApp(){
  $('welcomeTitle').textContent=isAdmin?'Olá, Jorge.':'Olá, '+(user.user_metadata?.full_name||'vamos a isso')+'.';
  $('welcomeText').textContent=isAdmin?'Aqui está a visão geral da Vibe Digital.':'Aqui tens tudo o que precisas para acompanhar o teu projeto.';
  $('today').textContent=new Intl.DateTimeFormat('pt-PT',{dateStyle:'full'}).format(new Date());
- renderNav();const globalSearch=$('globalClientSearch');if(globalSearch&&!globalSearch.dataset.bound){globalSearch.dataset.bound='1';globalSearch.addEventListener('input',()=>{openView('clients');renderClients()})}loadData();
+ renderNav();const globalSearch=$('globalClientSearch');if(globalSearch&&!globalSearch.dataset.bound){globalSearch.dataset.bound='1';globalSearch.addEventListener('input',()=>{openView('clients');renderClients()})}loadData();startLiveUpdates();
 }
 function renderNav(){const nav=navItems(),html=nav.map(([id,ico,label],i)=>'<button class="side-link '+(i===0?'active':'')+'" data-view="'+id+'"><span>'+ico+'</span>'+label+'</button>').join('');$('sideNav').innerHTML=html;$('mobileNav').innerHTML=html;document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>openView(b.dataset.view))}
 function openView(id){document.querySelectorAll('.section-view').forEach(v=>v.classList.remove('active'));$('view-'+id)?.classList.add('active');document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===id));if(id==='deliveries'&&typeof renderDeliveryClients==='function')renderDeliveryClients();}
 function statusTag(status){let c=status==='Concluído'||status==='Aprovado'||status==='Publicado'?'':status==='A aguardar cliente'||status==='Em revisão'||status==='Novo'?'orange':'blue';return '<span class="tag '+c+'">'+escapeHtml(status||'Em preparação')+'</span>'}
 async function loadData(){
  if(!supabase)return;
- const [p,q,cl,req,pr,act]=await Promise.all([
-  supabase.from('projects').select('*').order('created_at',{ascending:false}),
-  supabase.from('content_posts').select('*').order('created_at',{ascending:false}),
-  isAdmin?supabase.from('profiles').select('*').order('created_at',{ascending:false}):Promise.resolve({data:[]}),
-  isAdmin?supabase.from('contact_requests').select('*').order('created_at',{ascending:false}):Promise.resolve({data:[]}),
-  supabase.from('project_requests').select('*').order('created_at',{ascending:false}),
-  supabase.from('activity_logs').select('*').order('created_at',{ascending:false}).limit(12)
- ]);
- for(const [label,result] of [['projetos',p],['conteúdos',q],['clientes',cl],['pedidos de contacto',req],['pedidos de projetos',pr],['atividade',act]])if(result.error&&label!=='clientes'&&label!=='pedidos de contacto')console.warn('Erro ao carregar '+label,result.error);
- projects=p.data||[];posts=q.data||[];profiles=cl.data||[];requests=req.data||[];projectRequests=pr.data||[];activity=act.data||[];
- await loadFiles();renderData();
+ if(dataRefreshInProgress){dataRefreshQueued=true;return}
+ dataRefreshInProgress=true;
+ try{
+  const [p,q,cl,req,pr,act,pn]=await Promise.all([
+   supabase.from('projects').select('*').order('created_at',{ascending:false}),
+   supabase.from('content_posts').select('*').order('created_at',{ascending:false}),
+   isAdmin?supabase.from('profiles').select('*').order('created_at',{ascending:false}):Promise.resolve({data:[]}),
+   isAdmin?supabase.from('contact_requests').select('*').order('created_at',{ascending:false}):Promise.resolve({data:[]}),
+   supabase.from('project_requests').select('*').order('created_at',{ascending:false}),
+   supabase.from('activity_logs').select('*').order('created_at',{ascending:false}).limit(12),
+   !isAdmin?supabase.from('project_notifications').select('*').order('created_at',{ascending:false}).limit(50):Promise.resolve({data:[]})
+  ]);
+  for(const [label,result] of [['projetos',p],['conteúdos',q],['clientes',cl],['pedidos de contacto',req],['pedidos de projetos',pr],['atividade',act],['notificações',pn]])if(result.error&&label!=='clientes'&&label!=='pedidos de contacto')console.warn('Erro ao carregar '+label,result.error);
+  projects=p.data||[];posts=q.data||[];profiles=cl.data||[];requests=req.data||[];projectRequests=pr.data||[];activity=act.data||[];projectNotifications=pn.data||[];
+  await loadFiles();
+  renderData();
+ }catch(error){
+  console.warn('Não foi possível atualizar o painel:',error);
+ }finally{
+  dataRefreshInProgress=false;
+  if(dataRefreshQueued){dataRefreshQueued=false;window.setTimeout(loadData,250)}
+ }
 }
 async function loadFiles(){
  files=[];
@@ -426,5 +438,75 @@ $('sendDeliveryBtn').onclick=async()=>{
   btn.disabled=false;btn.textContent='Enviar entrega';
  }
 };
+
+
+
+// Atualizações automáticas: Realtime para mudanças imediatas e polling como segurança.
+function queueLiveRefresh(){
+ if(liveRefreshTimeout)window.clearTimeout(liveRefreshTimeout);
+ liveRefreshTimeout=window.setTimeout(()=>{liveRefreshTimeout=null;loadData()},350);
+}
+function startLiveUpdates(){
+ if(!supabase||!user)return;
+ if(realtimeChannel){supabase.removeChannel(realtimeChannel);realtimeChannel=null}
+ let channel=supabase.channel('vibe-dashboard-'+user.id)
+  .on('postgres_changes',{event:'*',schema:'public',table:'projects',...(isAdmin?{}:{filter:'client_id=eq.'+user.id})},queueLiveRefresh)
+  .on('postgres_changes',{event:'*',schema:'public',table:'project_requests',...(isAdmin?{}:{filter:'client_id=eq.'+user.id})},queueLiveRefresh)
+  .on('postgres_changes',{event:'*',schema:'public',table:'content_posts',...(isAdmin?{}:{filter:'client_id=eq.'+user.id})},queueLiveRefresh)
+  .on('postgres_changes',{event:'*',schema:'public',table:'activity_logs',...(isAdmin?{}:{filter:'client_id=eq.'+user.id})},queueLiveRefresh)
+  .on('postgres_changes',{event:'*',schema:'public',table:'project_notifications',...(isAdmin?{}:{filter:'client_id=eq.'+user.id})},queueLiveRefresh);
+ if(isAdmin){
+  channel=channel
+   .on('postgres_changes',{event:'*',schema:'public',table:'profiles'},queueLiveRefresh)
+   .on('postgres_changes',{event:'*',schema:'public',table:'contact_requests'},queueLiveRefresh);
+ }
+ realtimeChannel=channel;
+ channel.subscribe(status=>{
+  if(status==='CHANNEL_ERROR'||status==='TIMED_OUT')console.warn('Realtime indisponível; será usada a atualização automática periódica.');
+ });
+ if(!refreshInterval)refreshInterval=window.setInterval(()=>{if(!document.hidden)loadData()},20000);
+ if(!visibilityRefreshBound){
+  visibilityRefreshBound=true;
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)loadData()});
+  window.addEventListener('online',()=>loadData());
+ }
+}
+
+// Caixa de notificações do cliente: cada ficheiro entregue fica visível aqui.
+function renderClientNotifications(){
+ const box=$('clientNotificationsList'),badge=$('clientNotificationCount'),bell=$('clientNotificationsBtn');
+ if(!box||!badge||!bell)return;
+ const unread=projectNotifications.filter(n=>!n.is_read).length;
+ badge.textContent=unread>99?'99+':String(unread);
+ badge.classList.toggle('hidden',unread===0);
+ bell.setAttribute('aria-label',unread?('Tens '+unread+' notificações por ler'):'Notificações');
+ if(!isAdmin&&projectNotifications.length){
+  box.className='';
+  box.innerHTML=projectNotifications.map(n=>'<article class="notification-item '+(!n.is_read?'unread':'')+'"><div class="notification-copy"><b>Nova entrega: '+escapeHtml(n.project_title)+'</b><small>'+escapeHtml(n.file_name)+' · '+new Date(n.created_at).toLocaleString('pt-PT')+'</small><small>'+escapeHtml(n.message||'Foi disponibilizado um novo ficheiro no teu projeto.')+'</small></div><div class="notification-actions"><button class="action" type="button" data-open-delivery="'+n.id+'">Abrir ficheiro</button><button class="action" type="button" data-open-delivery-project="'+n.id+'">Ver projeto</button></div></article>').join('');
+  box.querySelectorAll('[data-open-delivery]').forEach(button=>button.onclick=()=>openDeliveredNotification(button.dataset.openDelivery,false));
+  box.querySelectorAll('[data-open-delivery-project]').forEach(button=>button.onclick=()=>openDeliveredNotification(button.dataset.openDelivery,true));
+ }else{
+  box.className='empty';
+  box.textContent='Ainda não recebeste novas entregas. Quando a Vibe Digital disponibilizar ficheiros, aparecem aqui.';
+ }
+}
+async function openDeliveredNotification(notificationId,openProject){
+ const notification=projectNotifications.find(n=>n.id===notificationId);
+ if(!notification)return;
+ const {error:readError}=await supabase.rpc('mark_project_notification_read',{p_notification_id:notificationId});
+ if(readError)console.warn('Não foi possível marcar a notificação como lida:',readError);
+ projectNotifications=projectNotifications.map(n=>n.id===notificationId?{...n,is_read:true}:n);
+ renderClientNotifications();
+ if(openProject){
+  openProjectMaterials(notification.project_id);
+  return;
+ }
+ const {data,error}=await supabase.storage.from(BUCKET).createSignedUrl(notification.file_path,60);
+ if(error){alert('Não foi possível abrir o ficheiro: '+error.message);return}
+ window.open(data.signedUrl,'_blank','noopener');
+}
+if($('clientNotificationsBtn'))$('clientNotificationsBtn').onclick=()=>openView('notifications');
+const renderDataBeforeNotifications=renderData;
+renderData=function(){renderDataBeforeNotifications();renderClientNotifications();};
 
 })();
