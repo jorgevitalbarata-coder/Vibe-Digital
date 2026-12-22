@@ -6,10 +6,27 @@
     window.navigator.standalone === true;
 
   if ("serviceWorker" in navigator) {
-    window.addEventListener("load", () => {
-      navigator.serviceWorker.register("/service-worker.js").catch(error => {
+    window.addEventListener("load", async () => {
+      try {
+        const registration = await navigator.serviceWorker.register(
+          "/service-worker.js",
+          { updateViaCache: "none" }
+        );
+
+        // Procura uma versão nova sempre que a aplicação é aberta.
+        await registration.update().catch(error => {
+          console.warn("Não foi possível verificar atualizações:", error);
+        });
+
+        let refreshing = false;
+        navigator.serviceWorker.addEventListener("controllerchange", () => {
+          if (refreshing) return;
+          refreshing = true;
+          window.location.reload();
+        });
+      } catch (error) {
         console.warn("Não foi possível ativar o modo de aplicação:", error);
-      });
+      }
     });
   }
 
