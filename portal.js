@@ -505,6 +505,12 @@ async function refreshPushButton(){
   return;
  }
  try{
+  const {data:capabilities,error:capabilityError}=await supabase.functions.invoke('send-project-notification',{body:{action:'status'}});
+  if(capabilityError||!capabilities?.pushConfigured){
+   button.disabled=true;button.textContent='Configuração pendente';
+   if(status)status.textContent='Os alertas push ainda não estão ativados no servidor. A administração tem de configurar as chaves VAPID nos Edge Function Secrets do Supabase.';
+   return;
+  }
   const registration=await navigator.serviceWorker.ready;
   const subscription=await registration.pushManager.getSubscription();
   button.disabled=false;
