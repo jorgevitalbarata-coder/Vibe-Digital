@@ -2,6 +2,9 @@
 <html lang="pt-PT">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#071d3a">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="application-name" content="Vibe Digital">
 <title>Área reservada — Vibe Digital</title>
 <link rel="icon" href="assets/vibe-mark.png"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="portal-config.js"></script>
@@ -25,4 +28,4 @@
 </main></div></section>
 <div class="modal-back hidden" id="modalBack"><form class="modal" id="dataForm"><h3 id="modalTitle">Novo registo</h3><div id="modalFields"></div><div class="modal-actions"><button type="button" class="secondary" id="modalCancel">Cancelar</button><button class="primary small" type="submit">Guardar</button></div><div class="status" id="modalStatus"></div></form></div>
 <div class="modal-back hidden" id="requestDetailBack"><div class="modal"><h3 id="requestDetailTitle">Pedido de cliente</h3><div id="requestDetailBody"></div><div class="modal-actions" id="requestDecisionActions"><button type="button" class="secondary" data-request-decision="Recusado">Recusar</button><button type="button" class="secondary" data-request-decision="Em espera">Colocar em espera</button><button type="button" class="primary small" data-request-decision="Aceite">Aceitar cliente</button></div><div class="modal-actions"><button type="button" class="secondary" id="requestDetailClose">Fechar</button></div><div class="status" id="requestDetailStatus"></div></div></div>
-<script src="portal.js"></script></body></html>
+<script src="portal.js"></script><script src="/pwa.js"></script></body></html>
