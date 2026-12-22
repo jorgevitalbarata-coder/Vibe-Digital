@@ -405,21 +405,21 @@ create policy "clients mark own notifications read"
 grant update (is_read) on public.project_notifications to authenticated;
 
 create or replace function public.mark_project_notification_read(p_notification_id uuid)
-returns void language plpgsql security invoker set search_path = public as $
+returns void language plpgsql security invoker set search_path = public as $function$
 begin
   if auth.uid() is null then raise exception 'É necessário iniciar sessão.'; end if;
   update public.project_notifications set is_read=true
    where id=p_notification_id and client_id=auth.uid();
 end;
-$;
+$function$;
 revoke all on function public.mark_project_notification_read(uuid) from public;
 revoke all on function public.mark_project_notification_read(uuid) from anon;
-grant execute on function public.mark_project_notification_read(uuid) to authenticated;
-
-create or replace function public.notify_client_of_project_file()
-returns trigger language plpgsql security definer set search_path = public as $$
+grant execute on function public.mark_project_notification_read(uuid) tcreate or replace function public.notify_client_of_project_file()
+returns trigger language plpgsql security definer set search_path = public as $function$
 declare v_client_id uuid; v_project_id uuid; v_project_title text; v_file_name text;
 begin
+  -- Só os envios da administração são entregas para o cliente.
+  if not public.is_vibe_admin() then return new; end if;
   if new.bucket_id <> 'vibe-client-files' or array_length(string_to_array(new.name,'/'),1) <> 3 then return new; end if;
   begin
     v_client_id := split_part(new.name,'/',1)::uuid;
@@ -435,6 +435,8 @@ begin
    'A Vibe Digital enviou um novo ficheiro para o teu projeto.')
   on conflict(file_path) do nothing;
   return new;
+end;
+$function$turn new;
 end;
 $$;
 drop trigger if exists vibe_notify_client_project_file on storage.objects;
