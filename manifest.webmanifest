@@ -1,0 +1,37 @@
+{
+  "id": "/?app=vibe-digital",
+  "name": "Vibe Digital",
+  "short_name": "Vibe Digital",
+  "description": "Vibe Digital — serviços digitais e área reservada de clientes.",
+  "lang": "pt-PT",
+  "start_url": "/index.html?source=android-app",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "portrait",
+  "background_color": "#ffffff",
+  "theme_color": "#071d3a",
+  "categories": ["business", "productivity"],
+  "icons": [
+    {
+      "src": "/assets/vibe-app-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Área reservada",
+      "short_name": "Área reservada",
+      "url": "/portal.html",
+      "icons": [{ "src": "/assets/vibe-app-icon.svg", "sizes": "any", "type": "image/svg+xml" }]
+    },
+    {
+      "name": "Serviços",
+      "short_name": "Serviços",
+      "url": "/index.html#servicos",
+      "icons": [{ "src": "/assets/vibe-app-icon.svg", "sizes": "any", "type": "image/svg+xml" }]
+    }
+  ]
+}
