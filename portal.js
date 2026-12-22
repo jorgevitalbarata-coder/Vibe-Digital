@@ -37,7 +37,7 @@ function showApp(){
  renderNav();const globalSearch=$('globalClientSearch');if(globalSearch&&!globalSearch.dataset.bound){globalSearch.dataset.bound='1';globalSearch.addEventListener('input',()=>{openView('clients');renderClients()})}loadData();
 }
 function renderNav(){const nav=navItems(),html=nav.map(([id,ico,label],i)=>'<button class="side-link '+(i===0?'active':'')+'" data-view="'+id+'"><span>'+ico+'</span>'+label+'</button>').join('');$('sideNav').innerHTML=html;$('mobileNav').innerHTML=html;document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>openView(b.dataset.view))}
-function openView(id){document.querySelectorAll('.section-view').forEach(v=>v.classList.remove('active'));$('view-'+id)?.classList.add('active');document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===id));}
+function openView(id){document.querySelectorAll('.section-view').forEach(v=>v.classList.remove('active'));$('view-'+id)?.classList.add('active');document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===id));if(id==='deliveries'&&typeof renderDeliveryClients==='function')renderDeliveryClients();}
 function statusTag(status){let c=status==='Concluído'||status==='Aprovado'||status==='Publicado'?'':status==='A aguardar cliente'||status==='Em revisão'||status==='Novo'?'orange':'blue';return '<span class="tag '+c+'">'+escapeHtml(status||'Em preparação')+'</span>'}
 async function loadData(){
  if(!supabase)return;
@@ -292,7 +292,6 @@ $('backToLogin').onclick=()=>{ $('resetPasswordForm').classList.add('hidden');$(
 $('resetPasswordForm').onsubmit=async e=>{e.preventDefault();const password=$('newPassword').value,confirm=$('confirmNewPassword').value;if(password!==confirm){say('authStatus','As palavras-passe não coincidem.');return}const {error}=await supabase.auth.updateUser({password});if(error){say('authStatus',error.message);return}say('authStatus','Palavra-passe atualizada com sucesso. Já podes entrar.');$('resetPasswordForm').classList.add('hidden');$('authForm').classList.remove('hidden');$('forgotLinkWrap').classList.remove('hidden');$('authTitle').textContent='Bem-vindo.';$('authPassword').value=password;};
 async function init(){if(window.VIBE_SUPABASE_URL&&window.VIBE_SUPABASE_ANON_KEY&&window.supabase){supabase=window.supabase.createClient(window.VIBE_SUPABASE_URL,window.VIBE_SUPABASE_ANON_KEY);const {data}=await supabase.auth.getSession();const recovery=window.location.hash.includes('type=recovery')||new URLSearchParams(window.location.search).get('recovery')==='1';if(recovery){$('authTitle').textContent='Nova palavra-passe';$('authForm').classList.add('hidden');$('forgotLinkWrap').classList.add('hidden');$('resetPasswordForm').classList.remove('hidden');say('authStatus','Define uma nova palavra-passe para a tua conta.')}else if(data.session){user=data.session.user;isAdmin=user.email?.toLowerCase()===ADMIN_EMAIL;showApp()}}else{$('configNotice').classList.remove('hidden');$('configNotice').textContent='Configuração pendente: liga esta área ao Supabase para ativar o portal.'}}
 init();
-})();
 
 // Materiais organizados por projeto: apenas ficam disponíveis depois da aprovação.
 let activeMaterialsProjectId=null;
@@ -427,3 +426,5 @@ $('sendDeliveryBtn').onclick=async()=>{
   btn.disabled=false;btn.textContent='Enviar entrega';
  }
 };
+
+})();
