@@ -10,7 +10,7 @@ function switchAuth(next){mode=next;$('loginTab').classList.toggle('active',mode
 $('loginTab').onclick=()=>switchAuth('login');$('signupTab').onclick=()=>switchAuth('signup');
 $('togglePassword').onclick=()=>{const input=$('authPassword'),show=input.type==='password';input.type=show?'text':'password';$('togglePassword').textContent=show?'◉':'◎';$('togglePassword').setAttribute('aria-label',show?'Ocultar palavra-passe':'Mostrar palavra-passe');$('togglePassword').setAttribute('aria-pressed',String(show));$('togglePassword').title=show?'Ocultar palavra-passe':'Mostrar palavra-passe'};
 function showApp(){
- $('authView').classList.add('hidden');$('appView').classList.remove('hidden');
+ $('authView').classList.add('hidden');$('appView').classList.remove('hidden');document.querySelectorAll('.admin-only').forEach(el=>el.classList.toggle('hidden',!isAdmin));
  $('avatar').textContent=(user.email||'V').slice(0,1).toUpperCase();
  $('userName').textContent=user.user_metadata?.full_name||user.email.split('@')[0];
  $('userRole').textContent=isAdmin?'Administrador':'Área de cliente';
