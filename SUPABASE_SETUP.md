@@ -56,3 +56,27 @@ A migração destas funcionalidades já foi aplicada no projeto Supabase ativo. 
 Para permitir que novos clientes entrem imediatamente após o registo, abre Supabase Dashboard → Authentication → Sign In / Providers → Email e desativa **Confirm email**. A aplicação já trata o registo com sessão imediata quando esta opção está desligada. O controlo é uma definição do serviço Auth e não pode ser alterado pelo JavaScript público do site.
 
 A ligação **Esqueceu a palavra-passe?** envia um email de recuperação. O cliente abre o link e define uma nova palavra-passe no próprio portal. O endereço do portal publicado deve estar incluído em Authentication → URL Configuration → Redirect URLs.
+
+
+## Notificações push e email de entregas
+
+A tabela `push_subscriptions` foi criada com RLS: cada cliente só pode gerir as subscrições da própria conta. A Edge Function `send-project-notification` está publicada e exige uma sessão válida; também confirma no servidor que o pedido vem da conta administradora. Ao enviar um ficheiro para um projeto, o portal chama esta função para tentar enviar uma notificação push e, quando o serviço de email estiver configurado, um email ao cliente.
+
+Para ativar os avisos push, abre Supabase Dashboard → **Edge Function Secrets** e adiciona:
+
+- `VAPID_PUBLIC_KEY`: a mesma chave pública que está em `portal-config.js`.
+- `VAPID_PRIVATE_KEY`: chave privada fornecida separadamente ao administrador. Mantém-na apenas nos secrets do Supabase; nunca a coloques no GitHub nem em ficheiros públicos.
+
+O cliente tem depois de abrir a área reservada, entrar em **Notificações** e carregar em **Ativar alertas no telemóvel** em cada dispositivo. O navegador tem de suportar Web Push e o site tem de estar em HTTPS.
+
+### Emails automáticos aos clientes
+
+O envio de emails usa a API de email transacional Resend, através da Edge Function, sem expor a chave no navegador. Para ativar, cria uma chave Resend e verifica um domínio/endereço remetente, e adiciona também nos **Edge Function Secrets**:
+
+- `RESEND_API_KEY`: chave privada da conta Resend.
+- `EMAIL_FROM`: remetente aprovado pelo Resend, por exemplo `Vibe Digital <notificacoes@teudominio>`.
+- `APP_URL` (opcional): URL público da área reservada; por omissão é `https://vibe-digital.onrender.com/portal.html?view=notifications`.
+
+Sem `RESEND_API_KEY` e `EMAIL_FROM`, os emails automáticos aos clientes ficam inativos; as notificações internas continuam a funcionar e os push funcionam separadamente. A chave Resend deve ficar apenas nos secrets do Supabase. Nunca a coloques em `portal-config.js`, no HTML ou no GitHub.
+
+A Edge Function usa as variáveis de API disponibilizadas pelo próprio Supabase e não exige colocar a chave `service_role` no frontend.
