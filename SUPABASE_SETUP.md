@@ -1,33 +1,31 @@
-# Configurar a Área Reservada da Vibe Digital
+# Supabase — Vibe Digital
 
-A interface está em `portal.html`. A autenticação e os dados privados usam Supabase.
+O projeto Supabase **Vibe-Digital** já está criado e ligado ao portal.
 
-## 1. Criar o projeto
-Cria um projeto Supabase dedicado à Vibe Digital (separado de outros projetos). Não uses a chave `service_role` no site.
+- Região: Paris, França (West EU / `eu-west-3`)
+- Project URL: configurado em `portal-config.js`
+- Chave pública: configurada em `portal-config.js`
+- Autenticação: Supabase Auth
+- Segurança: Row Level Security (RLS) nas tabelas da aplicação
 
-## 2. Criar as tabelas e regras
-No Supabase, abre **SQL Editor**, cria uma nova query, copia todo o conteúdo de `supabase/vibe-schema.sql` e executa.
+## Estrutura instalada
 
-O esquema cria perfis, projetos, conteúdos e aprovações. As políticas RLS fazem a separação dos dados. A conta `jorge.vital.barata@gmail.com` é reconhecida como administradora pelo email autenticado no servidor.
+- `profiles`: perfis de utilizador
+- `projects`: projetos dos clientes
+- `content_posts`: conteúdos e publicações
+- `content_approvals`: decisões de aprovação
 
-## 3. Ligar o site ao Supabase
-No painel do Supabase, abre **Project Settings → API** e copia:
-- Project URL
-- anon/public key
+A conta `jorge.vital.barata@gmail.com` é reconhecida como administradora através do email autenticado no servidor. Os restantes utilizadores usam a área de cliente.
 
-Coloca os dois valores em `portal-config.js`:
-```js
-window.VIBE_SUPABASE_URL = "https://TEU-PROJETO.supabase.co";
-window.VIBE_SUPABASE_ANON_KEY = "A_TUA_CHAVE_ANON_PUBLIC";
-```
-A chave anon/public pode estar no frontend quando as políticas RLS estão corretamente ativas. Nunca coloques a chave `service_role` neste ficheiro.
+## Segurança
 
-## 4. Criar as contas
-Abre `portal.html`, cria a conta de administrador com `jorge.vital.barata@gmail.com` e confirma o email se a confirmação estiver ativa no Supabase. Os restantes utilizadores criam as próprias contas e entram na área de cliente.
+A chave pública pode estar no frontend porque as tabelas têm políticas RLS. Nunca coloques uma chave `service_role` no site.
 
-## 5. Testar antes de publicar
-- Entra com a conta de administrador e confirma que aparece o painel de administração.
-- Cria uma conta de teste com outro email e confirma que só aparece a área de cliente.
-- Confirma que o cliente não consegue consultar os projetos de outra conta.
+## Testes recomendados
 
-**Importante:** até preencheres a configuração Supabase e executares o SQL, a interface está preparada mas o registo, início de sessão e dados ainda não funcionam. O site público e o formulário de contacto continuam separados desta área.
+1. Abrir `portal.html` e iniciar sessão com a conta de administrador.
+2. Confirmar que aparece o painel de administração.
+3. Criar uma conta de teste com outro email.
+4. Confirmar que essa conta só consegue ver os seus próprios projetos e conteúdos.
+
+O esquema SQL original está em `supabase/vibe-schema.sql`. Não é necessário voltar a executá-lo no projeto já configurado.
