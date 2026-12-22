@@ -488,3 +488,23 @@ create index if not exists projects_archived_finished_idx
 
 update public.projects set finished_at=created_at
  where status='Concluído' and finished_at is null;
+
+
+-- Hardening of SECURITY DEFINER RPC permissions.
+-- Trigger-only functions must not be callable through the public Data API.
+revoke execute on function public.create_project_for_decided_request() from public, anon, authenticated;
+revoke execute on function public.create_project_from_request() from public, anon, authenticated;
+revoke execute on function public.handle_new_vibe_user() from public, anon, authenticated;
+revoke execute on function public.handle_vibe_approval() from public, anon, authenticated;
+revoke execute on function public.log_vibe_activity() from public, anon, authenticated;
+revoke execute on function public.log_vibe_changes() from public, anon, authenticated;
+revoke execute on function public.log_vibe_project_request_activity() from public, anon, authenticated;
+
+-- Browser RPCs that are deliberately available to signed-in users only.
+revoke execute on function public.is_vibe_admin() from public, anon;
+grant execute on function public.is_vibe_admin() to authenticated;
+revoke execute on function public.log_vibe_file_upload(uuid,text) from public, anon;
+grant execute on function public.log_vibe_file_upload(uuid,text) to authenticated;
+revoke execute on function public.submit_vibe_approval(uuid,text,text) from public, anon;
+grant execute on function public.submit_vibe_approval(uuid,text,text) to authenticated;
+revoke execute on function public.notify_client_of_project_file() from public, anon, authenticated;
