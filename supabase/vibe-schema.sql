@@ -38,7 +38,7 @@ alter table public.projects enable row level security;
 alter table public.content_posts enable row level security;
 alter table public.content_approvals enable row level security;
 -- O papel de administrador é determinado no servidor pelo email autenticado, nunca por um campo editável do browser.
-create or replace function public.is_vibe_admin() returns boolean language sql stable security definer set search_path = '' as $$
+create or replace function public.is_vibe_admin() returns boolean language sql stable security invoker set search_path = '' as $
   select coalesce((auth.jwt() ->> 'email') = 'jorge.vital.barata@gmail.com', false);
 $$;
 create or replace function public.handle_new_vibe_user() returns trigger language plpgsql security definer set search_path = public as $$
@@ -491,6 +491,8 @@ update public.projects set finished_at=created_at
 
 
 -- Hardening of SECURITY DEFINER RPC permissions.
+alter function public.is_vibe_admin() security invoker;
+
 -- Trigger-only functions must not be callable through the public Data API.
 revoke execute on function public.create_project_for_decided_request() from public, anon, authenticated;
 revoke execute on function public.create_project_from_request() from public, anon, authenticated;
