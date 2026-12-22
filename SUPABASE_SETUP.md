@@ -40,8 +40,13 @@ O esquema SQL original está em `supabase/vibe-schema.sql`. Não é necessário 
 - Pedidos do formulário público guardados em `contact_requests` e visíveis no painel de administração.
 - Aprovações guardadas em `content_approvals` e atualização do estado da publicação através da função segura `submit_vibe_approval`.
 - Histórico de atividade em `activity_logs`, com eventos de projetos, conteúdos, aprovações, pedidos de contacto e envios de ficheiros.
-- Armazenamento privado `vibe-client-files`, com acesso limitado ao cliente respetivo e à administração. Limite de 20 MB por ficheiro.
+- Armazenamento privado `vibe-client-files`, com acesso limitado ao cliente respetivo e à administração. Limite de 50 MB por ficheiro.
 - O formulário público envia para a base de dados e continua a tentar enviar uma cópia por Formspree.
+- Área de **Entregas** para a administração selecionar o cliente e o projeto e enviar fotografias, vídeos e documentos até 50 MB por ficheiro.
+- Notificações internas ao cliente sempre que a administração envia um ficheiro para um projeto, com ligação direta ao ficheiro e ao projeto.
+- Atualização automática do painel através de Supabase Realtime, com atualização de segurança periódica e ao regressar ao separador.
+- Gestão de trabalhos **Terminados** e **Arquivados**, com opção de os repor na lista de ativos sem perder os materiais.
+
 
 A migração destas funcionalidades já foi aplicada no projeto Supabase ativo. Não voltes a executar o SQL no projeto já configurado.
 
