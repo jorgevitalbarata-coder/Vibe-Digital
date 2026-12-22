@@ -249,3 +249,62 @@ $('resetPasswordForm').onsubmit=async e=>{e.preventDefault();const password=$('n
 async function init(){if(window.VIBE_SUPABASE_URL&&window.VIBE_SUPABASE_ANON_KEY&&window.supabase){supabase=window.supabase.createClient(window.VIBE_SUPABASE_URL,window.VIBE_SUPABASE_ANON_KEY);const {data}=await supabase.auth.getSession();const recovery=window.location.hash.includes('type=recovery')||new URLSearchParams(window.location.search).get('recovery')==='1';if(recovery){$('authTitle').textContent='Nova palavra-passe';$('authForm').classList.add('hidden');$('forgotLinkWrap').classList.add('hidden');$('resetPasswordForm').classList.remove('hidden');say('authStatus','Define uma nova palavra-passe para a tua conta.')}else if(data.session){user=data.session.user;isAdmin=user.email?.toLowerCase()===ADMIN_EMAIL;showApp()}}else{$('configNotice').classList.remove('hidden');$('configNotice').textContent='Configuração pendente: liga esta área ao Supabase para ativar o portal.'}}
 init();
 })();
+
+// Materiais organizados por projeto: apenas ficam disponíveis depois da aprovação.
+let activeMaterialsProjectId=null;
+function renderProjectsTable(){
+ if(!projects.length)return '<div class="empty">Ainda não existem projetos aprovados.</div>';
+ const ordered=projects.slice().sort((a,b)=>{
+  const ar=a.parent_project_id?1:0,br=b.parent_project_id?1:0;
+  if(ar!==br)return ar-br;
+  return new Date(a.created_at)-new Date(b.created_at);
+ });
+ return '<div class="table-wrap"><table><thead><tr><th>Projeto</th><th>Tipo</th><th>Estado</th><th>Descrição</th><th>Materiais</th></tr></thead><tbody>'+
+ ordered.map(p=>{const parent=projects.find(x=>x.id===p.parent_project_id);return '<tr><td><b>'+(parent?'↳ ':'')+escapeHtml(p.title)+'</b></td><td>'+(parent?'Subprojeto de '+escapeHtml(parent.title):'Projeto principal')+'</td><td>'+statusTag(p.status)+'</td><td>'+escapeHtml(p.description||'—').replace(/\n/g,'<br>')+'</td><td><button class="action" type="button" data-project-materials="'+p.id+'">Ver materiais</button></td></tr>'}).join('')+
+ '</tbody></table></div>';
+}
+const oldRenderDataForMaterials=renderData;
+renderData=function(){oldRenderDataForMaterials();document.querySelectorAll('[data-project-materials]').forEach(b=>b.onclick=()=>openProjectMaterials(b.dataset.projectMaterials));};
+async function openProjectMaterials(projectId){
+ const project=projects.find(p=>p.id===projectId);if(!project)return;
+ activeMaterialsProjectId=projectId;
+ $('projectMaterialsTitle').textContent='Materiais — '+project.title;
+ $('projectMaterialsDescription').textContent='Fotografias, vídeos e ficheiros associados a '+project.title+'.';
+ $('projectMaterialsUpload').classList.toggle('hidden',!isAdmin);
+ $('projectMaterialsStatus').textContent='';
+ $('projectMaterialsInput').value='';
+ $('projectMaterialsList').className='empty';$('projectMaterialsList').textContent='A carregar materiais…';
+ $('projectMaterialsBack').classList.remove('hidden');
+ await refreshProjectMaterials();
+}
+async function refreshProjectMaterials(){
+ const project=projects.find(p=>p.id===activeMaterialsProjectId);if(!project)return;
+ const folder=project.client_id+'/'+project.id;
+ const {data,error}=await supabase.storage.from(BUCKET).list(folder,{limit:100,sortBy:{column:'created_at',order:'desc'}});
+ const files=(data||[]).filter(f=>f.name&&f.id);
+ const box=$('projectMaterialsList');
+ if(error){box.className='empty';box.textContent='Não foi possível carregar os materiais: '+error.message;return}
+ if(!files.length){box.className='empty';box.textContent='Ainda não foram adicionados materiais a este projeto.';return}
+ box.className='';
+ box.innerHTML=files.map(f=>'<div class="file-row"><div><b>'+escapeHtml(f.name)+'</b><small style="display:block;color:#91a0b0">'+new Date(f.created_at||Date.now()).toLocaleDateString('pt-PT')+' · '+(f.metadata?.mimetype?.startsWith('video/')?'Vídeo':f.metadata?.mimetype?.startsWith('image/')?'Imagem':'Ficheiro')+'</small></div><a href="#" data-project-file="'+escapeHtml(folder+'/'+f.name)+'">Abrir ↗</a></div>').join('');
+ box.querySelectorAll('[data-project-file]').forEach(a=>a.onclick=async e=>{e.preventDefault();const {data,error}=await supabase.storage.from(BUCKET).createSignedUrl(a.dataset.projectFile,60);if(error){$('projectMaterialsStatus').textContent='Não foi possível abrir: '+error.message;return}window.open(data.signedUrl,'_blank','noopener')});
+}
+$('projectMaterialsClose').onclick=()=>$('projectMaterialsBack').classList.add('hidden');
+$('projectMaterialsBack').onclick=e=>{if(e.target===$('projectMaterialsBack'))$('projectMaterialsBack').classList.add('hidden')};
+$('projectMaterialsUploadBtn').onclick=async()=>{
+ const project=projects.find(p=>p.id===activeMaterialsProjectId),input=$('projectMaterialsInput');
+ if(!isAdmin||!project||!input.files.length)return;
+ const chosen=Array.from(input.files);
+ if(chosen.some(f=>f.size>100*1024*1024)){say('projectMaterialsStatus','Cada ficheiro tem de ter no máximo 100 MB.');return}
+ const btn=$('projectMaterialsUploadBtn');btn.disabled=true;btn.textContent='A enviar…';
+ for(const file of chosen){
+  const safe=file.name.normalize('NFKD').replace(/[^\w.-]+/g,'_');
+  const path=project.client_id+'/'+project.id+'/'+Date.now()+'-'+safe;
+  const {error}=await supabase.storage.from(BUCKET).upload(path,file,{upsert:false,contentType:file.type||'application/octet-stream'});
+  if(error){say('projectMaterialsStatus','Erro ao enviar '+file.name+': '+error.message);btn.disabled=false;btn.textContent='Enviar materiais';return}
+  await supabase.rpc('log_vibe_file_upload',{p_client_id:project.client_id,p_file_path:path});
+ }
+ btn.disabled=false;btn.textContent='Enviar materiais';input.value='';
+ say('projectMaterialsStatus','Materiais enviados com sucesso.');
+ await refreshProjectMaterials();
+};
