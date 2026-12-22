@@ -29,3 +29,14 @@ A chave pública pode estar no frontend porque as tabelas têm políticas RLS. N
 4. Confirmar que essa conta só consegue ver os seus próprios projetos e conteúdos.
 
 O esquema SQL original está em `supabase/vibe-schema.sql`. Não é necessário voltar a executá-lo no projeto já configurado.
+
+
+## Funcionalidades adicionais instaladas
+
+- Pedidos do formulário público guardados em `contact_requests` e visíveis no painel de administração.
+- Aprovações guardadas em `content_approvals` e atualização do estado da publicação através da função segura `submit_vibe_approval`.
+- Histórico de atividade em `activity_logs`, com eventos de projetos, conteúdos e aprovações.
+- Armazenamento privado `vibe-client-files`, com acesso limitado ao cliente respetivo e à administração. Limite de 20 MB por ficheiro.
+- O formulário público envia para a base de dados e continua a tentar enviar uma cópia por Formspree.
+
+A migração destas funcionalidades já foi aplicada no projeto Supabase ativo. Não voltes a executar o SQL no projeto já configurado.
