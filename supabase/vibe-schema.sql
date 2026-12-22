@@ -341,7 +341,7 @@ create policy "clients submit own project requests" on public.project_requests f
   and decision_status='Pendente' and decided_by is null
   and ((request_type='Projeto novo' and parent_project_id is null)
     or (request_type='Subprojeto' and parent_project_id is not null
-      and exists(select 1 from public.projects p where p.id=parent_project_id and p.client_id=auth.uid())))
+      and exists(select 1 from public.projects p where p.id=project_requests.parent_project_id and p.client_id=auth.uid())))
 );
 drop policy if exists "admin updates project requests" on public.project_requests;
 create policy "admin updates project requests" on public.project_requests for update to authenticated using (public.is_vibe_admin()) with check (public.is_vibe_admin());
