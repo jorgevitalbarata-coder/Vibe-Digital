@@ -18,7 +18,7 @@ function redirectAfterLogin(){
  window.location.replace(target);
  return true;
 }
-const navItems=()=>isAdmin?[['overview','⌂','Visão geral'],['projects','▦','Projetos'],['project-requests','◉','Pedidos de projetos'],['deliveries','⇧','Entregas'],['content','▤','Conteúdos'],['clients','♙','Clientes'],['requests','✉','Pedidos'],['rejected','⊘','Recusados'],['files','▧','Ficheiros'],['settings','⚙','Definições']]:[['overview','⌂','Visão geral'],['projects','▦','Projetos'],['notifications','♧','Notificações'],['content','▤','Conteúdos'],['approvals','✓','Aprovações'],['files','▧','Materiais'],['settings','⚙','Definições']];
+const navItems=()=>isAdmin?[['overview','⌂','Visão geral'],['projects','▦','Projetos'],['archived','▣','Arquivados / Terminados'],['project-requests','◉','Pedidos de projetos'],['deliveries','⇧','Entregas'],['content','▤','Conteúdos'],['clients','♙','Clientes'],['requests','✉','Pedidos'],['rejected','⊘','Recusados'],['files','▧','Ficheiros'],['settings','⚙','Definições']]:[['overview','⌂','Visão geral'],['projects','▦','Projetos'],['notifications','♧','Notificações'],['content','▤','Conteúdos'],['approvals','✓','Aprovações'],['files','▧','Materiais'],['settings','⚙','Definições']];
 function say(id,msg){if($(id))$(id).textContent=msg}
 function escapeHtml(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function switchAuth(next){mode=next;$('loginTab').classList.toggle('active',mode==='login');$('signupTab').classList.toggle('active',mode==='signup');$('nameField').classList.toggle('hidden',mode!=='signup');$('authSubmit').textContent=mode==='login'?'Entrar na minha área ↗':'Criar a minha conta ↗';$('authPassword').autocomplete=mode==='login'?'current-password':'new-password';say('authStatus','')}
@@ -308,16 +308,25 @@ init();
 // Materiais organizados por projeto: apenas ficam disponíveis depois da aprovação.
 let activeMaterialsProjectId=null;
 function renderProjectsTable(){
- if(!projects.length)return '<div class="empty">Ainda não existem projetos aprovados.</div>';
- const ordered=projects.slice().sort((a,b)=>{
+ const visible= isAdmin ? projects.filter(p=>!p.archived_at&&p.status!=='Concluído') : projects;
+ if(!visible.length)return '<div class="empty">'+(isAdmin?'Não existem trabalhos ativos. Os concluídos e arquivados ficam na secção própria.':'Ainda não existem projetos associados.')+'</div>';
+ const ordered=visible.slice().sort((a,b)=>{
   const ar=a.parent_project_id?1:0,br=b.parent_project_id?1:0;
   if(ar!==br)return ar-br;
   return new Date(a.created_at)-new Date(b.created_at);
  });
- return '<div class="table-wrap"><table><thead><tr><th>Projeto</th><th>Tipo</th><th>Estado</th><th>Descrição</th><th>Materiais</th></tr></thead><tbody>'+
- ordered.map(p=>{const parent=projects.find(x=>x.id===p.parent_project_id);return '<tr><td><b>'+(parent?'↳ ':'')+escapeHtml(p.title)+'</b></td><td>'+(parent?'Subprojeto de '+escapeHtml(parent.title):'Projeto principal')+'</td><td>'+statusTag(p.status)+'</td><td>'+escapeHtml(p.description||'—').replace(/\n/g,'<br>')+'</td><td><button class="action" type="button" data-project-materials="'+p.id+'">Ver materiais</button></td></tr>'}).join('')+
+ return '<div class="table-wrap"><table><thead><tr><th>Projeto</th><th>Tipo</th><th>Estado</th><th>Descrição</th><th>Materiais</th>'+(isAdmin?'<th>Ações</th>':'')+'</tr></thead><tbody>'+
+ ordered.map(p=>{
+  const parent=projects.find(x=>x.id===p.parent_project_id);
+  const displayStatus=p.archived_at?'Arquivado':p.status;
+  const actions=isAdmin
+   ? '<td><div class="project-actions"><button class="action" type="button" data-project-finish="'+p.id+'">Terminar</button><button class="action" type="button" data-project-archive="'+p.id+'">Arquivar</button></div></td>'
+   : '';
+  return '<tr><td><b>'+(parent?'↳ ':'')+escapeHtml(p.title)+'</b></td><td>'+(parent?'Subprojeto de '+escapeHtml(parent.title):'Projeto principal')+'</td><td>'+statusTag(displayStatus)+'</td><td>'+escapeHtml(p.description||'—').replace(/\n/g,'<br>')+'</td><td><button class="action" type="button" data-project-materials="'+p.id+'">Ver materiais</button></td>'+actions+'</tr>';
+ }).join('')+
  '</tbody></table></div>';
 }
+
 const oldRenderDataForMaterials=renderData;
 renderData=function(){oldRenderDataForMaterials();document.querySelectorAll('[data-project-materials]').forEach(b=>b.onclick=()=>openProjectMaterials(b.dataset.projectMaterials));};
 async function openProjectMaterials(projectId){
@@ -506,7 +515,58 @@ async function openDeliveredNotification(notificationId,openProject){
  window.open(data.signedUrl,'_blank','noopener');
 }
 if($('clientNotificationsBtn'))$('clientNotificationsBtn').onclick=()=>openView('notifications');
+function renderArchivedProjects(){
+ const box=$('archivedProjects');if(!box||!isAdmin)return;
+ const archived=projects.filter(p=>p.archived_at||p.status==='Concluído').sort((a,b)=>{
+  const da=new Date(a.archived_at||a.finished_at||a.created_at),db=new Date(b.archived_at||b.finished_at||b.created_at);
+  return db-da;
+ });
+ if(!archived.length){box.className='empty';box.textContent='Ainda não existem trabalhos arquivados ou terminados.';return}
+ box.className='';
+ box.innerHTML='<div class="table-wrap"><table><thead><tr><th>Cliente</th><th>Projeto</th><th>Tipo</th><th>Estado</th><th>Data</th><th></th></tr></thead><tbody>'+
+ archived.map(p=>{
+  const client=profiles.find(x=>x.id===p.client_id),parent=projects.find(x=>x.id===p.parent_project_id);
+  const label=p.archived_at?(p.status==='Concluído'?'Terminado e arquivado':'Arquivado'):'Terminado';
+  const date=p.archived_at||p.finished_at||p.created_at;
+  return '<tr><td><b>'+escapeHtml(client?.full_name||'Cliente')+'</b><small style="display:block;color:#91a0b0">'+escapeHtml(client?.email||'')+'</small></td><td><b>'+escapeHtml(p.title)+'</b></td><td>'+(parent?'Subprojeto de '+escapeHtml(parent.title):'Projeto principal')+'</td><td>'+statusTag(label)+'</td><td>'+new Date(date).toLocaleDateString('pt-PT')+'</td><td><div class="project-actions"><button class="action" type="button" data-project-materials="'+p.id+'">Ver materiais</button><button class="action" type="button" data-project-restore="'+p.id+'">Repor nos ativos</button></div></td></tr>';
+ }).join('')+
+ '</tbody></table></div>';
+ box.querySelectorAll('[data-project-materials]').forEach(b=>b.onclick=()=>openProjectMaterials(b.dataset.projectMaterials));
+ box.querySelectorAll('[data-project-restore]').forEach(b=>b.onclick=()=>restoreProjectToActive(b.dataset.projectRestore));
+}
+async function finishProject(id){
+ const project=projects.find(p=>p.id===id);if(!isAdmin||!project)return;
+ if(!confirm('Queres marcar «'+project.title+'» como terminado? O trabalho ficará na secção Arquivados / Terminados.'))return;
+ const {error}=await supabase.from('projects').update({status:'Concluído',finished_at:new Date().toISOString(),finished_by:user.id,previous_status:project.status}).eq('id',id);
+ if(error){alert('Não foi possível terminar o trabalho: '+error.message);return}
+ await loadData();
+}
+async function archiveProject(id){
+ const project=projects.find(p=>p.id===id);if(!isAdmin||!project)return;
+ if(!confirm('Queres arquivar «'+project.title+'»? Poderás voltar a colocá-lo nos projetos ativos.'))return;
+ const {error}=await supabase.from('projects').update({archived_at:new Date().toISOString(),archived_by:user.id}).eq('id',id);
+ if(error){alert('Não foi possível arquivar o trabalho: '+error.message);return}
+ await loadData();
+}
+async function restoreProjectToActive(id){
+ const project=projects.find(p=>p.id===id);if(!isAdmin||!project)return;
+ if(!confirm('Queres repor «'+project.title+'» nos projetos ativos?'))return;
+ const update={archived_at:null,archived_by:null};
+ if(project.status==='Concluído'){
+  update.status=project.previous_status||'Em curso';
+  update.finished_at=null;update.finished_by=null;update.previous_status=null;
+ }
+ const {error}=await supabase.from('projects').update(update).eq('id',id);
+ if(error){alert('Não foi possível repor o trabalho: '+error.message);return}
+ await loadData();
+}
 const renderDataBeforeNotifications=renderData;
-renderData=function(){renderDataBeforeNotifications();renderClientNotifications();};
+renderData=function(){
+ renderDataBeforeNotifications();
+ renderArchivedProjects();
+ renderClientNotifications();
+ document.querySelectorAll('[data-project-finish]').forEach(b=>b.onclick=()=>finishProject(b.dataset.projectFinish));
+ document.querySelectorAll('[data-project-archive]').forEach(b=>b.onclick=()=>archiveProject(b.dataset.projectArchive));
+};
 
 })();
