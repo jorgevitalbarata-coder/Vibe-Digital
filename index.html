@@ -87,6 +87,28 @@ header{background:rgba(255,255,255,.96);border-bottom-color:#e9eef5;box-shadow:0
 footer{border-color:#e9eef5}
 @media(max-width:850px){.services{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:650px){.services{grid-template-columns:1fr}.section{padding:70px 0}.hero{padding-top:62px}.service{min-height:0}}
+
+/* Vibe Digital UI refinement — público */
+:root{--navy:#08285f;--navy2:#103d82;--blue:#1268e8;--blue2:#168cf4;--line:#e4ebf4;--pale:#f4f7fc;--shadow:0 18px 48px rgba(8,40,95,.08)}
+.brand{color:var(--navy)}
+.brand .digital{color:var(--blue)}
+.service,.plan,.portfolio-project-card{height:100%;display:flex;flex-direction:column;min-width:0}
+.service{min-height:250px;border-radius:20px;box-shadow:0 8px 26px rgba(8,40,95,.035)}
+.service p{flex:1}
+.service-link{margin-top:22px;align-self:flex-start;color:var(--blue)}
+.plan{box-shadow:0 8px 28px rgba(8,40,95,.04)}
+.plan ul{flex:1}
+.plan>.btn,.plan>a.btn{margin-top:auto;align-self:flex-start}
+.portfolio-project-card{min-height:100%;border-radius:20px}
+.portfolio-project-card img{flex:0 0 190px}
+.portfolio-project-copy{flex:1;align-content:start}
+.portfolio-project-copy a{margin-top:auto;padding-top:8px}
+.btn,.nav-cta{background:var(--blue);box-shadow:0 8px 20px rgba(18,104,232,.16)}
+.btn:hover,.nav-cta:hover{background:#0759ce}
+.service,.plan,.portfolio-project-card{overflow-wrap:anywhere}
+@media(max-width:850px){.service{min-height:230px}}
+@media(max-width:650px){.service{min-height:0}.service-link{margin-top:18px}}
+
 </style>
 <script src="https://unpkg.com/lucide@latest"></script><script>document.addEventListener("DOMContentLoaded",()=>window.lucide?.createIcons());</script>
 </head>
