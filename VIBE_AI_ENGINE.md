@@ -39,4 +39,4 @@ Secrets necessários no projeto Supabase, apenas depois de existir um serviço d
 - `portal.js`: interface, invocação da Edge Function e persistência das conversas.
 - `portal.html`: interface e histórico de conversas.
 - `supabase/functions/vibe-ai/index.ts`: autenticação, quota e encaminhamento para o modelo.
-- `supabase/migrations/20261223120000_create_vibe_ai_account_conversations.sql`: esquema do histórico por conta.
+- `supabase/migrations/20261223225452_create_vibe_ai_account_conversations.sql`: esquema do histórico por conta.
