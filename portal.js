@@ -18,7 +18,7 @@ function redirectAfterLogin(){
  window.location.replace(target);
  return true;
 }
-const navItems=()=>isClientUI()?[['overview','house','Home'],['projects','folder','Projetos'],['plans','credit-card','Planos'],['chat','messages-square','Chat'],['notifications','bell','Notificações'],['content','file-text','Conteúdos'],['approvals','check-circle','Aprovações'],['files','folder-open','Materiais'],['settings','settings','Definições']]:[['overview','house','Home'],['projects','folder','Projetos'],['archived','archive','Arquivados / Terminados'],['project-requests','inbox','Pedidos de projetos'],['deliveries','package-check','Entregas'],['monthly-plans','credit-card','Planos mensais'],['admin-notifications','bell','Notificações'],['content','file-text','Conteúdos'],['clients','users','Clientes'],['chat','messages-square','Chat'],['requests','clipboard-list','Pedidos'],['rejected','ban','Recusados'],['files','folder-open','Ficheiros'],['settings','settings','Definições']];
+const navItems=()=>isClientUI()?[['overview','house','Início'],['projects','folder','Projetos'],['plans','credit-card','Planos'],['chat','messages-square','Chat'],['notifications','bell','Notificações'],['content','file-text','Conteúdos'],['approvals','check-circle','Aprovações'],['files','folder-open','Materiais'],['settings','settings','Definições']]:[['overview','house','Home'],['projects','folder','Projetos'],['archived','archive','Arquivados / Terminados'],['project-requests','inbox','Pedidos de projetos'],['deliveries','package-check','Entregas'],['monthly-plans','credit-card','Planos mensais'],['admin-notifications','bell','Notificações'],['content','file-text','Conteúdos'],['clients','users','Clientes'],['chat','messages-square','Chat'],['requests','clipboard-list','Pedidos'],['rejected','ban','Recusados'],['files','folder-open','Ficheiros'],['settings','settings','Definições']];
 function say(id,msg){if($(id))$(id).textContent=msg}
 function setAvatar(profile){const box=$('avatar');if(!box)return;const metadata=profile?.user_metadata||{};const identities=profile?.identities||[];const googleIdentity=identities.find(item=>item.provider==='google');const providers=profile?.app_metadata?.providers||[];const isGoogle=profile?.app_metadata?.provider==='google'||providers.includes('google')||Boolean(googleIdentity);const rawPicture=isGoogle?(metadata.avatar_url||metadata.picture||metadata.photo_url||googleIdentity?.identity_data?.avatar_url||googleIdentity?.identity_data?.picture||googleIdentity?.identity_data?.avatar||''):'';let picture='';try{const url=new URL(rawPicture);if(url.protocol==='https:')picture=url.href}catch{}if(picture){box.innerHTML='<img src="'+escapeHtml(picture)+'" alt="Fotografia de perfil" referrerpolicy="no-referrer">';box.classList.add('has-photo')}else{const name=(metadata.full_name||metadata.name||profile?.full_name||profile?.email||'V').trim();box.textContent=(name[0]||'V').toLocaleUpperCase('pt-PT');box.classList.remove('has-photo')}}
 async function setAuthenticatedUser(authUser){user=authUser;const {data,error}=await supabase.rpc('is_vibe_admin');if(error)throw error;isAdmin=data===true}
@@ -943,9 +943,9 @@ function showApp(){
  loadData();startLiveUpdates();
 }
 function renderNav(){
- const nav=navItems(),html=nav.map(([id,ico,label],i)=>'<button class="side-link '+(i===0?'active':'')+'" data-view="'+id+'"><span>'+ico+'</span>'+label+'</button>').join('');
+ const nav=navItems(),html=nav.map(([id,ico,label],i)=>'<button type="button" class="side-link '+(i===0?'active':'')+'" data-view="'+id+'"><span class="nav-icon" aria-hidden="true">'+navIcon(ico)+'</span><span class="nav-label">'+label+'</span></button>').join('');
  $('sideNav').innerHTML=html;$('mobileNav').innerHTML=html;
- document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>openView(b.dataset.view));
+ document.querySelectorAll('#sideNav [data-view],#mobileNav [data-view]').forEach(b=>b.onclick=()=>openView(b.dataset.view));
 }
 function openView(id){
  document.querySelectorAll('.section-view').forEach(v=>v.classList.remove('active'));
