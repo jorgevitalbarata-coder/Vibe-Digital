@@ -799,15 +799,21 @@ async function toggleChatFavorite(){
 }
 document.addEventListener('click',e=>{if(e.target.closest('#chatFavoriteToggle')){e.preventDefault();toggleChatFavorite();}});
 function closeChatMessageMenu(){document.querySelector('.chat-message-menu')?.remove();}
+function canDeleteChatMessage(message){
+ if(!message||!user)return false;
+ // Na pré-visualização, o administrador é apresentado como cliente: só pode apagar mensagens que escreveu.
+ if(isClientUI())return message.sender_id===user.id;
+ return adminActionsAllowed();
+}
 async function deleteChatMessage(id){
  const message=chatMessages.find(m=>m.id===id);if(!message)return;
- if(!isAdmin&&message.sender_id!==user.id){say('chatStatus','Só podes eliminar as tuas próprias mensagens.');return;}
+ if(!canDeleteChatMessage(message)){say('chatStatus','Só podes eliminar as tuas próprias mensagens.');closeChatMessageMenu();return;}
  if(!confirm('Queres eliminar esta mensagem?'))return;
  try{const {error}=await supabase.from('chat_messages').delete().eq('id',id);if(error)throw error;closeChatMessageMenu();await loadData();}
  catch(error){say('chatStatus','Não foi possível eliminar a mensagem: '+error.message);}
 }
 function showChatMessageMenu(id,x,y){
- const message=chatMessages.find(m=>m.id===id);if(!message||(!isAdmin&&message.sender_id!==user.id))return;
+ const message=chatMessages.find(m=>m.id===id);if(!canDeleteChatMessage(message))return;
  closeChatMessageMenu();const menu=document.createElement('div');menu.className='chat-message-menu';menu.innerHTML='<button type="button">Eliminar mensagem</button>';
  document.body.appendChild(menu);menu.style.left=Math.max(8,Math.min(x,innerWidth-190))+'px';menu.style.top=Math.max(8,Math.min(y,innerHeight-65))+'px';menu.querySelector('button').onclick=()=>deleteChatMessage(id);
 }
