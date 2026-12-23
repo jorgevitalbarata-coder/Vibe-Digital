@@ -840,7 +840,7 @@ let activeMonthlyPlanId=null;
 function isClientPreview(){return Boolean(isAdmin&&clientPreviewId)}
 function isClientUI(){return !isAdmin||isClientPreview()}
 function activeClientId(){return isClientPreview()?clientPreviewId:user?.id}
-function activeClientProfile(){return isClientPreview()?profiles.find(p=>p.id===clientPreviewId):null}
+function activeClientProfile(){return isClientPreview()?(profiles.find(p=>String(p.id)===String(user?.id))||{id:user?.id,email:user?.email,full_name:user?.user_metadata?.full_name||user?.email?.split('@')[0]}):null}
 function adminActionsAllowed(){return isAdmin&&!isClientPreview()}
 function applyPortalMode(){
  const clientMode=isClientUI();
@@ -859,8 +859,8 @@ function applyPortalMode(){
   $('settingsRole').textContent='Pré-visualização (sessão admin)';
   $('welcomeLabel').textContent='PRÉ-VISUALIZAÇÃO DA ÁREA DE CLIENTE';
   $('welcomeTitle').textContent='Olá, '+(profile.full_name||'cliente')+'.';
-  $('welcomeText').textContent='Estás a consultar a área deste cliente. A sessão continua a ser de administração e as ações do cliente estão desativadas.';
-  $('previewModeText').textContent='A ver como '+(profile.full_name||profile.email)+'. Sessão autenticada como administração. Modo apenas de leitura.';
+  $('welcomeText').textContent='Estás a ver a tua própria conta na interface de cliente. A tua sessão continua a ser de administração.';
+  $('previewModeText').textContent='A tua conta está na interface de cliente. Continuas autenticado como administrador; esta pré-visualização é apenas de leitura.';
  }else if(isAdmin){
   $('userName').textContent=user.user_metadata?.full_name||user.email.split('@')[0];
   $('userRole').textContent='Administrador';
@@ -1412,17 +1412,10 @@ async function refreshPushButton(){
  }catch(error){button.disabled=true;button.textContent='Indisponível';if(status)status.textContent='Não foi possível verificar os canais de notificação.'}
 }
 if($('pushNotificationToggle'))$('pushNotificationToggle').onclick=togglePushNotifications;
-$('previewClientBtn')?.addEventListener('click',()=>{
- if(!adminActionsAllowed())return;
- $('clientPreviewSelect').innerHTML='<option value="">Seleciona um cliente</option>'+customerProfiles().map(c=>'<option value="'+c.id+'">'+escapeHtml(c.full_name||c.email)+' — '+escapeHtml(c.email)+'</option>').join('');
- $('clientPreviewStatus').textContent='';$('clientPreviewBack').classList.remove('hidden');
-});
-$('clientPreviewCancel')?.addEventListener('click',()=>$('clientPreviewBack').classList.add('hidden'));
-$('clientPreviewBack')?.addEventListener('click',e=>{if(e.target===$('clientPreviewBack'))$('clientPreviewBack').classList.add('hidden')});
-$('clientPreviewStart')?.addEventListener('click',async()=>{
- const id=$('clientPreviewSelect').value;
- if(!adminActionsAllowed()||!profiles.some(p=>p.id===id)){say('clientPreviewStatus','Seleciona um cliente válido.');return}
- clientPreviewId=id;$('clientPreviewBack').classList.add('hidden');applyPortalMode();renderNav();openView('overview');await loadData();
+$('previewClientBtn')?.addEventListener('click',async()=>{
+ if(!adminActionsAllowed()||!user?.id)return;
+ clientPreviewId=user.id;
+ applyPortalMode();renderNav();openView('overview');await loadData();
 });
 $('previewExitBtn')?.addEventListener('click',async()=>{
  if(!isClientPreview())return;
