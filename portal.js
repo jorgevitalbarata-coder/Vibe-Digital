@@ -783,18 +783,18 @@ function renderChat(){
     const pending=clientPlanRequests.filter(r=>r.client_id===c.id&&r.status==='Pendente').length;
     const fav=chatFavorites.some(f=>f.client_id===c.id&&f.user_id===user.id);return '<button class="chat-client '+(activeChatClientId===c.id?'active':'')+'" type="button" data-chat-client="'+c.id+'"><span class="chat-client-top"><b>'+escapeHtml(c.full_name||c.email)+'</b><span class="chat-fav-indicator">'+(fav?'⭐':'')+'</span></span><small>'+escapeHtml(c.email)+'</small><span>'+escapeHtml(last?.body||'Sem mensagens ainda')+'</span>'+(pending?'<em>'+pending+' pedido(s) de plano</em>':'')+'</button>';
    }).join(''):'<div class="empty">Ainda não existem clientes.</div>';
-   list.querySelectorAll('[data-chat-client]').forEach(b=>b.onclick=()=>{activeChatClientId=b.dataset.chatClient;renderChat()});
+   window.lucide?.createIcons();list.querySelectorAll('[data-chat-client]').forEach(b=>b.onclick=()=>{activeChatClientId=b.dataset.chatClient;renderChat()});
   }
   const client=profiles.find(p=>p.id===activeChatClientId);
   if(!client){title.textContent='Seleciona um cliente';thread.className='empty';thread.textContent='Cada cliente tem uma conversa privada. Escolhe um cliente na lista.';form.classList.add('hidden');return}
-  title.innerHTML='Conversa com '+escapeHtml(client.full_name||client.email)+' <button type="button" class="chat-star '+(chatFavorites.some(f=>f.client_id===client.id&&f.user_id===user.id)?'is-favorite':'')+'" id="chatFavoriteToggle" aria-label="Favoritar conversa" title="Favoritar conversa">'+(chatFavorites.some(f=>f.client_id===client.id&&f.user_id===user.id)?'⭐':'🌟')+'</button>'; 
-  form.classList.remove('hidden');
+  title.innerHTML='Conversa com '+escapeHtml(client.full_name||client.email)+' <button type="button" class="chat-star '+(chatFavorites.some(f=>f.client_id===client.id&&f.user_id===user.id)?'is-favorite':'')+'" id="chatFavoriteToggle" aria-label="Favoritar conversa" title="Favoritar conversa"><i data-lucide="star"></i></button>'; 
+  form.classList.remove('hidden');window.lucide?.createIcons();
   const messages=chatMessages.filter(m=>m.client_id===client.id);
   thread.className='chat-thread';
   thread.innerHTML=messages.length?messages.map(m=>'<div class="chat-message '+(m.sender_role==='admin'?'mine':'theirs')+'" data-message-id="'+m.id+'" data-sender-id="'+m.sender_id+'"><div>'+escapeHtml(m.body).replace(/\n/g,'<br>')+'</div><small>'+(m.sender_role==='admin'?'Vibe Digital':escapeHtml(client.full_name||'Cliente'))+' · '+new Date(m.created_at).toLocaleString('pt-PT')+'</small></div>').join(''):'<div class="empty">Ainda não existem mensagens. Podes iniciar a conversa aqui.</div>';
  }else{
   if(list)list.classList.add('hidden');
-  title.innerHTML='Conversa com a Vibe Digital <button type="button" class="chat-star '+(chatFavorites.some(f=>f.client_id===user.id&&f.user_id===user.id)?'is-favorite':'')+'" id="chatFavoriteToggle" aria-label="Favoritar conversa" title="Favoritar conversa">'+(chatFavorites.some(f=>f.client_id===user.id&&f.user_id===user.id)?'⭐':'🌟')+'</button>'; 
+  title.innerHTML='Conversa com a Vibe Digital <button type="button" class="chat-star '+(chatFavorites.some(f=>f.client_id===user.id&&f.user_id===user.id)?'is-favorite':'')+'" id="chatFavoriteToggle" aria-label="Favoritar conversa" title="Favoritar conversa"><i data-lucide="star"></i></button>'; 
   form.classList.remove('hidden');
   const messages=chatMessages.filter(m=>m.client_id===user.id);
   thread.className='chat-thread';
