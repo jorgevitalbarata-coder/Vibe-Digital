@@ -1119,9 +1119,11 @@ async function sendNotificationById(notificationId){
   else console.info('Canais de notificação:',data?.delivery||data);
  }catch(error){console.warn('Falha ao enviar notificação externa:',error)}
 }
-async function dispatchLatestProjectNotification(project){
+async function dispatchLatestProjectNotification(project,since=null){
  if(!project)return;
- const {data,error}=await supabase.from('project_notifications').select('id').eq('client_id',project.client_id).eq('project_id',project.id).order('created_at',{ascending:false}).limit(1).maybeSingle();
+ let query=supabase.from('project_notifications').select('id').eq('client_id',project.client_id).eq('project_id',project.id);
+ if(since)query=query.gte('created_at',since);
+ const {data,error}=await query.order('created_at',{ascending:false}).limit(1).maybeSingle();
  if(error){console.warn('Não foi possível localizar a notificação:',error);return}
  if(data?.id)await sendNotificationById(data.id);
 }
@@ -1189,7 +1191,9 @@ function renderMonthlyPlanAdmin(){
   plansBox.innerHTML=monthlyPlanSubscriptions.length?'<div class="table-wrap"><table><thead><tr><th>Cliente</th><th>Plano</th><th>Valor</th><th>Estado</th><th>Pagamento</th><th>Próxima data</th><th></th></tr></thead><tbody>'+monthlyPlanSubscriptions.map(plan=>{
    const client=profiles.find(p=>p.id===plan.client_id);
    const price=plan.monthly_price==null?'Por negociar':new Intl.NumberFormat('pt-PT',{style:'currency',currency:'EUR'}).format(Number(plan.monthly_price))+'/mês';
-   return '<tr><td>'+escapeHtml(client?.full_name||client?.email||'Cliente')+'</td><td><b>'+escapeHtml(plan.plan_name)+'</b></td><td>'+escapeHtml(price)+'</td><td>'+statusTag(plan.status)+'</td><td>'+statusTag(plan.billing_status)+'</td><td>'+(plan.next_billing_date?new Date(plan.next_billing_date+'T12:00:00').toLocaleDateString('pt-PT'):'—')+'</td><td><div class="plan-admin-actions"><button class="action" data-monthly-edit="'+plan.id+'">Editar</button><button class="action" data-monthly-payment="'+plan.id+'">Registar pagamento</button><button class="action" data-monthly-toggle="'+plan.id+'">'+(plan.status==='Em pausa'?'Retomar':'Pausar')+'</button><button class="action" data-monthly-cancel="'+plan.id+'">Cancelar</button></div></td></tr>';
+   const toggle=['Ativo','Em pausa'].includes(plan.status)?'<button class="action" data-monthly-toggle="'+plan.id+'">'+(plan.status==='Em pausa'?'Retomar':'Pausar')+'</button>':'';
+  const cancel=['Cancelado','Terminado','Recusado'].includes(plan.status)?'':'<button class="action" data-monthly-cancel="'+plan.id+'">Cancelar</button>';
+  return '<tr><td>'+escapeHtml(client?.full_name||client?.email||'Cliente')+'</td><td><b>'+escapeHtml(plan.plan_name)+'</b></td><td>'+escapeHtml(price)+'</td><td>'+statusTag(plan.status)+'</td><td>'+statusTag(plan.billing_status)+'</td><td>'+(plan.next_billing_date?new Date(plan.next_billing_date+'T12:00:00').toLocaleDateString('pt-PT'):'—')+'</td><td><div class="plan-admin-actions"><button class="action" data-monthly-edit="'+plan.id+'">Editar</button>'+(plan.status==='Ativo'?'<button class="action" data-monthly-payment="'+plan.id+'">Registar pagamento</button>':'')+toggle+cancel+'</div></td></tr>';
   }).join('')+'</tbody></table></div>':'Ainda não existem planos mensais.';
   plansBox.querySelectorAll('[data-monthly-edit]').forEach(b=>b.onclick=()=>openMonthlyPlanModal(null,b.dataset.monthlyEdit));
   plansBox.querySelectorAll('[data-monthly-payment]').forEach(b=>b.onclick=()=>openMonthlyPaymentModal(b.dataset.monthlyPayment));
@@ -1242,6 +1246,7 @@ $('monthlyPlanForm')?.addEventListener('submit',async e=>{
  const status=$('monthlyPlanStatus').value,price=$('monthlyPlanPrice').value.trim();
  if(!clientId){say('monthlyPlanStatusMessage','Seleciona o cliente.');return}
  if(status==='Proposta enviada'&&(!price||Number(price)<=0)){say('monthlyPlanStatusMessage','Define o valor mensal negociado antes de enviar a proposta.');return}
+ const savedAt=new Date().toISOString();
  const payload={
   client_id:clientId,project_id:$('monthlyPlanProject').value||null,
   plan_request_id:form.dataset.requestId||null,plan_code:$('monthlyPlanCode').value,
@@ -1267,9 +1272,9 @@ $('monthlyPlanForm')?.addEventListener('submit',async e=>{
   }
   $('monthlyPlanBack').classList.add('hidden');await loadData();
   const created=monthlyPlanSubscriptions.find(p=>p.id===result.data.id);
-  if(created?.project_id)await dispatchLatestProjectNotification({id:created.project_id,client_id:created.client_id});
+  if(created?.project_id)await dispatchLatestProjectNotification({id:created.project_id,client_id:created.client_id},savedAt);
   else{
-   const {data:n}=await supabase.from('project_notifications').select('id').eq('client_id',clientId).like('file_path','__plan__/'+result.data.id+'/%').order('created_at',{ascending:false}).limit(1).maybeSingle();
+   const {data:n}=await supabase.from('project_notifications').select('id').eq('client_id',clientId).like('file_path','__plan__/'+result.data.id+'/%').gte('created_at',savedAt).order('created_at',{ascending:false}).limit(1).maybeSingle();
    if(n?.id)await sendNotificationById(n.id);
   }
  }catch(error){say('monthlyPlanStatusMessage','Não foi possível guardar a proposta: '+error.message)}
@@ -1277,13 +1282,26 @@ $('monthlyPlanForm')?.addEventListener('submit',async e=>{
 });
 async function setMonthlyPlanStatus(id,status){
  if(!adminActionsAllowed())return;
+ const before=monthlyPlanSubscriptions.find(p=>p.id===id);if(!before||before.status===status)return;
+ const since=new Date().toISOString();
  const {error}=await supabase.from('monthly_plan_subscriptions').update({status}).eq('id',id);
  if(error){alert('Não foi possível atualizar o plano: '+error.message);return}
+ if((status==='Cancelado'||status==='Terminado')&&before.project_id){
+  const project=projects.find(p=>p.id===before.project_id);
+  if(project&&project.status!=='Concluído'){
+   const {error:projectError}=await supabase.from('projects').update({status:'Concluído',finished_at:since,finished_by:user.id,previous_status:project.status}).eq('id',project.id);
+   if(projectError)console.warn('O plano foi atualizado, mas o projeto não foi concluído:',projectError);
+  }
+ }
  await loadData();
- const plan=monthlyPlanSubscriptions.find(p=>p.id===id);if(plan?.project_id)await dispatchLatestProjectNotification({id:plan.project_id,client_id:plan.client_id});
+ if(before.project_id)await dispatchLatestProjectNotification({id:before.project_id,client_id:before.client_id},since);
+ else{
+  const {data:n}=await supabase.from('project_notifications').select('id').eq('client_id',before.client_id).like('file_path','__plan__/'+id+'/%').gte('created_at',since).order('created_at',{ascending:false}).limit(1).maybeSingle();
+  if(n?.id)await sendNotificationById(n.id);
+ }
 }
 async function toggleMonthlyPlan(id){
- const plan=monthlyPlanSubscriptions.find(p=>p.id===id);if(!plan)return;
+ const plan=monthlyPlanSubscriptions.find(p=>p.id===id);if(!plan||!['Ativo','Em pausa'].includes(plan.status))return;
  await setMonthlyPlanStatus(id,plan.status==='Em pausa'?'Ativo':'Em pausa');
 }
 function openMonthlyPaymentModal(id){
@@ -1304,6 +1322,7 @@ $('monthlyPaymentForm')?.addEventListener('submit',async e=>{
  const amount=Number($('monthlyPaymentAmount').value);
  if(!activeMonthlyPlanId||!Number.isFinite(amount)||amount<=0){say('monthlyPaymentStatus','Indica um valor válido.');return}
  const paidAt=new Date($('monthlyPaymentDate').value+'T12:00:00').toISOString();
+ const savedAt=new Date().toISOString();
  try{
   const {error}=await supabase.from('monthly_plan_payments').insert({
    subscription_id:activeMonthlyPlanId,amount,currency:'EUR',paid_at:paidAt,
@@ -1316,9 +1335,9 @@ $('monthlyPaymentForm')?.addEventListener('submit',async e=>{
   if(error)throw error;
   $('monthlyPaymentBack').classList.add('hidden');await loadData();
   const plan=monthlyPlanSubscriptions.find(p=>p.id===activeMonthlyPlanId);
-  if(plan?.project_id)await dispatchLatestProjectNotification({id:plan.project_id,client_id:plan.client_id});
+  if(plan?.project_id)await dispatchLatestProjectNotification({id:plan.project_id,client_id:plan.client_id},savedAt);
   else{
-   const {data:n}=await supabase.from('project_notifications').select('id').eq('client_id',plan?.client_id).like('file_path','__plan__/'+activeMonthlyPlanId+'/%').order('created_at',{ascending:false}).limit(1).maybeSingle();
+   const {data:n}=await supabase.from('project_notifications').select('id').eq('client_id',plan?.client_id).like('file_path','__plan__/'+activeMonthlyPlanId+'/%').gte('created_at',savedAt).order('created_at',{ascending:false}).limit(1).maybeSingle();
    if(n?.id)await sendNotificationById(n.id);
   }
  }catch(error){say('monthlyPaymentStatus','Não foi possível registar o pagamento: '+error.message)}
@@ -1410,11 +1429,12 @@ document.addEventListener('click',e=>{
 },true);
 
 async function finishProject(id){
- const project=projects.find(p=>p.id===id);if(!adminActionsAllowed()||!project)return;
+ const project=projects.find(p=>p.id===id);if(!adminActionsAllowed()||!project||project.status==='Concluído')return;
  if(!confirm('Queres marcar «'+project.title+'» como terminado?'))return;
- const {error}=await supabase.from('projects').update({status:'Concluído',finished_at:new Date().toISOString(),finished_by:user.id,previous_status:project.status}).eq('id',id);
+ const since=new Date().toISOString();
+ const {error}=await supabase.from('projects').update({status:'Concluído',finished_at:since,finished_by:user.id,previous_status:project.status}).eq('id',id);
  if(error){alert(error.message);return}
- await loadData();await dispatchLatestProjectNotification(project);
+ await loadData();await dispatchLatestProjectNotification(project,since);
 }
 async function deliverProject(id){
  const project=projects.find(p=>p.id===id);if(!adminActionsAllowed()||!project)return;
@@ -1424,29 +1444,32 @@ async function deliverProject(id){
  const attached=(storedFiles||[]).filter(f=>f.name&&f.id);
  if(!attached.length){alert('Antes de marcar como entregue, envia os ficheiros finais para este projeto.');return}
  const monthly=Boolean(project.is_monthly),nextStatus=monthly?'A decorrer':'Concluído';
+ if(project.status===nextStatus){alert(monthly?'Este plano mensal já está a decorrer.':'Este projeto já está concluído.');return}
  if(!confirm(monthly?'Confirmar a entrega e colocar o plano em «A decorrer»?':'Confirmar a entrega e concluir o projeto?'))return;
- const now=new Date().toISOString();
- const update=monthly?{status:'A decorrer',finished_at:null,finished_by:null,previous_status:null}:{status:'Concluído',finished_at:now,finished_by:user.id,previous_status:project.status};
- const {error}=await supabase.from('projects').update(update).eq('id',id).eq('client_id',project.client_id);
+ const since=new Date().toISOString();
+ const update=monthly?{status:'A decorrer',finished_at:null,finished_by:null,previous_status:null}:{status:'Concluído',finished_at:since,finished_by:user.id,previous_status:project.status};
+ const {error}=await supabase.from('projects').update(update).eq('id',project.id).eq('client_id',project.client_id);
  if(error){alert('Não foi possível atualizar: '+error.message);return}
- await loadData();await dispatchLatestProjectNotification(project);
+ await loadData();await dispatchLatestProjectNotification(project,since);
  alert(monthly?'Entrega confirmada. O cliente foi avisado e o plano está «A decorrer».':'Entrega confirmada. O cliente foi avisado e o projeto está «Concluído».');
 }
 async function archiveProject(id){
- const project=projects.find(p=>p.id===id);if(!adminActionsAllowed()||!project)return;
+ const project=projects.find(p=>p.id===id);if(!adminActionsAllowed()||!project||project.archived_at)return;
  if(!confirm('Queres arquivar «'+project.title+'»?'))return;
- const {error}=await supabase.from('projects').update({archived_at:new Date().toISOString(),archived_by:user.id}).eq('id',id);
+ const since=new Date().toISOString();
+ const {error}=await supabase.from('projects').update({archived_at:since,archived_by:user.id}).eq('id',id);
  if(error){alert(error.message);return}
- await loadData();await dispatchLatestProjectNotification(project);
+ await loadData();await dispatchLatestProjectNotification(project,since);
 }
 async function restoreProjectToActive(id){
- const project=projects.find(p=>p.id===id);if(!adminActionsAllowed()||!project)return;
+ const project=projects.find(p=>p.id===id);if(!adminActionsAllowed()||!project||(!project.archived_at&&project.status!=='Concluído'))return;
  if(!confirm('Queres repor «'+project.title+'» nos ativos?'))return;
+ const since=new Date().toISOString();
  const update={archived_at:null,archived_by:null};
  if(project.status==='Concluído'){update.status=project.previous_status||'Em curso';update.finished_at=null;update.finished_by=null;update.previous_status=null}
  const {error}=await supabase.from('projects').update(update).eq('id',id);
  if(error){alert(error.message);return}
- await loadData();await dispatchLatestProjectNotification(project);
+ await loadData();await dispatchLatestProjectNotification(project,since);
 }
 $('projectTimelineForm')?.querySelector('button[type="submit"]')?.addEventListener('click',()=>{});
 
