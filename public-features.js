@@ -32,6 +32,24 @@ style.textContent=`
 .public-feature .feedback{font-size:13px;color:#126ff2;min-height:18px}
 .public-news-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}
 .public-news-card{border:1px solid #e5edf6;border-radius:14px;padding:17px}
+.public-portfolio-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}
+.public-portfolio-card{overflow:hidden;border:1px solid #e5edf6;border-radius:14px;background:#fff}
+.public-portfolio-card img{display:block;width:100%;height:170px;object-fit:cover}
+.public-portfolio-card>div{padding:16px}
+.public-portfolio-card h3{margin:7px 0;color:#092448;font-size:17px}
+.public-portfolio-card p{margin:0;color:#718198;font-size:13px;line-height:1.6}
+.public-portfolio-card a{display:inline-block;margin-top:12px;color:#126ff2;font-weight:800;text-decoration:none}
+.vibe-email-options{position:fixed;inset:0;z-index:12000;display:grid;place-items:center;padding:18px;background:#071a35a8}
+.vibe-email-options[hidden]{display:none}
+.vibe-email-options-card{width:min(440px,100%);padding:24px;border-radius:18px;background:#fff;box-shadow:0 24px 80px #061b3b40;color:#132b49}
+.vibe-email-options-card h3{margin:0 0 7px;color:#092448;font-size:20px}
+.vibe-email-options-card p{margin:0 0 17px;color:#718198;font-size:13px;line-height:1.5}
+.vibe-email-option-list{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.vibe-email-option-list a{display:block;padding:12px;border:1px solid #dce6f0;border-radius:10px;color:#126ff2;text-align:center;text-decoration:none;font-size:13px;font-weight:800}
+.vibe-email-option-list a:hover{background:#f2f7ff;border-color:#126ff2}
+.vibe-email-options-close{display:block;margin:15px 0 0 auto;padding:9px 13px;border:0;border-radius:9px;background:#eef3fa;color:#315b91;font-weight:800;cursor:pointer}
+.side-help a.vibe-email-link{color:#126ff2!important;font-weight:800;text-decoration:underline;text-underline-offset:3px}
+@media(max-width:600px){.public-email-option-list{grid-template-columns:1fr}.vibe-email-option-list{grid-template-columns:1fr}}
 .public-admin-badge{display:inline-flex;align-items:center;justify-content:center;min-width:19px;height:19px;padding:0 6px;margin-left:8px;border-radius:20px;background:#e5484d;color:#fff;font-size:10px;font-weight:900}
 .public-admin-toast{position:fixed;right:22px;top:22px;z-index:11000;background:#092448;color:#fff;padding:14px 18px;border-radius:12px;box-shadow:0 12px 35px #09244830;font-size:13px;font-weight:700}
 .public-admin-badge{display:inline-flex;align-items:center;justify-content:center;min-width:19px;height:19px;padding:0 6px;margin-left:8px;border-radius:20px;background:#e5484d;color:#fff;font-size:10px;font-weight:900}
@@ -77,6 +95,7 @@ function installTrackingAndNews(){
   section.innerHTML='<h2>Acompanhar projeto</h2><p>Introduz o código privado que recebeste da Vibe Digital para consultar o estado do teu projeto.</p><form id="publicTrackingForm"><label class="wide">Código do projeto<input id="publicTrackingCode" maxlength="20" required placeholder="Ex.: A1B2C3D4E5"></label><button type="submit">Consultar estado</button><div class="feedback wide" id="publicTrackingResult" aria-live="polite"></div></form><hr style="border:0;border-top:1px solid #e5edf6;margin:24px 0"><h2>Pedir uma alteração</h2><p>Se já tens um projeto, podes enviar um pedido de alteração usando o mesmo código.</p><form id="publicChangeForm"><label>Nome<input id="changeName" maxlength="120" required></label><label>Email<input id="changeEmail" type="email" maxlength="254" required></label><label class="wide">Código do projeto<input id="changeCode" maxlength="20" required></label><label class="wide">Que alteração pretendes?<textarea id="changeDetails" minlength="10" maxlength="4000" required></textarea></label><button type="submit">Enviar pedido de alteração</button><div class="feedback wide" id="changeResult" aria-live="polite"></div></form>';
   host.appendChild(section);
  }
+ if(!$('publicPortfolio')){const portfolio=document.createElement('section');portfolio.className='public-feature';portfolio.id='publicPortfolio';portfolio.innerHTML='<h2>Universo Vibe</h2><p>Descobre projetos, trabalhos e novidades partilhados pela Vibe Digital.</p><div class="public-portfolio-grid" id="publicPortfolioGrid">A carregar publicações…</div>';host.appendChild(portfolio)}
  if(!$('publicNews')){const news=document.createElement('section');news.className='public-feature';news.id='publicNews';news.innerHTML='<h2>Novidades Vibe Digital</h2><p>Acompanha os projetos, melhorias e notícias da Vibe Digital.</p><div class="public-news-grid" id="publicNewsGrid">A carregar novidades…</div>';host.appendChild(news)}
  $('publicTrackingForm')?.addEventListener('submit',async e=>{
   e.preventDefault();const out=$('publicTrackingResult');out.textContent='A consultar…';
@@ -90,7 +109,7 @@ function installTrackingAndNews(){
    out.innerHTML='<strong>Projeto: '+esc(project.project_title)+'</strong><p>Estado atual: '+esc(project.project_status)+'</p><div style="display:grid;gap:8px;margin-top:12px">'+(history||[]).map(item=>'<div style="padding:10px 12px;border-left:3px solid #126ff2;background:#f5f9ff;border-radius:7px"><b>'+esc(item.project_status)+'</b><small style="display:block;color:#718198;margin-top:3px">'+new Date(item.created_at).toLocaleString('pt-PT')+'</small></div>').join('')+'</div>';
   }catch(err){out.textContent=err.message||'Não foi possível consultar o estado.'}
  });
- $('publicChangeForm')?.addEventListener('submit',async e=>{e.preventDefault();const out=$('changeResult');out.textContent='A enviar…';try{const code=safe($('changeCode').value).toUpperCase(),scoped=keyedClient('x-vibe-project-code',code);const {data:project,error:lookupError}=await scoped.from('project_public_tracking').select('project_id').eq('tracking_code',code).maybeSingle();if(lookupError)throw lookupError;if(!project)throw new Error('Código de projeto inválido.');const {error}=await scoped.from('project_change_requests').insert({project_id:project.project_id,project_code:code,customer_name:safe($('changeName').value),customer_email:safe($('changeEmail').value),details:safe($('changeDetails').value)});if(error)throw error;notifyEmail('Novo pedido de alteração — Vibe Digital',$('changeName').value,$('changeEmail').value,'Código: '+code+'\\n\\n'+$('changeDetails').value);out.textContent='Pedido de alteração enviado. Obrigado!';e.currentTarget.reset()}catch(err){out.textContent=err.message||'Não foi possível enviar o pedido.'}}); publicDb.from('public_news').select('id,title,summary,body,image_path,created_at').eq('is_published',true).order('created_at',{ascending:false}).limit(12).then(({data,error})=>{const target=$('publicNewsGrid');if(!target)return;target.innerHTML=error?'<p>As novidades estarão disponíveis em breve.</p>':(data||[]).length?(data||[]).map(n=>'<article class="public-news-card">'+(n.image_path?'<img src="'+esc(db.storage.from("vibe-portfolio").getPublicUrl(n.image_path).data.publicUrl)+'" alt="'+esc(n.title)+'" loading="lazy" style="width:100%;max-height:220px;object-fit:cover;border-radius:10px">':'')+'<small>'+new Date(n.created_at).toLocaleDateString('pt-PT')+'</small><h3>'+esc(n.title)+'</h3><p>'+esc(n.summary||n.body)+'</p></article>').join(''):'<p>Ainda não existem novidades publicadas.</p>'});
+ $('publicChangeForm')?.addEventListener('submit',async e=>{e.preventDefault();const out=$('changeResult');out.textContent='A enviar…';try{const code=safe($('changeCode').value).toUpperCase(),scoped=keyedClient('x-vibe-project-code',code);const {data:project,error:lookupError}=await scoped.from('project_public_tracking').select('project_id').eq('tracking_code',code).maybeSingle();if(lookupError)throw lookupError;if(!project)throw new Error('Código de projeto inválido.');const {error}=await scoped.from('project_change_requests').insert({project_id:project.project_id,project_code:code,customer_name:safe($('changeName').value),customer_email:safe($('changeEmail').value),details:safe($('changeDetails').value)});if(error)throw error;notifyEmail('Novo pedido de alteração — Vibe Digital',$('changeName').value,$('changeEmail').value,'Código: '+code+'\\n\\n'+$('changeDetails').value);out.textContent='Pedido de alteração enviado. Obrigado!';e.currentTarget.reset()}catch(err){out.textContent=err.message||'Não foi possível enviar o pedido.'}}); publicDb.from('portfolio_projects').select('id,title,description,category,image_path,project_url,created_at').eq('is_published',true).order('sort_order',{ascending:true}).order('created_at',{ascending:false}).limit(12).then(({data,error})=>{const target=$('publicPortfolioGrid');if(!target)return;target.innerHTML=error?'<p>As publicações estarão disponíveis em breve.</p>':(data||[]).length?(data||[]).map(item=>'<article class="public-portfolio-card">'+(item.image_path?'<img src="'+esc(db.storage.from("vibe-portfolio").getPublicUrl(item.image_path).data.publicUrl)+'" alt="'+esc(item.title)+'" loading="lazy">':'')+'<div><small>'+esc(item.category||'Projeto')+'</small><h3>'+esc(item.title)+'</h3><p>'+esc(item.description||'')+'</p>'+(item.project_url?'<a href="'+esc(item.project_url)+'" rel="noopener">Ver projeto ↗</a>':'')+'</div></article>').join(''):'<p>Ainda não existem publicações disponíveis.</p>'}); publicDb.from('public_news').select('id,title,summary,body,image_path,created_at').eq('is_published',true).order('created_at',{ascending:false}).limit(12).then(({data,error})=>{const target=$('publicNewsGrid');if(!target)return;target.innerHTML=error?'<p>As novidades estarão disponíveis em breve.</p>':(data||[]).length?(data||[]).map(n=>'<article class="public-news-card">'+(n.image_path?'<img src="'+esc(db.storage.from("vibe-portfolio").getPublicUrl(n.image_path).data.publicUrl)+'" alt="'+esc(n.title)+'" loading="lazy" style="width:100%;max-height:220px;object-fit:cover;border-radius:10px">':'')+'<small>'+new Date(n.created_at).toLocaleDateString('pt-PT')+'</small><h3>'+esc(n.title)+'</h3><p>'+esc(n.summary||n.body)+'</p></article>').join(''):'<p>Ainda não existem novidades publicadas.</p>'});
 }
 
 function installVisitorChat(){
@@ -193,7 +212,15 @@ async function installAdminTools(){
 }
 const bootAdminTools=()=>{const app=$('appView');if(app&&!app.classList.contains('hidden'))installAdminTools()};
 const boot=()=>{if(!location.pathname.endsWith('portal.html')){installQuoteForm();installVisitorChat()}bootAdminTools()};
-window.addEventListener('vibe:client-ready',installTrackingAndNews);
+function installEmailOptions(){
+ const link=$('vibeEmailOptionsLink'),modal=$('vibeEmailOptionsModal');if(!link||!modal||link.dataset.bound)return;link.dataset.bound='1';
+ const close=()=>{modal.hidden=true;link.focus()};
+ link.addEventListener('click',e=>{e.preventDefault();modal.hidden=false;modal.querySelector('a')?.focus()});
+ $('vibeEmailOptionsClose')?.addEventListener('click',close);
+ modal.addEventListener('click',e=>{if(e.target===modal)close()});
+ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!modal.hidden)close()});
+}
+window.addEventListener('vibe:client-ready',()=>{installTrackingAndNews();installEmailOptions()});
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot);else boot();
 const appView=$('appView');if(appView){new MutationObserver(bootAdminTools).observe(appView,{attributes:true,attributeFilter:['class']});const adminBootTimer=window.setInterval(()=>{if($('publicRequestsAdminPanel'))window.clearInterval(adminBootTimer);else bootAdminTools()},1800)}
 })();
