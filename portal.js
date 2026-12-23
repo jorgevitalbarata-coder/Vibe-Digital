@@ -882,7 +882,7 @@ function applyPortalMode(){
  }
  if(isClientPreview()){
   ['newProjectRequestBtn','newSubprojectRequestBtn','pushNotificationToggle','uploadFileBtn','projectMaterialsUploadBtn','chatSendButton'].forEach(id=>{if($(id))$(id).disabled=true});
-  document.querySelectorAll('#view-plans [data-plan-request]').forEach(b=>b.disabled=true);
+  document.querySelectorAll('#view-plans [data-plan-request],#view-content [data-approve],#view-approvals [data-approve]').forEach(b=>b.disabled=true);
   $('fileInput')?.classList.add('hidden');
   $('uploadFileBtn')?.classList.add('hidden');
  }else{
@@ -1211,7 +1211,7 @@ function openMonthlyPlanModal(requestId=null,subscriptionId=null){
  const clients=customerProfiles();
  $('monthlyPlanClient').innerHTML='<option value="">Seleciona um cliente</option>'+clients.map(c=>'<option value="'+c.id+'">'+escapeHtml(c.full_name||c.email)+' — '+escapeHtml(c.email)+'</option>').join('');
  const chosenClient=existing?.client_id||request?.client_id||'';
- $('monthlyPlanClient').value=chosenClient;
+ $('monthlyPlanClient').value=chosenClient;$('monthlyPlanClient').disabled=Boolean(existing);
  const fillProjects=()=>{
   const clientId=$('monthlyPlanClient').value;
   $('monthlyPlanProject').innerHTML='<option value="">Sem projeto associado</option>'+projects.filter(p=>p.client_id===clientId).map(p=>'<option value="'+p.id+'">'+escapeHtml(p.title)+'</option>').join('');
@@ -1342,7 +1342,8 @@ startLiveUpdates=function(){
  const filter=isClientUI()?'client_id=eq.'+activeClientId():null;
  let channel=supabase.channel('vibe-dashboard-'+user.id+(isClientPreview()?'-preview':''));
  const subscribe=(table)=>{channel=channel.on('postgres_changes',{event:'*',schema:'public',table,...(filter?{filter}:{})},queueLiveRefresh)};
- ['projects','project_requests','content_posts','activity_logs','project_notifications','chat_messages','client_plan_requests','project_timeline','monthly_plan_subscriptions','monthly_plan_responses','monthly_plan_payments'].forEach(subscribe);
+ ['projects','project_requests','content_posts','activity_logs','project_notifications','chat_messages','client_plan_requests','project_timeline','monthly_plan_subscriptions','monthly_plan_responses'].forEach(subscribe);
+ channel=channel.on('postgres_changes',{event:'*',schema:'public',table:'monthly_plan_payments'},queueLiveRefresh);
  if(adminActionsAllowed()){
   ['profiles','contact_requests','notification_delivery_logs'].forEach(subscribe);
  }
@@ -1400,10 +1401,7 @@ document.addEventListener('click',e=>{
  const blocked=e.target.closest('#newProjectRequestBtn,#newSubprojectRequestBtn,#pushNotificationToggle,#uploadFileBtn,#projectMaterialsUploadBtn,#chatSendButton,[data-plan-request],[data-approve]');
  if(blocked){e.preventDefault();e.stopImmediatePropagation();say('chatStatus','A pré-visualização é apenas de leitura.');}
 },true);
-document.addEventListener('click',e=>{
- if(e.target.closest('[data-project-deliver]'))deliverProject(e.target.closest('[data-project-deliver]').dataset.projectDeliver);
- if(e.target.closest('[data-project-archive]'))archiveProject(e.target.closest('[data-project-archive]').dataset.projectArchive);
-});
+
 async function finishProject(id){
  const project=projects.find(p=>p.id===id);if(!adminActionsAllowed()||!project)return;
  if(!confirm('Queres marcar «'+project.title+'» como terminado?'))return;
