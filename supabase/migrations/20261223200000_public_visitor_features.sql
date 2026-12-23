@@ -78,13 +78,14 @@ grant execute on function public.visitor_chat_send(uuid,uuid,text) to anon,authe
 grant execute on function public.visitor_chat_read(uuid,uuid) to anon,authenticated;
 
 alter table public.projects add column if not exists public_tracking_code text;
+alter table public.projects alter column public_tracking_code set default upper(substr(encode(gen_random_bytes(6),'hex'),1,10));
 update public.projects set public_tracking_code=upper(substr(encode(gen_random_bytes(6),'hex'),1,10)) where public_tracking_code is null;
 create unique index if not exists projects_public_tracking_code_idx on public.projects(public_tracking_code);
 create or replace function public.public_project_status(p_code text)
-returns table(project_title text,project_status text,updated_at timestamptz)
-language sql security definer set search_path=public as $$
- select p.title,p.status,p.updated_at from public.projects p
- where upper(p.public_tracking_code)=upper(trim(p_code)) and coalesce(p.archived_at,null) is null limit 1;
+returns table(project_title text,project_status text)
+language sql security definer set search_path=public as $
+ select p.title,p.status from public.projects p
+ where upper(p.public_tracking_code)=upper(trim(p_code)) limit 1;
 $$;
 grant execute on function public.public_project_status(text) to anon,authenticated;
 
