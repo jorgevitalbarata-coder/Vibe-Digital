@@ -39,7 +39,7 @@ function showApp(){
  $('welcomeTitle').textContent=isAdmin?'Olá, Jorge.':'Olá, '+(user.user_metadata?.full_name||'vamos a isso')+'.';
  $('welcomeText').textContent=isAdmin?'Aqui está a visão geral da Vibe Digital.':'Aqui tens tudo o que precisas para acompanhar o teu projeto.';
  $('today').textContent=new Intl.DateTimeFormat('pt-PT',{dateStyle:'full'}).format(new Date());
- renderNav();const requestedPanel=new URLSearchParams(window.location.search).get('view');if(requestedPanel&&['notifications','plans','chat'].includes(requestedPanel)&&(!isAdmin||requestedPanel==='chat'))openView(requestedPanel);const globalSearch=$('globalClientSearch');if(globalSearch&&!globalSearch.dataset.bound){globalSearch.dataset.bound='1';globalSearch.addEventListener('input',()=>{openView('clients');renderClients()})}loadData();startLiveUpdates();
+ renderNav();if(!isAdmin)window.dispatchEvent(new Event('vibe:client-ready'));const requestedPanel=new URLSearchParams(window.location.search).get('view');if(requestedPanel&&['notifications','plans','chat'].includes(requestedPanel)&&(!isAdmin||requestedPanel==='chat'))openView(requestedPanel);const globalSearch=$('globalClientSearch');if(globalSearch&&!globalSearch.dataset.bound){globalSearch.dataset.bound='1';globalSearch.addEventListener('input',()=>{openView('clients');renderClients()})}loadData();startLiveUpdates();
 }
 const NAV_ICON_SVG={
  house:'<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>',
