@@ -20,6 +20,7 @@ function redirectAfterLogin(){
 }
 const navItems=()=>isClientUI()?[['overview','⌂','Visão geral'],['projects','▦','Projetos'],['plans','◇','Planos'],['chat','✉','Chat'],['notifications','♧','Notificações'],['content','▤','Conteúdos'],['approvals','✓','Aprovações'],['files','▧','Materiais'],['settings','⚙','Definições']]:[['overview','⌂','Visão geral'],['projects','▦','Projetos'],['archived','▣','Arquivados / Terminados'],['project-requests','◉','Pedidos de projetos'],['deliveries','⇧','Entregas'],['monthly-plans','€','Planos mensais'],['admin-notifications','♧','Notificações'],['content','▤','Conteúdos'],['clients','♙','Clientes'],['chat','✉','Chat'],['requests','✉','Pedidos'],['rejected','⊘','Recusados'],['files','▧','Ficheiros'],['settings','⚙','Definições']];
 function say(id,msg){if($(id))$(id).textContent=msg}
+function setAvatar(profile){const box=$('avatar');if(!box)return;const identities=profile?.identities||[];const googleIdentity=identities.find(item=>item.provider==='google');const picture=profile?.user_metadata?.avatar_url||profile?.user_metadata?.picture||googleIdentity?.identity_data?.avatar_url||googleIdentity?.identity_data?.picture||googleIdentity?.identity_data?.avatar;if(picture){box.innerHTML='<img src="'+escapeHtml(picture)+'" alt="Fotografia de perfil" referrerpolicy="no-referrer">';box.classList.add('has-photo')}else{box.textContent=(profile?.user_metadata?.full_name||profile?.email||'V').trim().slice(0,1).toUpperCase();box.classList.remove('has-photo')}}
 async function setAuthenticatedUser(authUser){user=authUser;const {data,error}=await supabase.rpc('is_vibe_admin');if(error)throw error;isAdmin=data===true}
 function escapeHtml(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function switchAuth(next){mode=next;$('loginTab').classList.toggle('active',mode==='login');$('signupTab').classList.toggle('active',mode==='signup');$('nameField').classList.toggle('hidden',mode!=='signup');$('authSubmit').textContent=mode==='login'?'Entrar na minha área ↗':'Criar a minha conta ↗';$('authPassword').autocomplete=mode==='login'?'current-password':'new-password';say('authStatus','')}
@@ -28,7 +29,7 @@ $('togglePassword').onclick=()=>{const input=$('authPassword'),show=input.type==
 function showApp(){
  if(redirectAfterLogin())return;
  $('authView').classList.add('hidden');$('appView').classList.remove('hidden');document.querySelectorAll('.admin-only').forEach(el=>el.classList.toggle('hidden',!isAdmin));document.querySelectorAll('.client-only').forEach(el=>el.classList.toggle('hidden',isAdmin));
- $('avatar').textContent=(user.email||'V').slice(0,1).toUpperCase();
+ setAvatar(user);
  $('userName').textContent=user.user_metadata?.full_name||user.email.split('@')[0];
  $('userRole').textContent=isAdmin?'Administrador':'Área de cliente';
  $('settingsEmail').textContent=user.email;$('settingsRole').textContent=isAdmin?'Administrador':'Cliente';
@@ -741,16 +742,16 @@ function renderClientPlans(){
  }
 }
 async function requestClientPlan(code,button){
- const plan=VIBE_PLANS.find(p=>p.code===code);if(!plan||!user||isAdmin)return;
+ const plan=VIBE_PLANS.find(p=>p.code===code);if(!plan||!user||!isClientUI())return;
  if(button?.disabled)return;
  if(button){button.disabled=true;button.textContent='A enviar…';}
  try{
-  const {data:request,error:requestError}=await supabase.from('client_plan_requests').insert({client_id:user.id,plan_code:plan.code,plan_name:plan.name,status:'Pendente'}).select('*').single();
+  const {data:request,error:requestError}=await supabase.from('client_plan_requests').insert({client_id:activeClientId(),plan_code:plan.code,plan_name:plan.name,status:'Pendente'}).select('*').single();
   if(requestError)throw requestError;
   const body=plan.code==='medida'
    ?'Olá! Tenho interesse num plano personalizado («À tua medida»). Gostaria de conversar sobre os meus objetivos e receber uma proposta adaptada ao meu projeto.'
    :'Olá! Gostaria de pedir uma proposta para o plano «'+plan.name+'».\n\n'+plan.description+'\nInclui: '+plan.features.join('; ')+'.\n\nPodem enviar-me mais informações e uma proposta?';
-  const {error:messageError}=await supabase.from('chat_messages').insert({client_id:user.id,sender_id:user.id,sender_role:'client',body,plan_request_id:request.id});
+  const {error:messageError}=await supabase.from('chat_messages').insert({client_id:activeClientId(),sender_id:user.id,sender_role:'client',body,plan_request_id:request.id});
   if(messageError)throw new Error('O pedido foi registado, mas não foi possível abrir a conversa: '+messageError.message);
   await loadData();openView('chat');say('chatStatus','Pedido enviado. A Vibe Digital já recebeu a tua mensagem.');
  }catch(error){alert(error.message||'Não foi possível pedir a proposta.');}
@@ -816,11 +817,11 @@ document.addEventListener('pointerdown',e=>{const b=e.target.closest('.chat-mess
 document.addEventListener('click',e=>{if(!e.target.closest('.chat-message-menu'))closeChatMessageMenu();});
 
 $('chatSendForm')?.addEventListener('submit',async e=>{
- e.preventDefault();const input=$('chatMessageInput'),button=$('chatSendButton'),body=input.value.trim(),clientId=isAdmin?activeChatClientId:user?.id;
+ e.preventDefault();const input=$('chatMessageInput'),button=$('chatSendButton'),body=input.value.trim(),clientId=isClientUI()?activeClientId():activeChatClientId;
  if(!body||!clientId||button.disabled)return;
  button.disabled=true;
  try{
-  const {error}=await supabase.from('chat_messages').insert({client_id:clientId,sender_id:user.id,sender_role:isAdmin?'admin':'client',body});
+  const {error}=await supabase.from('chat_messages').insert({client_id:clientId,sender_id:user.id,sender_role:isClientUI()?'client':'admin',body});
   if(error)throw error;
   input.value='';await loadData();
  }catch(error){say('chatStatus','Não foi possível enviar: '+error.message);}
@@ -847,24 +848,24 @@ function applyPortalMode(){
  document.querySelectorAll('.admin-only').forEach(el=>el.classList.toggle('hidden',!adminActionsAllowed()));
  document.querySelectorAll('.client-only').forEach(el=>el.classList.toggle('hidden',!clientMode));
  $('previewModeBanner')?.classList.toggle('hidden',!isClientPreview());
- $('previewClientBtn')?.classList.toggle('hidden',!adminActionsAllowed());
  $('previewExitBtn')?.classList.toggle('hidden',!isClientPreview());
+ $('previewClientBtn')?.classList.toggle('hidden',!adminActionsAllowed());
  if(isClientPreview()){
   const profile=activeClientProfile();
   if(!profile){clientPreviewId=null;return applyPortalMode()}
   $('userName').textContent=profile.full_name||profile.email||'Cliente';
   $('userRole').textContent='Pré-visualização · Administração';
-  $('avatar').textContent=(profile.full_name||profile.email||'C').slice(0,1).toUpperCase();
+  setAvatar(user);
   $('settingsEmail').textContent=profile.email||'—';
   $('settingsRole').textContent='Pré-visualização (sessão admin)';
   $('welcomeLabel').textContent='PRÉ-VISUALIZAÇÃO DA ÁREA DE CLIENTE';
   $('welcomeTitle').textContent='Olá, '+(profile.full_name||'cliente')+'.';
-  $('welcomeText').textContent='Estás a ver a tua própria conta na interface de cliente. A tua sessão continua a ser de administração.';
-  $('previewModeText').textContent='A tua conta está na interface de cliente. Continuas autenticado como administrador; esta pré-visualização é apenas de leitura.';
+  $('welcomeText').textContent='Estás na interface de cliente da tua própria conta. Podes testar as funcionalidades; a sessão continua a ser de administração.';
+  $('previewModeText').textContent='Estás a testar a tua própria conta. As ações ficam associadas à tua conta, nunca às contas dos clientes.';
  }else if(isAdmin){
   $('userName').textContent=user.user_metadata?.full_name||user.email.split('@')[0];
   $('userRole').textContent='Administrador';
-  $('avatar').textContent=(user.email||'V').slice(0,1).toUpperCase();
+  setAvatar(user);
   $('settingsEmail').textContent=user.email;
   $('settingsRole').textContent='Administrador';
   $('welcomeLabel').textContent='PAINEL DE ADMINISTRAÇÃO';
@@ -881,12 +882,6 @@ function applyPortalMode(){
   $('welcomeText').textContent='Aqui tens tudo o que precisas para acompanhar o teu projeto.';
  }
  if(isClientPreview()){
-  ['newProjectRequestBtn','newSubprojectRequestBtn','pushNotificationToggle','uploadFileBtn','projectMaterialsUploadBtn','chatSendButton'].forEach(id=>{if($(id))$(id).disabled=true});
-  document.querySelectorAll('#view-plans [data-plan-request],#view-content [data-approve],#view-approvals [data-approve]').forEach(b=>b.disabled=true);
-  document.querySelectorAll('#quickActions [data-view="new-project-request"]').forEach(b=>b.disabled=true);
-  $('fileInput')?.classList.add('hidden');
-  $('uploadFileBtn')?.classList.add('hidden');
- }else{
   ['newProjectRequestBtn','newSubprojectRequestBtn','pushNotificationToggle','uploadFileBtn','projectMaterialsUploadBtn','chatSendButton'].forEach(id=>{if($(id))$(id).disabled=false});
   $('fileInput')?.classList.remove('hidden');
   $('uploadFileBtn')?.classList.remove('hidden');
@@ -913,7 +908,7 @@ function openView(id){
  $('view-'+id)?.classList.add('active');
  document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===id));
  if(id==='deliveries'&&typeof renderDeliveryClients==='function')renderDeliveryClients();
- if(id==='notifications'&&isClientUI()&&!isClientPreview())refreshPushButton();
+ if(id==='notifications'&&isClientUI())refreshPushButton();
  if(id==='monthly-plans'&&adminActionsAllowed())renderMonthlyPlanAdmin();
  if(id==='admin-notifications'&&adminActionsAllowed())refreshAdminNotificationStatus();
 }
@@ -975,12 +970,11 @@ renderData=function(){
 };
 function applyPreviewRestrictions(){
  if(!isClientPreview())return;
- ['newProjectRequestBtn','newSubprojectRequestBtn','pushNotificationToggle','uploadFileBtn','projectMaterialsUploadBtn','chatSendButton'].forEach(id=>{if($(id))$(id).disabled=true});
- document.querySelectorAll('#view-plans [data-plan-request]').forEach(b=>b.disabled=true);
- $('chatSendForm')?.classList.add('hidden');
- $('projectMaterialsUpload')?.classList.add('hidden');
- $('pushNotificationToggle')?.setAttribute('disabled','disabled');
- $('fileInput')?.classList.add('hidden');$('uploadFileBtn')?.classList.add('hidden');
+ ['newProjectRequestBtn','newSubprojectRequestBtn','pushNotificationToggle','uploadFileBtn','projectMaterialsUploadBtn','chatSendButton'].forEach(id=>{if($(id))$(id).disabled=false});
+ $('chatSendForm')?.classList.remove('hidden');
+ $('projectMaterialsUpload')?.classList.remove('hidden');
+ $('pushNotificationToggle')?.removeAttribute('disabled');
+ $('fileInput')?.classList.remove('hidden');$('uploadFileBtn')?.classList.remove('hidden');
 }
 renderProjectsTable=function(){
  const visible=isClientUI()?projects:projects.filter(p=>!p.archived_at&&p.status!=='Concluído');
@@ -996,7 +990,7 @@ renderProjectsTable=function(){
 const vibeOldProjectMaterials=openProjectMaterials;
 openProjectMaterials=async function(projectId){
  await vibeOldProjectMaterials(projectId);
- if(isClientPreview())$('projectMaterialsUpload')?.classList.add('hidden');
+ if(isClientPreview())$('projectMaterialsUpload')?.classList.remove('hidden');
 };
 renderClientPlans=function(){
  const box=$('clientPlansGrid'),history=$('clientPlanRequests'),myPlans=$('clientMonthlyPlans');
@@ -1015,19 +1009,20 @@ renderClientPlans=function(){
    const payments=monthlyPlanPayments.filter(x=>x.subscription_id===plan.id);
    const response=monthlyPlanResponses.filter(x=>x.subscription_id===plan.id&&x.proposal_version===plan.proposal_version).slice(-1)[0];
    const price=plan.monthly_price==null?'Valor a negociar':new Intl.NumberFormat('pt-PT',{style:'currency',currency:'EUR'}).format(Number(plan.monthly_price))+' / mês';
-   const canRespond=plan.status==='Proposta enviada'&&!response&&!isClientPreview();
+   const canRespond=plan.status==='Proposta enviada'&&!response;
    return '<article class="plan-client-card"><div class="item"><div><b>'+escapeHtml(plan.plan_name)+'</b><small>'+escapeHtml(plan.status)+' · '+escapeHtml(plan.billing_status)+'</small></div><strong class="plan-price">'+escapeHtml(price)+'</strong></div><p>'+escapeHtml(plan.price_terms||'Preço negociável.')+'</p>'+(plan.start_date?'<small>Início: '+new Date(plan.start_date+'T12:00:00').toLocaleDateString('pt-PT')+'</small>':'')+(plan.next_billing_date?'<small> · Próxima renovação: '+new Date(plan.next_billing_date+'T12:00:00').toLocaleDateString('pt-PT')+'</small>':'')+(response?'<p>Resposta enviada: '+escapeHtml(response.decision)+(response.message?' — '+escapeHtml(response.message):'')+'</p>':'')+(canRespond?'<div class="plan-admin-actions"><button class="primary small" data-monthly-response="'+plan.id+'" data-decision="Aceite" '+(plan.monthly_price==null?'disabled':'')+'>Aceitar proposta</button><button class="secondary small" data-monthly-response="'+plan.id+'" data-decision="Pedir alteração">Pedir alteração</button><button class="secondary small" data-monthly-response="'+plan.id+'" data-decision="Recusado">Recusar</button></div>':'')+(payments.length?'<p><b>Pagamentos registados</b><br>'+payments.map(p=>new Date(p.paid_at).toLocaleDateString('pt-PT')+' · '+new Intl.NumberFormat('pt-PT',{style:'currency',currency:'EUR'}).format(Number(p.amount))).join('<br>')+'</p>':'')+'</article>';
   }).join(''):'Ainda não existem propostas ou planos mensais associados à tua conta.';
   myPlans.querySelectorAll('[data-monthly-response]').forEach(b=>b.onclick=()=>respondToMonthlyPlan(b.dataset.monthlyResponse,b.dataset.decision));
  }
 };
 async function respondToMonthlyPlan(subscriptionId,decision){
- if(!user||!isClientUI()||isClientPreview())return;
- const plan=monthlyPlanSubscriptions.find(p=>p.id===subscriptionId&&p.client_id===user.id);
+ if(!user||!isClientUI())return;
+ const clientId=activeClientId();
+ const plan=monthlyPlanSubscriptions.find(p=>p.id===subscriptionId&&p.client_id===clientId);
  if(!plan||plan.status!=='Proposta enviada'||!plan.monthly_price)return;
  const message=decision==='Pedir alteração'?prompt('Que alteração gostarias de propor?')||'Gostaria de conversar sobre as condições.':'';
  try{
-  const {error}=await supabase.from('monthly_plan_responses').insert({subscription_id:plan.id,client_id:user.id,decision,message,proposal_version:plan.proposal_version});
+  const {error}=await supabase.from('monthly_plan_responses').insert({subscription_id:plan.id,client_id:clientId,decision,message,proposal_version:plan.proposal_version});
   if(error)throw error;
   await loadData();
  }catch(error){alert('Não foi possível enviar a resposta: '+(error.message||'erro desconhecido'))}
@@ -1060,8 +1055,7 @@ renderChat=function(){
   const messages=chatMessages.filter(m=>m.client_id===clientId);
   thread.className='chat-thread';
   thread.innerHTML=messages.length?messages.map(m=>'<div class="chat-message '+(m.sender_role==='client'?'mine':'theirs')+'"><div>'+escapeHtml(m.body).replace(/\n/g,'<br>')+'</div><small>'+(m.sender_role==='client'?'Tu':'Administração')+' · '+new Date(m.created_at).toLocaleString('pt-PT')+'</small></div>').join(''):'<div class="empty">Ainda não existem mensagens.</div>';
-  if(isClientPreview()){form.classList.add('hidden');if(!messages.length)thread.innerHTML+='<div class="preview-readonly">Pré-visualização de leitura. Não é possível enviar mensagens em nome do cliente.</div>';}
-  else form.classList.remove('hidden');
+  form.classList.remove('hidden');
  }
  thread.scrollTop=thread.scrollHeight;
 };
@@ -1091,7 +1085,7 @@ renderClientNotifications=function(){
 };
 openDeliveredNotification=async function(notificationId,openProject){
  const notification=projectNotifications.find(n=>n.id===notificationId);if(!notification)return;
- if(!isClientPreview()){
+ {
   const {error}=await supabase.rpc('mark_project_notification_read',{p_notification_id:notificationId});
   if(error)console.warn('Não foi possível marcar a notificação como lida:',error);
  }
@@ -1396,7 +1390,7 @@ startLiveUpdates=function(){
 };
 async function refreshPushButton(){
  const button=$('pushNotificationToggle'),status=$('pushSettingsStatus');
- if(!button||!isClientUI()||isClientPreview())return;
+ if(!button||!isClientUI())return;
  if(!('serviceWorker'in navigator)||!('PushManager'in window)||typeof Notification==='undefined'){
   button.disabled=true;button.textContent='Não suportado neste navegador';
   if(status)status.textContent='Este navegador ou dispositivo não suporta notificações push.';return;
@@ -1422,16 +1416,7 @@ $('previewExitBtn')?.addEventListener('click',async()=>{
  clientPreviewId=null;applyPortalMode();renderNav();openView('overview');await loadData();
 });
 document.addEventListener('submit',e=>{
- if(!isClientPreview())return;
- if(e.target.matches('#chatSendForm,#projectRequestForm,#dataForm,#monthlyPaymentForm,#monthlyPlanForm,#projectTimelineForm')){
-  e.preventDefault();e.stopImmediatePropagation();
- }
-},true);
-document.addEventListener('click',e=>{
- if(!isClientPreview())return;
- const blocked=e.target.closest('#newProjectRequestBtn,#newSubprojectRequestBtn,#pushNotificationToggle,#uploadFileBtn,#projectMaterialsUploadBtn,#chatSendButton,[data-view="new-project-request"],[data-plan-request],[data-approve]');
- if(blocked){e.preventDefault();e.stopImmediatePropagation();say('chatStatus','A pré-visualização é apenas de leitura.');}
-},true);
+ // A pré-visualização usa exclusivamente o ID da conta administrativa; as ações não podem atingir outros clientes.
 
 async function finishProject(id){
  const project=projects.find(p=>p.id===id);if(!adminActionsAllowed()||!project||project.status==='Concluído')return;
