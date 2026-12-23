@@ -1270,3 +1270,91 @@ end;
 $$;
 revoke all on function public.apply_monthly_plan_payment() from public,anon,authenticated;
 
+
+
+-- Ajustes finais: pedido de plano sem mensagens duplicadas e notificações únicas por atualização.
+
+drop trigger if exists client_plan_request_auto_message on public.client_plan_requests;
+drop function if exists public.create_plan_chat_message();
+
+create or replace function public.apply_monthly_plan_response()
+returns trigger language plpgsql security definer set search_path=public,pg_temp as $$
+declare subscription_row public.monthly_plan_subscriptions%rowtype;
+begin
+ select * into subscription_row from public.monthly_plan_subscriptions where id=new.subscription_id for update;
+ if not found or subscription_row.client_id<>new.client_id or subscription_row.status<>'Proposta enviada' then
+  raise exception 'Esta proposta já não está disponível para resposta.';
+ end if;
+ if new.decision='Aceite' then
+  if subscription_row.monthly_price is null then raise exception 'A proposta precisa de ter um preço acordado antes de ser aceite.'; end if;
+  update public.monthly_plan_subscriptions
+   set status='Ativo',start_date=coalesce(start_date,current_date),
+       next_billing_date=coalesce(next_billing_date,coalesce(start_date,current_date)+interval '1 month'),
+       billing_status=case when billing_status in ('Por definir','Isento') then 'Pendente' else billing_status end,
+       updated_at=now()
+   where id=new.subscription_id;
+  if subscription_row.project_id is not null then
+   update public.projects set is_monthly=true,status='A decorrer'
+   where id=subscription_row.project_id and client_id=new.client_id and status<>'Concluído';
+  end if;
+ elsif new.decision='Pedir alteração' then
+  update public.monthly_plan_subscriptions set status='Em negociação',updated_at=now() where id=new.subscription_id;
+ else
+  update public.monthly_plan_subscriptions set status='Recusado',updated_at=now() where id=new.subscription_id;
+ end if;
+ if subscription_row.plan_request_id is not null then
+  update public.client_plan_requests
+   set status=case new.decision when 'Aceite' then 'Aceite' when 'Pedir alteração' then 'Em negociação' else 'Recusado' end,
+       updated_at=now()
+   where id=subscription_row.plan_request_id;
+ end if;
+ return new;
+end;
+$$;
+revoke all on function public.apply_monthly_plan_response() from public,anon,authenticated;
+
+
+
+create or replace function public.log_monthly_plan_change()
+returns trigger language plpgsql security definer set search_path=public,pg_temp as $$
+declare project_title text; event_title text; event_description text; actor_role_value text;
+begin
+ if tg_op='UPDATE'
+   and old.status is not distinct from new.status
+   and old.monthly_price is not distinct from new.monthly_price
+   and old.price_terms is not distinct from new.price_terms
+   and old.start_date is not distinct from new.start_date
+   and old.next_billing_date is not distinct from new.next_billing_date
+   and old.billing_status is not distinct from new.billing_status
+   and old.admin_notes is not distinct from new.admin_notes then return new; end if;
+ actor_role_value := case when auth.uid()='bafc9688-be59-40ef-984f-59bedc9757aa'::uuid then 'admin'
+                          when auth.uid() is null then 'system' else 'client' end;
+ event_title := case
+  when tg_op='INSERT' then 'Proposta de plano mensal'
+  when old.status is distinct from new.status then 'Estado do plano atualizado'
+  when old.monthly_price is distinct from new.monthly_price or old.price_terms is distinct from new.price_terms then 'Condições do plano atualizadas'
+  when old.billing_status is distinct from new.billing_status then 'Estado do pagamento atualizado'
+  when old.next_billing_date is distinct from new.next_billing_date then 'Data de renovação atualizada'
+  else 'Plano mensal atualizado' end;
+ event_description := case
+  when new.status='Proposta enviada' then 'Recebeste uma proposta personalizada. Consulta os detalhes na área Planos.'
+  when new.status='Ativo' then 'O teu plano mensal está ativo.'
+  when new.status='Em pausa' then 'O teu plano mensal foi colocado em pausa.'
+  when new.status='Cancelado' then 'O teu plano mensal foi cancelado.'
+  when new.billing_status='Pago' then 'O pagamento deste período foi registado.'
+  when new.billing_status='Em atraso' then 'Existe um pagamento por regularizar. Consulta a administração.'
+  else 'A administração atualizou as condições do teu plano mensal.' end;
+ if new.project_id is not null then
+  select p.title into project_title from public.projects p where p.id=new.project_id;
+  insert into public.project_timeline(project_id,client_id,actor_id,actor_role,event_type,title,description,metadata)
+  values(new.project_id,new.client_id,auth.uid(),actor_role_value,'monthly_plan',event_title,event_description,
+    jsonb_build_object('subscription_id',new.id,'status',new.status,'monthly_price',new.monthly_price,'billing_status',new.billing_status));
+ else
+  insert into public.project_notifications(client_id,project_id,file_path,file_name,project_title,message,is_read)
+  values(new.client_id,null,'__plan__/'||new.id::text||'/'||gen_random_uuid()::text,event_title,new.plan_name,event_description,false);
+ end if;
+ return new;
+end;
+$$;
+revoke all on function public.log_monthly_plan_change() from public,anon,authenticated;
+
