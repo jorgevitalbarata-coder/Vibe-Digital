@@ -929,6 +929,7 @@ loadData=async function(){
  if(dataRefreshInProgress){dataRefreshQueued=true;return}
  dataRefreshInProgress=true;
  try{
+  if(adminActionsAllowed())await refreshOverdueMonthlyPlans();
   const clientMode=isClientUI(),target=activeClientId();
   const [p,q,cl,req,pr,act,pn,planReq,chats,favorites,timeline,subscriptions,responses,payments,logs]=await Promise.all([
    supabase.from('projects').select('*').order('created_at',{ascending:false}),
@@ -1442,5 +1443,19 @@ async function restoreProjectToActive(id){
  await loadData();await dispatchLatestProjectNotification(project);
 }
 $('projectTimelineForm')?.querySelector('button[type="submit"]')?.addEventListener('click',()=>{});
+
+
+async function refreshOverdueMonthlyPlans(){
+ if(!adminActionsAllowed())return;
+ const now=new Date().toISOString(),today=now.slice(0,10);
+ const {error}=await supabase.from('monthly_plan_subscriptions')
+  .update({billing_status:'Em atraso'})
+  .eq('status','Ativo').lt('next_billing_date',today)
+  .in('billing_status',['Pendente','Por definir','Pago']);
+ if(error){console.warn('Não foi possível atualizar os planos em atraso:',error);return}
+ const {data:notifications}=await supabase.from('project_notifications').select('id')
+  .gte('created_at',now).order('created_at',{ascending:true}).limit(50);
+ for(const notification of notifications||[])await sendNotificationById(notification.id);
+}
 
 })();
