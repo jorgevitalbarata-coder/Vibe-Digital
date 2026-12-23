@@ -83,7 +83,7 @@ function installVisitorChat(){
 }
 
 async function installAdminTools(){
- if(!location.pathname.endsWith('portal.html'))return;
+ if(!location.pathname.endsWith('portal.html')||$('publicRequestsAdminPanel'))return;
  const {data:isAdmin,error}=await db.rpc('is_vibe_admin');if(error||!isAdmin)return;
  const main=document.querySelector('main');if(!main)return;
  const panel=document.createElement('section');panel.className='section-view admin-only';panel.id='publicRequestsAdminPanel';
@@ -113,5 +113,8 @@ async function installAdminTools(){
  await load();
  const channel=db.channel('vibe-public-admin').on('postgres_changes',{event:'*',schema:'public',table:'public_quote_requests'},load).on('postgres_changes',{event:'*',schema:'public',table:'visitor_chat_threads'},load).on('postgres_changes',{event:'*',schema:'public',table:'project_change_requests'},load).subscribe();
 }
-if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>{installQuoteForm();installTrackingAndNews();installVisitorChat();installAdminTools()});else{installQuoteForm();installTrackingAndNews();installVisitorChat();installAdminTools()}
+const bootAdminTools=()=>{const app=$('appView');if(app&&!app.classList.contains('hidden'))installAdminTools()};
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>{installQuoteForm();installTrackingAndNews();installVisitorChat();bootAdminTools()});else{installQuoteForm();installTrackingAndNews();installVisitorChat();bootAdminTools()}
+const appView=$('appView');if(appView)new MutationObserver(bootAdminTools).observe(appView,{attributes:true,attributeFilter:['class']});
+window.setInterval(()=>{if($('publicRequestsAdminPanel'))return;bootAdminTools()},1800);
 })();
