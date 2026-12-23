@@ -39,8 +39,8 @@ alter table public.content_posts enable row level security;
 alter table public.content_approvals enable row level security;
 -- O papel de administrador é determinado no servidor pelo email autenticado, nunca por um campo editável do browser.
 create or replace function public.is_vibe_admin() returns boolean language sql stable security invoker set search_path = '' as $
-  select coalesce((auth.jwt() ->> 'email') = 'jorge.vital.barata@gmail.com', false);
-$$;
+  select (select auth.uid()) = 'bafc9688-be59-40ef-984f-59bedc9757aa'::uuid;
+$;
 create or replace function public.handle_new_vibe_user() returns trigger language plpgsql security definer set search_path = public as $$
 begin
   insert into public.profiles(id, full_name, email)
