@@ -39,7 +39,7 @@ function showApp(){
  $('today').textContent=new Intl.DateTimeFormat('pt-PT',{dateStyle:'full'}).format(new Date());
  renderNav();const requestedPanel=new URLSearchParams(window.location.search).get('view');if(requestedPanel&&['notifications','plans','chat'].includes(requestedPanel)&&(!isAdmin||requestedPanel==='chat'))openView(requestedPanel);const globalSearch=$('globalClientSearch');if(globalSearch&&!globalSearch.dataset.bound){globalSearch.dataset.bound='1';globalSearch.addEventListener('input',()=>{openView('clients');renderClients()})}loadData();startLiveUpdates();
 }
-function renderNav(){const nav=navItems(),html=nav.map(([id,ico,label],i)=>'<button class="side-link '+(i===0?'active':'')+'" data-view="'+id+'"><span><i data-lucide="'+ico+'"></i></span>'+label+'</button>').join('');$('sideNav').innerHTML=html;$('mobileNav').innerHTML=html;window.lucide?.createIcons();document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>openView(b.dataset.view))}
+function renderNav(){const nav=navItems(),html=nav.map(([id,ico,label],i)=>'<button type="button" class="side-link '+(i===0?'active':'')+'" data-view="'+id+'"><span class="nav-icon" aria-hidden="true"><i data-lucide="'+ico+'"></i></span><span class="nav-label">'+label+'</span></button>').join('');$('sideNav').innerHTML=html;$('mobileNav').innerHTML=html;window.lucide?.createIcons();document.querySelectorAll('#sideNav [data-view],#mobileNav [data-view]').forEach(b=>b.onclick=()=>openView(b.dataset.view))}
 function openView(id){document.querySelectorAll('.section-view').forEach(v=>v.classList.remove('active'));$('view-'+id)?.classList.add('active');document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===id));if(id==='deliveries'&&typeof renderDeliveryClients==='function')renderDeliveryClients();if(id==='notifications'&&!isAdmin)refreshPushButton();}
 function statusTag(status){let c=status==='Concluído'||status==='Aprovado'||status==='Publicado'?'':status==='A aguardar cliente'||status==='Em revisão'||status==='Novo'?'orange':'blue';return '<span class="tag '+c+'">'+escapeHtml(status||'Em preparação')+'</span>'}
 async function loadData(){
@@ -880,7 +880,7 @@ function applyPortalMode(){
   const profile=activeClientProfile();
   if(!profile){clientPreviewId=null;return applyPortalMode()}
   $('userName').textContent=profile.full_name||profile.email||'Cliente';
-  $('userRole').innerHTML='<i data-lucide="eye"></i> Pré-visualização · <i data-lucide="settings"></i> Administração';window.lucide?.createIcons();
+  $('userRole').textContent='';
   setAvatar(user);
   $('settingsEmail').textContent=profile.email||'—';
   $('settingsRole').innerHTML='<i data-lucide="eye"></i> Pré-visualização (sessão admin)';window.lucide?.createIcons();
