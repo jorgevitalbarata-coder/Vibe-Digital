@@ -1,30 +1,42 @@
-# Motor próprio da Vibe IA
+# Vibe IA — arquitetura central
 
-## Arquitetura
+## Funcionamento
 
-A Vibe IA executa o modelo de linguagem Qwen 3 diretamente no navegador através de WebLLM e WebGPU.
+A Vibe IA usa um modelo de linguagem alojado num servidor central, chamado pela Supabase Edge Function `vibe-ai`. O navegador não descarrega nem executa o modelo. Assim, a inferência é partilhada pela aplicação e não fica dependente da GPU ou da cache de cada dispositivo.
 
-- Não precisa de servidor GPU contratado.
-- Não precisa de chave de API.
-- As mensagens da conversa são processadas no dispositivo e não são enviadas a um serviço de inferência.
-- O modelo é descarregado do repositório público de modelos na primeira utilização e fica guardado na cache do navegador, quando o armazenamento permite.
-- A autenticação do portal continua a ser necessária para entrar na área reservada.
+As respostas são geradas dinamicamente pelo modelo a partir das mensagens e do contexto. Não existe uma biblioteca de respostas prontas nem um sistema de perguntas/respostas fixas. Os botões de sugestões da interface são apenas exemplos de pedidos que o utilizador pode editar ou ignorar.
 
-## Modelo
+## Conta e histórico
 
-Modelo preferencial: `Qwen3-1.7B-q4f16_1-MLC`, carregado através do pacote `@mlc-ai/web-llm`.
+- As conversas ficam em `vibe_ai_conversations`.
+- As mensagens ficam em `vibe_ai_messages`.
+- Cada registo pertence ao UUID da conta autenticada.
+- Row Level Security (RLS) limita o acesso aos dados ao respetivo proprietário.
+- Ao iniciar sessão noutro dispositivo, o histórico é carregado a partir do Supabase.
+- As mensagens são guardadas na base de dados; o modelo de inferência é central e não é copiado para a conta.
 
-A execução exige um navegador com WebGPU e hardware compatível. O desempenho depende da GPU, memória disponível, navegador e temperatura/limites do dispositivo. O primeiro carregamento pode demorar e descarregar aproximadamente 1–2 GB. O modelo não é executado em dispositivos sem WebGPU; nesses casos a interface apresenta uma mensagem explicativa.
+## Serviço de inferência
 
-## Limitações
+A Edge Function `vibe-ai` valida a sessão, aplica o limite diário e encaminha as mensagens para um endpoint compatível com OpenAI Chat Completions.
 
-- É um modelo aberto executado localmente, não um modelo treinado de raiz pela Vibe Digital.
-- Um modelo local de 1,7 mil milhões de parâmetros é mais limitado do que modelos grandes alojados em centros de dados.
-- A primeira utilização exige ligação à Internet para descarregar o motor e os pesos.
-- A cache pode ser apagada pelo navegador, obrigando a descarregar novamente.
-- Não há sincronização automática das conversas entre dispositivos.
-- A prompt de segurança não substitui moderação independente nem revisão antes de disponibilizar a ferramenta a clientes.
+Secrets necessários no projeto Supabase, apenas depois de existir um serviço de inferência alojado:
+- `VIBE_MODEL_BASE_URL`: URL HTTPS base do endpoint, sem o sufixo `/chat/completions`.
+- `VIBE_MODEL_NAME`: identificador exato do modelo disponibilizado pelo fornecedor.
+- `VIBE_MODEL_API_KEY`: chave privada do fornecedor, se exigida. Nunca colocar esta chave no frontend, no GitHub ou em mensagens.
 
-## Desenvolvimento
+**Estado atual:** a Edge Function está ativa e preparada, mas o endpoint do modelo ainda não está configurado. Enquanto `VIBE_MODEL_BASE_URL` não existir, a função devolve HTTP 503. Por isso, o histórico por conta está preparado, mas a geração de respostas ainda não fica operacional até ligar o serviço central.
 
-O frontend chama `window.VibeLocalAI.ask(messages, onProgress)`, implementado em `vibe-ai-local.js`. O motor é inicializado apenas quando o utilizador envia a primeira mensagem. A interface mostra o progresso de carregamento.
+## Limites e segurança
+
+- A função limita a utilização a 20 pedidos por dia por conta.
+- Só aceita mensagens recentes de utilizador/assistente, com limites de tamanho.
+- O prompt do servidor pede respostas originais e adequadas à idade, sem respostas predefinidas.
+- Não se devem guardar chaves privadas no cliente.
+- A contratação/configuração de alojamento ou serviços pagos deve ser feita com um responsável, se aplicável.
+
+## Ficheiros
+
+- `portal.js`: interface, invocação da Edge Function e persistência das conversas.
+- `portal.html`: interface e histórico de conversas.
+- `supabase/functions/vibe-ai/index.ts`: autenticação, quota e encaminhamento para o modelo.
+- `supabase/migrations/20261223120000_create_vibe_ai_account_conversations.sql`: esquema do histórico por conta.
