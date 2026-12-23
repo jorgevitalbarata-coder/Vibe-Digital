@@ -2,7 +2,7 @@
 'use strict';
 const BUCKET='vibe-client-files';
 const $=id=>document.getElementById(id);
-let supabase=null,user=null,isAdmin=false,projects=[],posts=[],profiles=[],requests=[],projectRequests=[],activity=[],activityExpanded=false,files=[],projectNotifications=[],clientPlanRequests=[],chatMessages=[],chatFavorites=[],activeChatClientId=null,chatHoldTimer=null,mode='login';
+let supabase=null,user=null,isAdmin=false,projects=[],posts=[],portfolioItems=[],profiles=[],requests=[],projectRequests=[],activity=[],activityExpanded=false,files=[],projectNotifications=[],clientPlanRequests=[],chatMessages=[],chatFavorites=[],activeChatClientId=null,chatHoldTimer=null,mode='login';
 let realtimeChannel=null,refreshInterval=null,liveRefreshTimeout=null,dataRefreshInProgress=false,dataRefreshQueued=false,visibilityRefreshBound=false;
 const RETURN_KEY='vibeDigitalAfterLogin';
 function safeReturnTarget(raw){
@@ -18,7 +18,7 @@ function redirectAfterLogin(){
  window.location.replace(target);
  return true;
 }
-const navItems=()=>isClientUI()?[['overview','house','Início'],['projects','folder','Projetos'],['plans','credit-card','Planos'],['chat','messages-square','Chat'],['notifications','bell','Notificações'],['content','file-text','Conteúdos'],['approvals','check-circle','Aprovações'],['files','folder-open','Materiais'],['settings','settings','Definições']]:[['overview','house','Início'],['projects','folder','Projetos'],['archived','archive','Arquivados / Terminados'],['project-requests','inbox','Pedidos de projetos'],['deliveries','package-check','Entregas'],['monthly-plans','credit-card','Planos mensais'],['admin-notifications','bell','Notificações'],['content','file-text','Conteúdos'],['clients','users','Clientes'],['chat','messages-square','Chat'],['requests','clipboard-list','Pedidos'],['rejected','ban','Recusados'],['files','folder-open','Ficheiros'],['settings','settings','Definições']];
+const navItems=()=>isClientUI()?[['overview','house','Início'],['projects','folder','Projetos'],['plans','credit-card','Planos'],['chat','messages-square','Chat'],['notifications','bell','Notificações'],['content','file-text','Conteúdos'],['approvals','check-circle','Aprovações'],['files','folder-open','Materiais'],['settings','settings','Definições']]:[['overview','house','Início'],['projects','folder','Projetos'],['archived','archive','Arquivados / Terminados'],['project-requests','inbox','Pedidos de projetos'],['deliveries','package-check','Entregas'],['monthly-plans','credit-card','Planos mensais'],['admin-notifications','bell','Notificações'],['universe-publications','camera','Universo Vibe — Publicações'],['content','file-text','Conteúdos'],['clients','users','Clientes'],['chat','messages-square','Chat'],['requests','clipboard-list','Pedidos'],['rejected','ban','Recusados'],['files','folder-open','Ficheiros'],['settings','settings','Definições']];
 function say(id,msg){if($(id))$(id).textContent=msg}
 function setAvatar(profile){const box=$('avatar');if(!box)return;const metadata=profile?.user_metadata||{};const identities=profile?.identities||[];const googleIdentity=identities.find(item=>item.provider==='google');const providers=profile?.app_metadata?.providers||[];const isGoogle=profile?.app_metadata?.provider==='google'||providers.includes('google')||Boolean(googleIdentity);const rawPicture=isGoogle?(metadata.avatar_url||metadata.picture||metadata.photo_url||googleIdentity?.identity_data?.avatar_url||googleIdentity?.identity_data?.picture||googleIdentity?.identity_data?.avatar||''):'';let picture='';try{const url=new URL(rawPicture);if(url.protocol==='https:')picture=url.href}catch{}if(picture){box.innerHTML='<img src="'+escapeHtml(picture)+'" alt="Fotografia de perfil" referrerpolicy="no-referrer">';box.classList.add('has-photo')}else{const name=(metadata.full_name||metadata.name||profile?.full_name||profile?.email||'V').trim();box.textContent=(name[0]||'V').toLocaleUpperCase('pt-PT');box.classList.remove('has-photo')}}
 function closeAccountMenu(){const menu=$('accountMenu'),button=$('avatar');if(!menu||!button)return;menu.classList.add('hidden');button.setAttribute('aria-expanded','false')}
@@ -51,6 +51,7 @@ const NAV_ICON_SVG={
  bell:'<path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/>',
  'messages-square':'<path d="M21 11.5a7.5 7.5 0 0 1-8 7.5 8 8 0 0 1-4-.9L3 20l1.8-4.5A7 7 0 0 1 5 12a7.5 7.5 0 0 1 8-7.5 7.5 7.5 0 0 1 8 7z"/>',
  'file-text':'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h8"/>',
+ camera:'<path d="M14 4h-4l-2 3H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z"/><circle cx="12" cy="13" r="3"/>',
  'check-circle':'<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>',
  'folder-open':'<path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v2H5l-2 8z"/><path d="M3 19h16l2-8H5z"/>',
  settings:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.88l.06.06-1.7 2.94-.08-.03a1.7 1.7 0 0 0-1.83.23 1.7 1.7 0 0 0-.68 1.36V21.5h-3.4v-.06a1.7 1.7 0 0 0-1.08-1.58 1.7 1.7 0 0 0-1.83.23l-.08.06-1.7-2.94.06-.06a1.7 1.7 0 0 0 .34-1.88 1.7 1.7 0 0 0-1.55-1.03H6.2v-3.4h.06a1.7 1.7 0 0 0 1.58-1.08 1.7 1.7 0 0 0-.23-1.83l-.06-.08 2.94-1.7.06.06a1.7 1.7 0 0 0 1.88.34 1.7 1.7 0 0 0 1.03-1.55V4.8h3.4v.06a1.7 1.7 0 0 0 1.08 1.58 1.7 1.7 0 0 0 1.83-.23l.08-.06 1.7 2.94-.06.06a1.7 1.7 0 0 0-.34 1.88 1.7 1.7 0 0 0 1.55 1.03h.08v3.4h-.06a1.7 1.7 0 0 0-1.58 1.08z"/>',
@@ -980,6 +981,7 @@ function openView(id){
  if(id==='notifications'&&isClientUI())refreshPushButton();
  if(id==='monthly-plans'&&adminActionsAllowed())renderMonthlyPlanAdmin();
  if(id==='admin-notifications'&&adminActionsAllowed())refreshAdminNotificationStatus();
+ if(id==='universe-publications'&&adminActionsAllowed())renderPortfolioAdmin();
 }
 async function loadFiles(){
  files=[];
@@ -1011,9 +1013,10 @@ loadData=async function(){
    supabase.from('monthly_plan_subscriptions').select('*').order('created_at',{ascending:false}),
    supabase.from('monthly_plan_responses').select('*').order('created_at',{ascending:false}),
    supabase.from('monthly_plan_payments').select('*').order('paid_at',{ascending:false}),
-   adminActionsAllowed()?supabase.from('notification_delivery_logs').select('*').order('attempted_at',{ascending:false}).limit(100):Promise.resolve({data:[]})
+   adminActionsAllowed()?supabase.from('notification_delivery_logs').select('*').order('attempted_at',{ascending:false}).limit(100):Promise.resolve({data:[]}),
+   supabase.from('portfolio_projects').select('*').order('sort_order',{ascending:true}).order('created_at',{ascending:false})
   ]);
-  const results=[['projetos',p],['conteúdos',q],['clientes',cl],['pedidos de contacto',req],['pedidos de projetos',pr],['atividade',act],['notificações',pn],['pedidos de planos',planReq],['conversas',chats],['favoritos',favorites],['cronologia',timeline],['planos mensais',subscriptions],['respostas a propostas',responses],['pagamentos',payments],['registos de notificações',logs]];
+  const results=[['projetos',p],['conteúdos',q],['clientes',cl],['pedidos de contacto',req],['pedidos de projetos',pr],['atividade',act],['notificações',pn],['pedidos de planos',planReq],['conversas',chats],['favoritos',favorites],['cronologia',timeline],['planos mensais',subscriptions],['respostas a propostas',responses],['pagamentos',payments],['registos de notificações',logs],['portefólio',portfolioResult]];
   for(const [label,result] of results)if(result?.error)console.warn('Erro ao carregar '+label,result.error);
   const ownRows=rows=>(rows||[]).filter(row=>!isClientPreview()||row.client_id===target);
   projects=ownRows(p.data);posts=ownRows(q.data);profiles=cl.data||[];requests=adminActionsAllowed()?(req.data||[]):[];
@@ -1025,6 +1028,7 @@ loadData=async function(){
   monthlyPlanResponses=ownRows(responses.data);
   monthlyPlanPayments=(payments.data||[]).filter(payment=>monthlyPlanSubscriptions.some(plan=>plan.id===payment.subscription_id));
   notificationDeliveryLogs=logs.data||[];
+  portfolioItems=portfolioResult.data||[];
   await loadFiles();
   renderData();
  }catch(error){console.warn('Não foi possível atualizar o painel:',error)}
@@ -1549,5 +1553,37 @@ async function refreshOverdueMonthlyPlans(){
   if(notifications?.[0]?.id)await sendNotificationById(notifications[0].id);
  }
 }
+
+
+function portfolioPublicUrl(path){
+ return supabase.storage.from('vibe-portfolio').getPublicUrl(path).data.publicUrl;
+}
+function renderPortfolioAdmin(){
+ const box=$('portfolioAdminList');if(!box||!adminActionsAllowed())return;
+ box.className=portfolioItems.length?'':'empty';
+ box.innerHTML=portfolioItems.length?portfolioItems.map(item=>'<article class="portfolio-admin-card"><img src="'+escapeHtml(portfolioPublicUrl(item.image_path))+'" alt=""><div><b>'+escapeHtml(item.title)+'</b><small>'+escapeHtml(item.category||'Projeto')+' · '+(item.is_published?'Publicado no site':'Oculto do site')+'</small><small>'+escapeHtml(item.description||'Sem descrição')+'</small></div><div class="portfolio-admin-actions"><button class="action" type="button" data-portfolio-toggle="'+item.id+'">'+(item.is_published?'Ocultar':'Publicar')+'</button><button class="action" type="button" data-portfolio-delete="'+item.id+'">Eliminar</button></div></article>').join(''):'Ainda não publicaste projetos no Universo Vibe.';
+ box.querySelectorAll('[data-portfolio-toggle]').forEach(button=>button.onclick=async()=>{if(!adminActionsAllowed())return;const item=portfolioItems.find(x=>x.id===button.dataset.portfolioToggle);if(!item)return;const {error}=await supabase.from('portfolio_projects').update({is_published:!item.is_published,updated_at:new Date().toISOString()}).eq('id',item.id);if(error){say('portfolioStatus','Não foi possível alterar a publicação: '+error.message);return}await loadData();renderPortfolioAdmin()});
+ box.querySelectorAll('[data-portfolio-delete]').forEach(button=>button.onclick=async()=>{if(!adminActionsAllowed())return;const item=portfolioItems.find(x=>x.id===button.dataset.portfolioDelete);if(!item||!confirm('Eliminar «'+item.title+'» do portefólio?'))return;const {error}=await supabase.from('portfolio_projects').delete().eq('id',item.id);if(error){say('portfolioStatus','Não foi possível eliminar: '+error.message);return}const removed=await supabase.storage.from('vibe-portfolio').remove([item.image_path]);if(removed.error)console.warn('O registo foi removido, mas a imagem não:',removed.error);await loadData();renderPortfolioAdmin()});
+}
+$('portfolioUploadForm')?.addEventListener('submit',async event=>{
+ event.preventDefault();if(!adminActionsAllowed())return;
+ const form=event.currentTarget,file=$('portfolioImage').files?.[0],button=$('portfolioPublishBtn');
+ if(!file){say('portfolioStatus','Escolhe uma imagem.');return}
+ if(!['image/jpeg','image/png','image/webp'].includes(file.type)){say('portfolioStatus','Usa uma imagem JPG, PNG ou WebP.');return}
+ if(file.size>10*1024*1024){say('portfolioStatus','A imagem ultrapassa o limite de 10 MB.');return}
+ const title=$('portfolioTitle').value.trim(),description=$('portfolioDescription').value.trim(),category=$('portfolioCategory').value,url=$('portfolioUrl').value.trim();
+ if(url){try{const parsed=new URL(url);if(!['http:','https:'].includes(parsed.protocol))throw new Error();}catch{say('portfolioStatus','O link tem de começar por https:// ou http://.');return}}
+ button.disabled=true;button.textContent='A publicar…';say('portfolioStatus','A carregar a imagem…');
+ const extension=file.type==='image/png'?'png':file.type==='image/webp'?'webp':'jpg';
+ const path=Date.now()+'-'+crypto.randomUUID()+'.'+extension;
+ try{
+  const uploaded=await supabase.storage.from('vibe-portfolio').upload(path,file,{upsert:false,contentType:file.type});
+  if(uploaded.error)throw uploaded.error;
+  const {error}=await supabase.from('portfolio_projects').insert({title,description,category,image_path:path,project_url:url,is_published:true,sort_order:portfolioItems.length});
+  if(error){await supabase.storage.from('vibe-portfolio').remove([path]);throw error}
+  form.reset();say('portfolioStatus','Projeto publicado no portefólio público com sucesso.');await loadData();renderPortfolioAdmin();
+ }catch(error){say('portfolioStatus','Não foi possível publicar: '+error.message)}
+ finally{button.disabled=false;button.innerHTML='<i data-lucide="camera"></i> Publicar no Universo Vibe';window.lucide?.createIcons()}
+});
 
 })();
