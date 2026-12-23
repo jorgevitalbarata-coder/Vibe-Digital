@@ -1725,14 +1725,48 @@ $('portfolioUploadForm')?.addEventListener('submit',async event=>{
  finally{button.disabled=false;button.innerHTML='<i data-lucide="camera"></i> Publicar no Universo Vibe';window.lucide?.createIcons()}
 });
 
-/* VIBE IA · VIBE CORE LOCAL */
+/* VIBE IA · OPENAI RESPONSES API */
 const vibeAiToolNames={chat:'Assistente Vibe',content:'Criar conteúdo',proposal:'Criar propostas',analysis:'Análise',ideas:'Ideias criativas'};
 let vibeAiCurrentTool='chat';
-function vibeAiAddMessage(message,role='assistant'){const box=$('vibeAiMessages');if(!box)return;const bubble=document.createElement('div');bubble.className='vibe-ai-bubble'+(role==='user'?' user':'');bubble.textContent=message;box.appendChild(bubble);box.scrollTop=box.scrollHeight;}
-function vibeAiSelectTool(tool){if(!vibeAiToolNames[tool])return;vibeAiCurrentTool=tool;document.querySelectorAll('[data-vibe-tool]').forEach(b=>b.classList.toggle('active',b.dataset.vibeTool===tool));$('vibeAiToolTitle').textContent=vibeAiToolNames[tool];const prompts={chat:['Explica-me um conceito de marketing digital.','Ajuda-me a organizar as tarefas desta semana.'],content:['Cria um texto para uma publicação de Instagram.','Sugere um calendário de conteúdos.'],proposal:['Estrutura uma proposta de serviços digitais.','Cria uma lista de objetivos e entregáveis.'],analysis:['Analisa estes resultados: [insere os dados].','Sugere indicadores para acompanhar uma campanha.'],ideas:['Dá-me ideias para uma campanha de lançamento.','Sugere conceitos visuais para uma marca.']};$('vibeAiPrompts').innerHTML='';prompts[tool].forEach(p=>{const b=document.createElement('button');b.type='button';b.dataset.vibePrompt=p;b.textContent=p;$('vibeAiPrompts').appendChild(b)});$('vibeAiMessages').innerHTML='';vibeAiAddMessage('Ferramenta «'+vibeAiToolNames[tool]+'» selecionada. Escreve o que pretendes preparar. O motor Vibe Core está pronto para receber o teu pedido.');}
-function vibeAiCoreReply(prompt,tool){if(window.VibeCore?.respond){const result=window.VibeCore.respond(prompt,tool);return result.text;}return 'O motor Vibe Core não foi carregado. Atualiza a página e tenta novamente.';}
+let vibeAiConversation=[];
+function vibeAiAddMessage(message,role='assistant'){const box=$('vibeAiMessages');if(!box)return null;const bubble=document.createElement('div');bubble.className='vibe-ai-bubble'+(role==='user'?' user':'');bubble.textContent=message;box.appendChild(bubble);box.scrollTop=box.scrollHeight;return bubble;}
+function vibeAiSelectTool(tool){if(!vibeAiToolNames[tool])return;vibeAiCurrentTool=tool;vibeAiConversation=[];document.querySelectorAll('[data-vibe-tool]').forEach(b=>b.classList.toggle('active',b.dataset.vibeTool===tool));$('vibeAiToolTitle').textContent=vibeAiToolNames[tool];const prompts={chat:['Explica-me um conceito de marketing digital.','Ajuda-me a organizar as tarefas desta semana.'],content:['Cria um texto para uma publicação de Instagram.','Sugere um calendário de conteúdos.'],proposal:['Estrutura uma proposta de serviços digitais.','Cria uma lista de objetivos e entregáveis.'],analysis:['Analisa estes resultados: [insere os dados].','Sugere indicadores para acompanhar uma campanha.'],ideas:['Dá-me ideias para uma campanha de lançamento.','Sugere conceitos visuais para uma marca.']};$('vibeAiPrompts').innerHTML='';prompts[tool].forEach(p=>{const b=document.createElement('button');b.type='button';b.dataset.vibePrompt=p;b.textContent=p;$('vibeAiPrompts').appendChild(b)});$('vibeAiMessages').innerHTML='';vibeAiAddMessage('Ferramenta «'+vibeAiToolNames[tool]+'» selecionada. Escreve o que pretendes preparar. O motor Vibe Core está pronto para receber o teu pedido.');}
+async function vibeAiAskOpenAI(prompt){
+ if(!supabase)throw new Error('O portal ainda não está ligado ao servidor.');
+ const {data:sessionData}=await supabase.auth.getSession();
+ if(!sessionData?.session)throw new Error('Inicia sessão para utilizar a Vibe IA.');
+ vibeAiConversation.push({role:'user',content:prompt});
+ const {data,error}=await supabase.functions.invoke('vibe-ai',{body:{messages:vibeAiConversation.slice(-16)}});
+ if(error){
+  let message='Não foi possível contactar a Vibe IA. Tenta novamente.';
+  try{const detail=await error.context?.json();if(detail?.error)message=detail.error;}catch{}
+  throw new Error(message);
+ }
+ if(data?.error)throw new Error(data.error);
+ if(typeof data?.text!=='string'||!data.text.trim())throw new Error('A Vibe IA não devolveu uma resposta.');
+ vibeAiConversation.push({role:'assistant',content:data.text});
+ return data.text;
+}
 document.querySelectorAll('[data-vibe-tool]').forEach(b=>b.addEventListener('click',()=>vibeAiSelectTool(b.dataset.vibeTool)));
 $('vibeAiPrompts')?.addEventListener('click',e=>{const b=e.target.closest('[data-vibe-prompt]');if(b){$('vibeAiInput').value=b.dataset.vibePrompt;$('vibeAiInput').focus()}});
-$('vibeAiForm')?.addEventListener('submit',e=>{e.preventDefault();const input=$('vibeAiInput'),prompt=input.value.trim();if(!prompt)return;vibeAiAddMessage(prompt,'user');input.value='';window.setTimeout(()=>vibeAiAddMessage(vibeAiCoreReply(prompt,vibeAiCurrentTool)),80);});
+$('vibeAiForm')?.addEventListener('submit',async e=>{
+ e.preventDefault();
+ const input=$('vibeAiInput'),button=$('vibeAiSend'),prompt=input.value.trim();
+ if(!prompt||button?.disabled)return;
+ vibeAiAddMessage(prompt,'user');input.value='';
+ if(button){button.disabled=true;button.textContent='A pensar…';}
+ const waiting=vibeAiAddMessage('A Vibe IA está a preparar uma resposta…');
+ try{
+  const answer=await vibeAiAskOpenAI(prompt);
+  waiting?.remove();
+  vibeAiAddMessage(answer,'assistant');
+ }catch(error){
+  waiting?.remove();
+  vibeAiAddMessage(error.message||'Ocorreu um erro ao contactar a Vibe IA.','assistant');
+ }finally{
+  if(button){button.disabled=false;button.textContent='Enviar ➤';}
+  input.focus();
+ }
+});
 
 })();
