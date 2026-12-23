@@ -40,23 +40,23 @@ alter table public.visitor_chat_messages enable row level security;
 drop policy if exists "Admins manage visitor chat threads" on public.visitor_chat_threads;
 create policy "Admins manage visitor chat threads" on public.visitor_chat_threads for all to authenticated using(public.is_vibe_admin()) with check(public.is_vibe_admin());
 drop policy if exists "Visitors create threads with private key" on public.visitor_chat_threads;
-create policy "Visitors create threads with private key" on public.visitor_chat_threads for insert to anon with check (
+create policy "Visitors create threads with private key" on public.visitor_chat_threads for insert to anon,authenticated with check (
  access_key::text = (current_setting('request.headers',true)::json->>'x-vibe-chat-key')
  and length(trim(visitor_name)) between 2 and 120
  and length(trim(visitor_email)) between 5 and 254
 );
 drop policy if exists "Visitors read own thread with private key" on public.visitor_chat_threads;
-create policy "Visitors read own thread with private key" on public.visitor_chat_threads for select to anon using (
+create policy "Visitors read own thread with private key" on public.visitor_chat_threads for select to anon,authenticated using (
  access_key::text = (current_setting('request.headers',true)::json->>'x-vibe-chat-key')
 );
 drop policy if exists "Admins manage visitor chat messages" on public.visitor_chat_messages;
 create policy "Admins manage visitor chat messages" on public.visitor_chat_messages for all to authenticated using(public.is_vibe_admin()) with check(public.is_vibe_admin());
 drop policy if exists "Visitors read own chat messages" on public.visitor_chat_messages;
-create policy "Visitors read own chat messages" on public.visitor_chat_messages for select to anon using (
+create policy "Visitors read own chat messages" on public.visitor_chat_messages for select to anon,authenticated using (
  exists(select 1 from public.visitor_chat_threads t where t.id=thread_id and t.access_key::text=(current_setting('request.headers',true)::json->>'x-vibe-chat-key'))
 );
 drop policy if exists "Visitors send own chat messages" on public.visitor_chat_messages;
-create policy "Visitors send own chat messages" on public.visitor_chat_messages for insert to anon with check (
+create policy "Visitors send own chat messages" on public.visitor_chat_messages for insert to anon,authenticated with check (
  sender_role='visitor' and exists(select 1 from public.visitor_chat_threads t where t.id=thread_id and t.access_key::text=(current_setting('request.headers',true)::json->>'x-vibe-chat-key'))
 );
 grant select,insert on public.visitor_chat_threads to anon;
@@ -79,7 +79,7 @@ create table if not exists public.project_public_tracking (
 );
 alter table public.project_public_tracking enable row level security;
 drop policy if exists "Public can read a project with its code" on public.project_public_tracking;
-create policy "Public can read a project with its code" on public.project_public_tracking for select to anon using (
+create policy "Public can read a project with its code" on public.project_public_tracking for select to anon,authenticated using (
  tracking_code=(current_setting('request.headers',true)::json->>'x-vibe-project-code')
 );
 drop policy if exists "Admins manage project tracking" on public.project_public_tracking;
@@ -123,14 +123,14 @@ alter table public.project_change_requests enable row level security;
 drop policy if exists "Admins manage project change requests" on public.project_change_requests;
 create policy "Admins manage project change requests" on public.project_change_requests for all to authenticated using(public.is_vibe_admin()) with check(public.is_vibe_admin());
 drop policy if exists "Visitors submit change requests with project code" on public.project_change_requests;
-create policy "Visitors submit change requests with project code" on public.project_change_requests for insert to anon with check (
+create policy "Visitors submit change requests with project code" on public.project_change_requests for insert to anon,authenticated with check (
  project_code=(current_setting('request.headers',true)::json->>'x-vibe-project-code')
  and length(trim(customer_name)) between 2 and 120
  and length(trim(customer_email)) between 5 and 254
  and length(trim(details)) between 10 and 4000
 );
 grant select,update,delete on public.project_change_requests to authenticated;
-grant insert on public.project_change_requests to anon;
+grant insert on public.project_change_requests to anon,authenticated;
 
 create table if not exists public.public_news (
  id uuid primary key default gen_random_uuid(),
