@@ -1259,6 +1259,12 @@ $('monthlyPlanForm')?.addEventListener('submit',async e=>{
   if(subscriptionId)result=await supabase.from('monthly_plan_subscriptions').update(payload).eq('id',subscriptionId).select('id').single();
   else result=await supabase.from('monthly_plan_subscriptions').insert({...payload,created_by:user.id}).select('id').single();
   if(result.error)throw result.error;
+  if(form.dataset.requestId){
+   const {error:requestUpdateError}=await supabase.from('client_plan_requests')
+    .update({status:status==='Proposta enviada'?'Proposta enviada':'Em negociação'})
+    .eq('id',form.dataset.requestId);
+   if(requestUpdateError)console.warn('A proposta foi guardada, mas o estado do pedido não foi atualizado:',requestUpdateError);
+  }
   $('monthlyPlanBack').classList.add('hidden');await loadData();
   const created=monthlyPlanSubscriptions.find(p=>p.id===result.data.id);
   if(created?.project_id)await dispatchLatestProjectNotification({id:created.project_id,client_id:created.client_id});
