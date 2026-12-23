@@ -2,7 +2,7 @@
 'use strict';
 const ADMIN_EMAIL='jorge.vital.barata@gmail.com', BUCKET='vibe-client-files';
 const $=id=>document.getElementById(id);
-let supabase=null,user=null,isAdmin=false,projects=[],posts=[],profiles=[],requests=[],projectRequests=[],activity=[],files=[],projectNotifications=[],clientPlanRequests=[],chatMessages=[],activeChatClientId=null,mode='login';
+let supabase=null,user=null,isAdmin=false,projects=[],posts=[],profiles=[],requests=[],projectRequests=[],activity=[],files=[],projectNotifications=[],clientPlanRequests=[],chatMessages=[],chatFavorites=[],activeChatClientId=null,chatHoldTimer=null,mode='login';
 let realtimeChannel=null,refreshInterval=null,liveRefreshTimeout=null,dataRefreshInProgress=false,dataRefreshQueued=false,visibilityRefreshBound=false;
 const RETURN_KEY='vibeDigitalAfterLogin';
 function safeReturnTarget(raw){
@@ -45,7 +45,7 @@ async function loadData(){
  if(dataRefreshInProgress){dataRefreshQueued=true;return}
  dataRefreshInProgress=true;
  try{
-  const [p,q,cl,req,pr,act,pn,planReq,chats]=await Promise.all([
+  const [p,q,cl,req,pr,act,pn,planReq,chats,favorites]=await Promise.all([
    supabase.from('projects').select('*').order('created_at',{ascending:false}),
    supabase.from('content_posts').select('*').order('created_at',{ascending:false}),
    isAdmin?supabase.from('profiles').select('*').order('created_at',{ascending:false}):Promise.resolve({data:[]}),
@@ -54,10 +54,11 @@ async function loadData(){
    supabase.from('activity_logs').select('*').order('created_at',{ascending:false}).limit(12),
    !isAdmin?supabase.from('project_notifications').select('*').order('created_at',{ascending:false}).limit(50):Promise.resolve({data:[]}),
    supabase.from('client_plan_requests').select('*').order('created_at',{ascending:false}),
-   supabase.from('chat_messages').select('*').order('created_at',{ascending:true}).limit(1000)
+   supabase.from('chat_messages').select('*').order('created_at',{ascending:true}).limit(1000),
+   supabase.from('chat_favorites').select('*')
   ]);
   for(const [label,result] of [['projetos',p],['conteúdos',q],['clientes',cl],['pedidos de contacto',req],['pedidos de projetos',pr],['atividade',act],['notificações',pn]])if(result.error&&label!=='clientes'&&label!=='pedidos de contacto')console.warn('Erro ao carregar '+label,result.error);
-  projects=p.data||[];posts=q.data||[];profiles=cl.data||[];requests=req.data||[];projectRequests=pr.data||[];activity=act.data||[];projectNotifications=pn.data||[];clientPlanRequests=planReq.data||[];chatMessages=chats.data||[];
+  projects=p.data||[];posts=q.data||[];profiles=cl.data||[];requests=req.data||[];projectRequests=pr.data||[];activity=act.data||[];projectNotifications=pn.data||[];clientPlanRequests=planReq.data||[];chatMessages=chats.data||[];chatFavorites=favorites.data||[];
   await loadFiles();
   renderData();
  }catch(error){
@@ -711,27 +712,56 @@ function renderChat(){
    list.innerHTML=clients.length?clients.map(c=>{
     const msgs=chatMessages.filter(m=>m.client_id===c.id),last=msgs[msgs.length-1];
     const pending=clientPlanRequests.filter(r=>r.client_id===c.id&&r.status==='Pendente').length;
-    return '<button class="chat-client '+(activeChatClientId===c.id?'active':'')+'" type="button" data-chat-client="'+c.id+'"><b>'+escapeHtml(c.full_name||c.email)+'</b><small>'+escapeHtml(c.email)+'</small><span>'+escapeHtml(last?.body||'Sem mensagens ainda')+'</span>'+(pending?'<em>'+pending+' pedido(s) de plano</em>':'')+'</button>';
+    const fav=chatFavorites.some(f=>f.client_id===c.id&&f.user_id===user.id);return '<button class="chat-client '+(activeChatClientId===c.id?'active':'')+'" type="button" data-chat-client="'+c.id+'"><span class="chat-client-top"><b>'+escapeHtml(c.full_name||c.email)+'</b><span class="chat-fav-indicator">'+(fav?'★':'')+'</span></span><small>'+escapeHtml(c.email)+'</small><span>'+escapeHtml(last?.body||'Sem mensagens ainda')+'</span>'+(pending?'<em>'+pending+' pedido(s) de plano</em>':'')+'</button>';
    }).join(''):'<div class="empty">Ainda não existem clientes.</div>';
    list.querySelectorAll('[data-chat-client]').forEach(b=>b.onclick=()=>{activeChatClientId=b.dataset.chatClient;renderChat()});
   }
   const client=profiles.find(p=>p.id===activeChatClientId);
   if(!client){title.textContent='Seleciona um cliente';thread.className='empty';thread.textContent='Cada cliente tem uma conversa privada. Escolhe um cliente na lista.';form.classList.add('hidden');return}
-  title.textContent='Conversa com '+(client.full_name||client.email);
+  title.innerHTML='Conversa com '+escapeHtml(client.full_name||client.email)+' <button type="button" class="chat-star '+(chatFavorites.some(f=>f.client_id===client.id&&f.user_id===user.id)?'is-favorite':'')+'" id="chatFavoriteToggle" aria-label="Favoritar conversa" title="Favoritar conversa">'+(chatFavorites.some(f=>f.client_id===client.id&&f.user_id===user.id)?'★':'☆')+'</button>'; 
   form.classList.remove('hidden');
   const messages=chatMessages.filter(m=>m.client_id===client.id);
   thread.className='chat-thread';
-  thread.innerHTML=messages.length?messages.map(m=>'<div class="chat-message '+(m.sender_role==='admin'?'mine':'theirs')+'"><div>'+escapeHtml(m.body).replace(/\n/g,'<br>')+'</div><small>'+(m.sender_role==='admin'?'Vibe Digital':escapeHtml(client.full_name||'Cliente'))+' · '+new Date(m.created_at).toLocaleString('pt-PT')+'</small></div>').join(''):'<div class="empty">Ainda não existem mensagens. Podes iniciar a conversa aqui.</div>';
+  thread.innerHTML=messages.length?messages.map(m=>'<div class="chat-message '+(m.sender_role==='admin'?'mine':'theirs')+'" data-message-id="'+m.id+'" data-sender-id="'+m.sender_id+'"><div>'+escapeHtml(m.body).replace(/\n/g,'<br>')+'</div><small>'+(m.sender_role==='admin'?'Vibe Digital':escapeHtml(client.full_name||'Cliente'))+' · '+new Date(m.created_at).toLocaleString('pt-PT')+'</small></div>').join(''):'<div class="empty">Ainda não existem mensagens. Podes iniciar a conversa aqui.</div>';
  }else{
   if(list)list.classList.add('hidden');
-  title.textContent='Conversa com a Vibe Digital';
+  title.innerHTML='Conversa com a Vibe Digital <button type="button" class="chat-star '+(chatFavorites.some(f=>f.client_id===user.id&&f.user_id===user.id)?'is-favorite':'')+'" id="chatFavoriteToggle" aria-label="Favoritar conversa" title="Favoritar conversa">'+(chatFavorites.some(f=>f.client_id===user.id&&f.user_id===user.id)?'★':'☆')+'</button>'; 
   form.classList.remove('hidden');
   const messages=chatMessages.filter(m=>m.client_id===user.id);
   thread.className='chat-thread';
-  thread.innerHTML=messages.length?messages.map(m=>'<div class="chat-message '+(m.sender_role==='client'?'mine':'theirs')+'"><div>'+escapeHtml(m.body).replace(/\n/g,'<br>')+'</div><small>'+(m.sender_role==='client'?'Tu':'Administração')+' · '+new Date(m.created_at).toLocaleString('pt-PT')+'</small></div>').join(''):'<div class="empty">Ainda não existem mensagens. Escolhe um plano ou envia uma mensagem para começar.</div>';
+  thread.innerHTML=messages.length?messages.map(m=>'<div class="chat-message '+(m.sender_role==='client'?'mine':'theirs')+'" data-message-id="'+m.id+'" data-sender-id="'+m.sender_id+'"><div>'+escapeHtml(m.body).replace(/\n/g,'<br>')+'</div><small>'+(m.sender_role==='client'?'Tu':'Administração')+' · '+new Date(m.created_at).toLocaleString('pt-PT')+'</small></div>').join(''):'<div class="empty">Ainda não existem mensagens. Escolhe um plano ou envia uma mensagem para começar.</div>';
  }
  thread.scrollTop=thread.scrollHeight;
 }
+
+async function toggleChatFavorite(){
+ const clientId=isAdmin?activeChatClientId:user?.id;if(!clientId)return;
+ const existing=chatFavorites.find(f=>f.client_id===clientId&&f.user_id===user.id);
+ try{
+  if(existing){const {error}=await supabase.from('chat_favorites').delete().eq('client_id',clientId).eq('user_id',user.id);if(error)throw error;}
+  else{const {error}=await supabase.from('chat_favorites').insert({client_id:clientId,user_id:user.id});if(error)throw error;}
+  await loadData();
+ }catch(error){say('chatStatus','Não foi possível atualizar os favoritos: '+error.message);}
+}
+document.addEventListener('click',e=>{if(e.target.closest('#chatFavoriteToggle')){e.preventDefault();toggleChatFavorite();}});
+function closeChatMessageMenu(){document.querySelector('.chat-message-menu')?.remove();}
+async function deleteChatMessage(id){
+ const message=chatMessages.find(m=>m.id===id);if(!message)return;
+ if(!isAdmin&&message.sender_id!==user.id){say('chatStatus','Só podes eliminar as tuas próprias mensagens.');return;}
+ if(!confirm('Queres eliminar esta mensagem?'))return;
+ try{const {error}=await supabase.from('chat_messages').delete().eq('id',id);if(error)throw error;closeChatMessageMenu();await loadData();}
+ catch(error){say('chatStatus','Não foi possível eliminar a mensagem: '+error.message);}
+}
+function showChatMessageMenu(id,x,y){
+ const message=chatMessages.find(m=>m.id===id);if(!message||(!isAdmin&&message.sender_id!==user.id))return;
+ closeChatMessageMenu();const menu=document.createElement('div');menu.className='chat-message-menu';menu.innerHTML='<button type="button">Eliminar mensagem</button>';
+ document.body.appendChild(menu);menu.style.left=Math.max(8,Math.min(x,innerWidth-190))+'px';menu.style.top=Math.max(8,Math.min(y,innerHeight-65))+'px';menu.querySelector('button').onclick=()=>deleteChatMessage(id);
+}
+document.addEventListener('contextmenu',e=>{const b=e.target.closest('.chat-message[data-message-id]');if(!b)return;e.preventDefault();showChatMessageMenu(b.dataset.messageId,e.clientX,e.clientY);});
+document.addEventListener('pointerdown',e=>{const b=e.target.closest('.chat-message[data-message-id]');if(!b||e.pointerType!=='touch')return;chatHoldTimer=setTimeout(()=>{const r=b.getBoundingClientRect();showChatMessageMenu(b.dataset.messageId,Math.min(r.left,innerWidth-195),Math.min(r.bottom,innerHeight-70));},550);});
+['pointerup','pointercancel','pointermove','scroll'].forEach(n=>document.addEventListener(n,()=>{if(chatHoldTimer){clearTimeout(chatHoldTimer);chatHoldTimer=null;}},{passive:true}));
+document.addEventListener('click',e=>{if(!e.target.closest('.chat-message-menu'))closeChatMessageMenu();});
+
 $('chatSendForm')?.addEventListener('submit',async e=>{
  e.preventDefault();const input=$('chatMessageInput'),button=$('chatSendButton'),body=input.value.trim(),clientId=isAdmin?activeChatClientId:user?.id;
  if(!body||!clientId||button.disabled)return;
