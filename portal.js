@@ -23,7 +23,7 @@ function say(id,msg){if($(id))$(id).textContent=msg}
 function setAvatar(profile){const box=$('avatar');if(!box)return;const metadata=profile?.user_metadata||{};const identities=profile?.identities||[];const googleIdentity=identities.find(item=>item.provider==='google');const providers=profile?.app_metadata?.providers||[];const isGoogle=profile?.app_metadata?.provider==='google'||providers.includes('google')||Boolean(googleIdentity);const rawPicture=isGoogle?(metadata.avatar_url||metadata.picture||metadata.photo_url||googleIdentity?.identity_data?.avatar_url||googleIdentity?.identity_data?.picture||googleIdentity?.identity_data?.avatar||''):'';let picture='';try{const url=new URL(rawPicture);if(url.protocol==='https:')picture=url.href}catch{}if(picture){box.innerHTML='<img src="'+escapeHtml(picture)+'" alt="Fotografia de perfil" referrerpolicy="no-referrer">';box.classList.add('has-photo')}else{const name=(metadata.full_name||metadata.name||profile?.full_name||profile?.email||'V').trim();box.textContent=(name[0]||'V').toLocaleUpperCase('pt-PT');box.classList.remove('has-photo')}}
 async function setAuthenticatedUser(authUser){user=authUser;const {data,error}=await supabase.rpc('is_vibe_admin');if(error)throw error;isAdmin=data===true}
 function escapeHtml(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-function switchAuth(next){mode=next;$('loginTab').classList.toggle('active',mode==='login');$('signupTab').classList.toggle('active',mode==='signup');$('nameField').classList.toggle('hidden',mode!=='signup');$('fullName').required=mode==='signup';$('authSubmit').textContent=mode==='login'?'Entrar na minha área ↗':'Criar a minha conta ↗';$('authPassword').autocomplete=mode==='login'?'current-password':'new-password';say('authStatus','')}
+function switchAuth(next){mode=next;$('loginTab').classList.toggle('active',mode==='login');$('signupTab').classList.toggle('active',mode==='signup');$('nameField').classList.toggle('hidden',mode!=='signup');$('fullName').required=mode==='signup';$('authSubmit').textContent=mode==='login'?'Entrar na minha área ➜':'Criar a minha conta ➜';$('authPassword').autocomplete=mode==='login'?'current-password':'new-password';say('authStatus','')}
 $('loginTab').onclick=()=>switchAuth('login');$('signupTab').onclick=()=>switchAuth('signup');
 $('togglePassword').onclick=()=>{const input=$('authPassword'),show=input.type==='password';input.type=show?'text':'password';$('togglePassword').textContent=show?'◉':'◎';$('togglePassword').setAttribute('aria-label',show?'Ocultar palavra-passe':'Mostrar palavra-passe');$('togglePassword').setAttribute('aria-pressed',String(show));$('togglePassword').title=show?'Ocultar palavra-passe':'Mostrar palavra-passe'};
 function showApp(){
@@ -31,8 +31,8 @@ function showApp(){
  $('authView').classList.add('hidden');$('appView').classList.remove('hidden');document.querySelectorAll('.admin-only').forEach(el=>el.classList.toggle('hidden',!isAdmin));document.querySelectorAll('.client-only').forEach(el=>el.classList.toggle('hidden',isAdmin));
  setAvatar(user);
  $('userName').textContent=user.user_metadata?.full_name||user.email.split('@')[0];
- $('userRole').textContent=isAdmin?'Administrador':'Área de cliente';
- $('settingsEmail').textContent=user.email;$('settingsRole').textContent=isAdmin?'Administrador':'Cliente';
+ $('userRole').textContent=isAdmin?'👑 Administrador':'👤 Área de cliente';
+ $('settingsEmail').textContent=user.email;$('settingsRole').textContent=isAdmin?'👑 Administrador':'👤 Cliente';
  $('welcomeLabel').textContent=isAdmin?'PAINEL DE ADMINISTRAÇÃO':'ÁREA DE CLIENTE';
  $('welcomeTitle').textContent=isAdmin?'Olá, Jorge.':'Olá, '+(user.user_metadata?.full_name||'vamos a isso')+'.';
  $('welcomeText').textContent=isAdmin?'Aqui está a visão geral da Vibe Digital.':'Aqui tens tudo o que precisas para acompanhar o teu projeto.';
@@ -104,7 +104,7 @@ function renderProjectsTable(){
   return new Date(a.created_at)-new Date(b.created_at);
  });
  return '<div class="table-wrap"><table><thead><tr><th>Projeto</th><th>Tipo</th><th>Estado</th><th>Descrição</th></tr></thead><tbody>'+
- ordered.map(p=>{const parent=projectParent(p);return '<tr><td><b>'+(parent?'↳ ':'')+escapeHtml(p.title)+'</b></td><td>'+(parent?'Subprojeto de '+escapeHtml(parent.title):'Projeto principal')+'</td><td>'+statusTag(p.status)+'</td><td>'+escapeHtml(p.description||'—').replace(/\n/g,'<br>')+'</td></tr>'}).join('')+
+ ordered.map(p=>{const parent=projectParent(p);return '<tr><td><b>'+(parent?'↪️ ':'')+escapeHtml(p.title)+'</b></td><td>'+(parent?'Subprojeto de '+escapeHtml(parent.title):'Projeto principal')+'</td><td>'+statusTag(p.status)+'</td><td>'+escapeHtml(p.description||'—').replace(/\n/g,'<br>')+'</td></tr>'}).join('')+
  '</tbody></table></div>';
 }
 function renderClientProjectRequests(){
@@ -169,7 +169,7 @@ function renderData(){
  document.querySelectorAll('[data-request-client]').forEach(cell=>cell.ondblclick=()=>openRequestDetails(cell.dataset.requestClient));
  const clientSelect=$('fileClientSelect');if(clientSelect){clientSelect.innerHTML='<option value="">Seleciona um cliente</option>'+customerProfiles().map(p=>'<option value="'+p.id+'">'+escapeHtml(p.full_name||p.email)+' — '+escapeHtml(p.email)+'</option>').join('');clientSelect.classList.toggle('hidden',!isAdmin)}
  $('filesList').className=files.length?'':'empty';
- $('filesList').innerHTML=files.length?files.map(f=>'<div class="file-row"><div><b>'+escapeHtml(f.name)+'</b><small style="display:block;color:#91a0b0">'+(isAdmin?'Cliente: '+escapeHtml(profiles.find(p=>p.id===f.client_id)?.full_name||profiles.find(p=>p.id===f.client_id)?.email||'')+' · ':'')+new Date(f.created_at||Date.now()).toLocaleDateString('pt-PT')+'</small></div><a href="#" data-file="'+escapeHtml(f.path)+'">Abrir ficheiro ↗</a></div>').join(''):'Ainda não existem ficheiros.';
+ $('filesList').innerHTML=files.length?files.map(f=>'<div class="file-row"><div><b>'+escapeHtml(f.name)+'</b><small style="display:block;color:#91a0b0">'+(isAdmin?'Cliente: '+escapeHtml(profiles.find(p=>p.id===f.client_id)?.full_name||profiles.find(p=>p.id===f.client_id)?.email||'')+' · ':'')+new Date(f.created_at||Date.now()).toLocaleDateString('pt-PT')+'</small></div><a href="#" data-file="'+escapeHtml(f.path)+'">Abrir ficheiro ➜</a></div>').join(''):'Ainda não existem ficheiros.';
  document.querySelectorAll('[data-file]').forEach(a=>a.onclick=async e=>{e.preventDefault();const {data,error}=await supabase.storage.from(BUCKET).createSignedUrl(a.dataset.file,60);if(error){alert('Não foi possível abrir o ficheiro: '+error.message);return}window.open(data.signedUrl,'_blank','noopener')});
 }
 function openProjectRequestModal(requestType='Projeto novo'){
@@ -322,7 +322,7 @@ async function updateRequestDecision(id,decision){
 }
 $('uploadFileBtn').onclick=async()=>{const file=$('fileInput').files[0];if(!file){alert('Escolhe primeiro um ficheiro.');return}if(file.size>50*1024*1024){alert('O ficheiro ultrapassa o limite de 50 MB.');return}const clientId=isClientPreview()?activeClientId():(isAdmin?$('fileClientSelect').value:user.id);if(!clientId){alert('Seleciona o cliente a quem pertence o ficheiro.');return}const safeName=file.name.normalize('NFKD').replace(/[^\w.-]+/g,'_');const path=clientId+'/'+Date.now()+'-'+safeName;$('uploadFileBtn').disabled=true;$('uploadFileBtn').textContent='A enviar…';const {error}=await supabase.storage.from(BUCKET).upload(path,file,{upsert:false,contentType:file.type||'application/octet-stream'});$('uploadFileBtn').disabled=false;$('uploadFileBtn').textContent='Enviar ficheiro';if(error){alert('Não foi possível enviar: '+error.message);return}const activityResult=await supabase.rpc('log_vibe_file_upload',{p_client_id:clientId,p_file_path:path});if(activityResult.error)console.warn('O ficheiro foi enviado, mas não foi possível registar a atividade:',activityResult.error);$('fileInput').value='';await loadData();alert('Ficheiro enviado com sucesso.')};
 $('logoutBtn').onclick=async()=>{await supabase.auth.signOut();location.reload()};
-$('authForm').onsubmit=async e=>{e.preventDefault();if(!supabase){say('authStatus','A área reservada ainda não está ligada ao Supabase.');return}const email=$('authEmail').value.trim(),password=$('authPassword').value,fullName=$('fullName').value.trim(),btn=$('authSubmit');if(mode==='signup'&&!fullName){say('authStatus','Escreve o teu nome para criares a conta.');$('fullName').focus();return}btn.disabled=true;btn.textContent='A processar…';try{let result;if(mode==='signup')result=await supabase.auth.signUp({email,password,options:{data:{full_name:fullName}}});else result=await supabase.auth.signInWithPassword({email,password});if(result.error)throw result.error;if(mode==='signup'&&!result.data.session){say('authStatus','A conta foi criada, mas falta confirmar o email. Se pretendes entrada imediata, confirma que «Confirm email» está desativado no Supabase.');}else if(result.data.user){await setAuthenticatedUser(result.data.user);showApp()}}catch(err){const code=err?.code||err?.message||'';const message=code.includes('invalid_credentials')?'Email ou palavra-passe incorretos. Confirma os dados ou usa «Esqueceu a palavra-passe?».':code.includes('user_already_exists')?'Já existe uma conta com este email. Escolhe «Iniciar sessão».':code.includes('weak_password')?'A palavra-passe é demasiado fraca. Escolhe outra com pelo menos 6 caracteres.':(err.message||'Não foi possível autenticar.');say('authStatus',message)}finally{btn.disabled=false;btn.textContent=mode==='login'?'Entrar na minha área ↗':'Criar a minha conta ↗'}};
+$('authForm').onsubmit=async e=>{e.preventDefault();if(!supabase){say('authStatus','A área reservada ainda não está ligada ao Supabase.');return}const email=$('authEmail').value.trim(),password=$('authPassword').value,fullName=$('fullName').value.trim(),btn=$('authSubmit');if(mode==='signup'&&!fullName){say('authStatus','Escreve o teu nome para criares a conta.');$('fullName').focus();return}btn.disabled=true;btn.textContent='A processar…';try{let result;if(mode==='signup')result=await supabase.auth.signUp({email,password,options:{data:{full_name:fullName}}});else result=await supabase.auth.signInWithPassword({email,password});if(result.error)throw result.error;if(mode==='signup'&&!result.data.session){say('authStatus','A conta foi criada, mas falta confirmar o email. Se pretendes entrada imediata, confirma que «Confirm email» está desativado no Supabase.');}else if(result.data.user){await setAuthenticatedUser(result.data.user);showApp()}}catch(err){const code=err?.code||err?.message||'';const message=code.includes('invalid_credentials')?'Email ou palavra-passe incorretos. Confirma os dados ou usa «Esqueceu a palavra-passe?».':code.includes('user_already_exists')?'Já existe uma conta com este email. Escolhe «Iniciar sessão».':code.includes('weak_password')?'A palavra-passe é demasiado fraca. Escolhe outra com pelo menos 6 caracteres.':(err.message||'Não foi possível autenticar.');say('authStatus',message)}finally{btn.disabled=false;btn.textContent=mode==='login'?'Entrar na minha área ➜':'Criar a minha conta ➜'}};
 $('googleSignIn').onclick=async()=>{if(!supabase){say('authStatus','A área reservada ainda não está ligada ao Supabase.');return}const btn=$('googleSignIn');btn.disabled=true;btn.textContent='A ligar ao Google…';try{const {error}=await supabase.auth.signInWithOAuth({provider:'google',options:{redirectTo:window.location.origin+window.location.pathname}});if(error)throw error}catch(error){say('authStatus','Não foi possível iniciar sessão com Google: '+(error.message||'erro desconhecido'));btn.disabled=false;btn.innerHTML='<span class="google-g">G</span>Continuar com Google'}};
 $('forgotPassword').onclick=async()=>{const email=$('authEmail').value.trim();if(!email){say('authStatus','Escreve primeiro o teu email no campo acima.');$('authEmail').focus();return}const {error}=await supabase.auth.resetPasswordForEmail(email,{redirectTo:window.location.origin+window.location.pathname});if(error){say('authStatus',error.message);return}say('authStatus','Se existir uma conta com este email, receberás uma mensagem com o link para criar uma nova palavra-passe.')};
 $('backToLogin').onclick=()=>{ $('resetPasswordForm').classList.add('hidden');$('authForm').classList.remove('hidden');$('forgotLinkWrap').classList.remove('hidden');$('authTitle').textContent='Bem-vindo.';say('authStatus','')};
@@ -348,7 +348,7 @@ function renderProjectsTable(){
   const actions=isAdmin
    ? '<td><div class="project-actions"><button class="action" type="button" data-project-deliver="'+p.id+'">Entregue</button><button class="action" type="button" data-project-archive="'+p.id+'">Arquivar</button></div></td>'
    : '';
-  return '<tr><td><b>'+(parent?'↳ ':'')+escapeHtml(p.title)+'</b></td><td>'+(parent?'Subprojeto de '+escapeHtml(parent.title):'Projeto principal')+'</td><td>'+statusTag(modality)+'</td><td>'+statusTag(displayStatus)+'</td><td>'+escapeHtml(p.description||'—').replace(/\n/g,'<br>')+'</td><td><button class="action" type="button" data-project-materials="'+p.id+'">Ver materiais</button></td>'+actions+'</tr>';
+  return '<tr><td><b>'+(parent?'↪️ ':'')+escapeHtml(p.title)+'</b></td><td>'+(parent?'Subprojeto de '+escapeHtml(parent.title):'Projeto principal')+'</td><td>'+statusTag(modality)+'</td><td>'+statusTag(displayStatus)+'</td><td>'+escapeHtml(p.description||'—').replace(/\n/g,'<br>')+'</td><td><button class="action" type="button" data-project-materials="'+p.id+'">Ver materiais</button></td>'+actions+'</tr>';
  }).join('')+
  '</tbody></table></div>';
 }
@@ -376,7 +376,7 @@ async function refreshProjectMaterials(){
  if(error){box.className='empty';box.textContent='Não foi possível carregar os materiais: '+error.message;return}
  if(!files.length){box.className='empty';box.textContent='Ainda não foram adicionados materiais a este projeto.';return}
  box.className='';
- box.innerHTML=files.map(f=>'<div class="file-row"><div><b>'+escapeHtml(f.name)+'</b><small style="display:block;color:#91a0b0">'+new Date(f.created_at||Date.now()).toLocaleDateString('pt-PT')+' · '+(f.metadata?.mimetype?.startsWith('video/')?'Vídeo':f.metadata?.mimetype?.startsWith('image/')?'Imagem':'Ficheiro')+'</small></div><a href="#" data-project-file="'+escapeHtml(folder+'/'+f.name)+'">Abrir ↗</a></div>').join('');
+ box.innerHTML=files.map(f=>'<div class="file-row"><div><b>'+escapeHtml(f.name)+'</b><small style="display:block;color:#91a0b0">'+new Date(f.created_at||Date.now()).toLocaleDateString('pt-PT')+' · '+(f.metadata?.mimetype?.startsWith('video/')?'Vídeo':f.metadata?.mimetype?.startsWith('image/')?'Imagem':'Ficheiro')+'</small></div><a href="#" data-project-file="'+escapeHtml(folder+'/'+f.name)+'">Abrir ➜</a></div>').join('');
  box.querySelectorAll('[data-project-file]').forEach(a=>a.onclick=async e=>{e.preventDefault();const {data,error}=await supabase.storage.from(BUCKET).createSignedUrl(a.dataset.projectFile,60);if(error){$('projectMaterialsStatus').textContent='Não foi possível abrir: '+error.message;return}window.open(data.signedUrl,'_blank','noopener')});
 }
 $('projectMaterialsClose').onclick=()=>$('projectMaterialsBack').classList.add('hidden');
@@ -467,7 +467,7 @@ $('sendDeliveryBtn').onclick=async()=>{
    await sendProjectNotification(project,path);
   }
   input.value='';
-  say('deliveryStatus',uploaded+' ficheiro(s) enviado(s) para '+project.title+'. O cliente já os pode consultar em Projetos → Ver materiais.');
+  say('deliveryStatus',uploaded+' ficheiro(s) enviado(s) para '+project.title+'. O cliente já os pode consultar em Projetos ➜ Ver materiais.');
   $('viewDeliveredMaterialsBtn').disabled=false;
  }catch(error){
   say('deliveryStatus',uploaded+' ficheiro(s) enviado(s). '+(error.message||'Ocorreu um erro durante o envio.'));
@@ -697,8 +697,8 @@ async function deliverProject(id){
   file_name:monthly?'Plano mensal a decorrer':'Projeto entregue',
   project_title:project.title,
   message:monthly
-   ? 'A tua entrega foi disponibilizada. O plano mensal está agora a decorrer e os materiais estão em Projetos → Ver materiais.'
-   : 'O teu projeto foi entregue e está concluído. Os materiais estão disponíveis em Projetos → Ver materiais.',
+   ? 'A tua entrega foi disponibilizada. O plano mensal está agora a decorrer e os materiais estão em Projetos ➜ Ver materiais.'
+   : 'O teu projeto foi entregue e está concluído. Os materiais estão disponíveis em Projetos ➜ Ver materiais.',
   is_read:false
  };
  const {error:notificationError}=await supabase.from('project_notifications').insert(notification);
@@ -748,7 +748,7 @@ const VIBE_PLANS=[
 ];
 function renderClientPlans(){
  const box=$('clientPlansGrid'),history=$('clientPlanRequests');if(!box||isAdmin)return;
- box.innerHTML=VIBE_PLANS.map(p=>'<article class="client-plan-card '+(p.code==='crescimento'?'featured':'')+'">'+(p.tag?'<span class="tag blue">'+escapeHtml(p.tag)+'</span>':'')+'<h3>'+escapeHtml(p.name)+'</h3><p>'+escapeHtml(p.description)+'</p><strong>'+escapeHtml(p.price)+'</strong><ul>'+p.features.map(f=>'<li>'+escapeHtml(f)+'</li>').join('')+'</ul><button class="primary small" type="button" data-plan-request="'+p.code+'">'+(p.code==='medida'?'Falar connosco ↗':'Pedir proposta ↗')+'</button></article>').join('');
+ box.innerHTML=VIBE_PLANS.map(p=>'<article class="client-plan-card '+(p.code==='crescimento'?'featured':'')+'">'+(p.tag?'<span class="tag blue">'+escapeHtml(p.tag)+'</span>':'')+'<h3>'+escapeHtml(p.name)+'</h3><p>'+escapeHtml(p.description)+'</p><strong>'+escapeHtml(p.price)+'</strong><ul>'+p.features.map(f=>'<li>'+escapeHtml(f)+'</li>').join('')+'</ul><button class="primary small" type="button" data-plan-request="'+p.code+'">'+(p.code==='medida'?'Falar connosco ➜':'Pedir proposta ➜')+'</button></article>').join('');
  box.querySelectorAll('[data-plan-request]').forEach(b=>b.onclick=()=>requestClientPlan(b.dataset.planRequest,b));
  if(history){
   const mine=clientPlanRequests.filter(r=>r.client_id===user.id);
@@ -770,7 +770,7 @@ async function requestClientPlan(code,button){
   if(messageError)throw new Error('O pedido foi registado, mas não foi possível abrir a conversa: '+messageError.message);
   await loadData();openView('chat');say('chatStatus','Pedido enviado. A Vibe Digital já recebeu a tua mensagem.');
  }catch(error){alert(error.message||'Não foi possível pedir a proposta.');}
- finally{if(button){button.disabled=false;button.textContent=plan.code==='medida'?'Falar connosco ↗':'Pedir proposta ↗';}}
+ finally{if(button){button.disabled=false;button.textContent=plan.code==='medida'?'Falar connosco ➜':'Pedir proposta ➜';}}
 }
 function renderChat(){
  const list=$('chatClientList'),thread=$('chatThread'),title=$('chatThreadTitle'),form=$('chatSendForm');
@@ -781,20 +781,20 @@ function renderChat(){
    list.innerHTML=clients.length?clients.map(c=>{
     const msgs=chatMessages.filter(m=>m.client_id===c.id),last=msgs[msgs.length-1];
     const pending=clientPlanRequests.filter(r=>r.client_id===c.id&&r.status==='Pendente').length;
-    const fav=chatFavorites.some(f=>f.client_id===c.id&&f.user_id===user.id);return '<button class="chat-client '+(activeChatClientId===c.id?'active':'')+'" type="button" data-chat-client="'+c.id+'"><span class="chat-client-top"><b>'+escapeHtml(c.full_name||c.email)+'</b><span class="chat-fav-indicator">'+(fav?'★':'')+'</span></span><small>'+escapeHtml(c.email)+'</small><span>'+escapeHtml(last?.body||'Sem mensagens ainda')+'</span>'+(pending?'<em>'+pending+' pedido(s) de plano</em>':'')+'</button>';
+    const fav=chatFavorites.some(f=>f.client_id===c.id&&f.user_id===user.id);return '<button class="chat-client '+(activeChatClientId===c.id?'active':'')+'" type="button" data-chat-client="'+c.id+'"><span class="chat-client-top"><b>'+escapeHtml(c.full_name||c.email)+'</b><span class="chat-fav-indicator">'+(fav?'⭐':'')+'</span></span><small>'+escapeHtml(c.email)+'</small><span>'+escapeHtml(last?.body||'Sem mensagens ainda')+'</span>'+(pending?'<em>'+pending+' pedido(s) de plano</em>':'')+'</button>';
    }).join(''):'<div class="empty">Ainda não existem clientes.</div>';
    list.querySelectorAll('[data-chat-client]').forEach(b=>b.onclick=()=>{activeChatClientId=b.dataset.chatClient;renderChat()});
   }
   const client=profiles.find(p=>p.id===activeChatClientId);
   if(!client){title.textContent='Seleciona um cliente';thread.className='empty';thread.textContent='Cada cliente tem uma conversa privada. Escolhe um cliente na lista.';form.classList.add('hidden');return}
-  title.innerHTML='Conversa com '+escapeHtml(client.full_name||client.email)+' <button type="button" class="chat-star '+(chatFavorites.some(f=>f.client_id===client.id&&f.user_id===user.id)?'is-favorite':'')+'" id="chatFavoriteToggle" aria-label="Favoritar conversa" title="Favoritar conversa">'+(chatFavorites.some(f=>f.client_id===client.id&&f.user_id===user.id)?'★':'☆')+'</button>'; 
+  title.innerHTML='Conversa com '+escapeHtml(client.full_name||client.email)+' <button type="button" class="chat-star '+(chatFavorites.some(f=>f.client_id===client.id&&f.user_id===user.id)?'is-favorite':'')+'" id="chatFavoriteToggle" aria-label="Favoritar conversa" title="Favoritar conversa">'+(chatFavorites.some(f=>f.client_id===client.id&&f.user_id===user.id)?'⭐':'🌟')+'</button>'; 
   form.classList.remove('hidden');
   const messages=chatMessages.filter(m=>m.client_id===client.id);
   thread.className='chat-thread';
   thread.innerHTML=messages.length?messages.map(m=>'<div class="chat-message '+(m.sender_role==='admin'?'mine':'theirs')+'" data-message-id="'+m.id+'" data-sender-id="'+m.sender_id+'"><div>'+escapeHtml(m.body).replace(/\n/g,'<br>')+'</div><small>'+(m.sender_role==='admin'?'Vibe Digital':escapeHtml(client.full_name||'Cliente'))+' · '+new Date(m.created_at).toLocaleString('pt-PT')+'</small></div>').join(''):'<div class="empty">Ainda não existem mensagens. Podes iniciar a conversa aqui.</div>';
  }else{
   if(list)list.classList.add('hidden');
-  title.innerHTML='Conversa com a Vibe Digital <button type="button" class="chat-star '+(chatFavorites.some(f=>f.client_id===user.id&&f.user_id===user.id)?'is-favorite':'')+'" id="chatFavoriteToggle" aria-label="Favoritar conversa" title="Favoritar conversa">'+(chatFavorites.some(f=>f.client_id===user.id&&f.user_id===user.id)?'★':'☆')+'</button>'; 
+  title.innerHTML='Conversa com a Vibe Digital <button type="button" class="chat-star '+(chatFavorites.some(f=>f.client_id===user.id&&f.user_id===user.id)?'is-favorite':'')+'" id="chatFavoriteToggle" aria-label="Favoritar conversa" title="Favoritar conversa">'+(chatFavorites.some(f=>f.client_id===user.id&&f.user_id===user.id)?'⭐':'🌟')+'</button>'; 
   form.classList.remove('hidden');
   const messages=chatMessages.filter(m=>m.client_id===user.id);
   thread.className='chat-thread';
@@ -875,10 +875,10 @@ function applyPortalMode(){
   const profile=activeClientProfile();
   if(!profile){clientPreviewId=null;return applyPortalMode()}
   $('userName').textContent=profile.full_name||profile.email||'Cliente';
-  $('userRole').textContent='Pré-visualização · Administração';
+  $('userRole').textContent='👁️ Pré-visualização · 🛠️ Administração';
   setAvatar(user);
   $('settingsEmail').textContent=profile.email||'—';
-  $('settingsRole').textContent='Pré-visualização (sessão admin)';
+  $('settingsRole').textContent='👁️ Pré-visualização (sessão admin)';
   $('welcomeLabel').textContent='PRÉ-VISUALIZAÇÃO DA ÁREA DE CLIENTE';
   $('welcomeTitle').textContent='Olá, '+(profile.full_name||'cliente')+'.';
   $('welcomeText').textContent='Estás na interface de cliente da tua própria conta. Podes testar as funcionalidades; a sessão continua a ser de administração.';
@@ -1007,7 +1007,7 @@ renderProjectsTable=function(){
  ordered.map(p=>{
   const parent=projects.find(x=>x.id===p.parent_project_id);
   const actions=adminActionsAllowed()?'<td><div class="project-actions"><button class="action" type="button" data-project-deliver="'+p.id+'">Entregue</button><button class="action" type="button" data-project-archive="'+p.id+'">Arquivar</button></div></td>':'';
-  return '<tr><td><b>'+(parent?'↳ ':'')+escapeHtml(p.title)+'</b></td><td>'+(parent?'Subprojeto de '+escapeHtml(parent.title):'Projeto principal')+'</td><td>'+statusTag(p.is_monthly?'Plano mensal':'Projeto pontual')+'</td><td>'+statusTag(p.archived_at?'Arquivado':p.status)+'</td><td>'+escapeHtml(p.description||'—').replace(/\n/g,'<br>')+'</td><td><button class="action" type="button" data-project-materials="'+p.id+'">Ver materiais</button></td><td><button class="action" type="button" data-project-timeline="'+p.id+'">Ver cronologia</button></td>'+actions+'</tr>';
+  return '<tr><td><b>'+(parent?'↪️ ':'')+escapeHtml(p.title)+'</b></td><td>'+(parent?'Subprojeto de '+escapeHtml(parent.title):'Projeto principal')+'</td><td>'+statusTag(p.is_monthly?'Plano mensal':'Projeto pontual')+'</td><td>'+statusTag(p.archived_at?'Arquivado':p.status)+'</td><td>'+escapeHtml(p.description||'—').replace(/\n/g,'<br>')+'</td><td><button class="action" type="button" data-project-materials="'+p.id+'">Ver materiais</button></td><td><button class="action" type="button" data-project-timeline="'+p.id+'">Ver cronologia</button></td>'+actions+'</tr>';
  }).join('')+'</tbody></table></div>';
 };
 const vibeOldProjectMaterials=openProjectMaterials;
@@ -1018,7 +1018,7 @@ openProjectMaterials=async function(projectId){
 renderClientPlans=function(){
  const box=$('clientPlansGrid'),history=$('clientPlanRequests'),myPlans=$('clientMonthlyPlans');
  if(!box||!isClientUI())return;
- box.innerHTML=VIBE_PLANS.map(p=>'<article class="client-plan-card '+(p.code==='crescimento'?'featured':'')+'">'+(p.tag?'<span class="tag blue">'+escapeHtml(p.tag)+'</span>':'')+'<h3>'+escapeHtml(p.name)+'</h3><p>'+escapeHtml(p.description)+'</p><strong>Preço negociável</strong><ul>'+p.features.map(f=>'<li>'+escapeHtml(f)+'</li>').join('')+'</ul><button class="primary small" type="button" data-plan-request="'+p.code+'">'+(p.code==='medida'?'Falar connosco ↗':'Pedir proposta ↗')+'</button></article>').join('');
+ box.innerHTML=VIBE_PLANS.map(p=>'<article class="client-plan-card '+(p.code==='crescimento'?'featured':'')+'">'+(p.tag?'<span class="tag blue">'+escapeHtml(p.tag)+'</span>':'')+'<h3>'+escapeHtml(p.name)+'</h3><p>'+escapeHtml(p.description)+'</p><strong>Preço negociável</strong><ul>'+p.features.map(f=>'<li>'+escapeHtml(f)+'</li>').join('')+'</ul><button class="primary small" type="button" data-plan-request="'+p.code+'">'+(p.code==='medida'?'Falar connosco ➜':'Pedir proposta ➜')+'</button></article>').join('');
  box.querySelectorAll('[data-plan-request]').forEach(b=>b.onclick=()=>requestClientPlan(b.dataset.planRequest,b));
  if(history){
   const mine=clientPlanRequests.filter(r=>r.client_id===activeClientId());
@@ -1060,7 +1060,7 @@ renderChat=function(){
     const msgs=chatMessages.filter(m=>m.client_id===c.id),last=msgs[msgs.length-1];
     const pending=clientPlanRequests.filter(r=>r.client_id===c.id&&r.status==='Pendente').length;
     const fav=chatFavorites.some(f=>f.client_id===c.id&&f.user_id===user.id);
-    return '<button class="chat-client '+(activeChatClientId===c.id?'active':'')+'" type="button" data-chat-client="'+c.id+'"><span class="chat-client-top"><b>'+escapeHtml(c.full_name||c.email)+'</b><span class="chat-fav-indicator">'+(fav?'★':'')+'</span></span><small>'+escapeHtml(c.email)+'</small><span>'+escapeHtml(last?.body||'Sem mensagens ainda')+'</span>'+(pending?'<em>'+pending+' pedido(s) de plano</em>':'')+'</button>';
+    return '<button class="chat-client '+(activeChatClientId===c.id?'active':'')+'" type="button" data-chat-client="'+c.id+'"><span class="chat-client-top"><b>'+escapeHtml(c.full_name||c.email)+'</b><span class="chat-fav-indicator">'+(fav?'⭐':'')+'</span></span><small>'+escapeHtml(c.email)+'</small><span>'+escapeHtml(last?.body||'Sem mensagens ainda')+'</span>'+(pending?'<em>'+pending+' pedido(s) de plano</em>':'')+'</button>';
    }).join(''):'<div class="empty">Ainda não existem clientes.</div>';
    list.querySelectorAll('[data-chat-client]').forEach(b=>b.onclick=()=>{activeChatClientId=b.dataset.chatClient;renderChat()});
   }
