@@ -297,7 +297,7 @@ function openProjectRequestDetails(id){
  (r.decision_note?'<div class="field"><label>Nota da administração</label><div>'+escapeHtml(r.decision_note)+'</div></div>':'');
  $('requestDetailStatus').textContent='';
  const isRejected=r.decision_status==='Recusado';
- $('requestDecisionActions').classList.remove('hidden');
+ $('requestDecisionActions').classList.toggle('hidden',r.decision_status==='Aceite');
  document.querySelector('[data-request-decision="Recusado"]').classList.toggle('hidden',isRejected);
  document.querySelector('[data-request-decision="Aceite"]').classList.toggle('hidden',isRejected||r.decision_status==='Aceite');
  const waitButton=document.querySelector('[data-request-decision="Em espera"]');
