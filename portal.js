@@ -170,6 +170,9 @@ function openProjectRequestModal(requestType='Projeto novo'){
  $('projectRequestForm').querySelector('h3').textContent=isSubproject?'Pedido de subprojeto':'Pedido de novo projeto';
  $('projectRequestBack').classList.remove('hidden');
 }
+$('projectRequestService').addEventListener('change',()=>{
+ $('projectRequestIsMonthly').value=$('projectRequestService').value==='Gestão de redes sociais'?'true':'false';
+});
 $('projectRequestType').onchange=()=>{
  const isSub=$('projectRequestType').value==='Subprojeto';
  $('projectRequestParentField').classList.toggle('hidden',!isSub);
@@ -681,7 +684,7 @@ async function deliverProject(id){
    : 'O teu projeto foi entregue e está concluído. Os materiais estão disponíveis em Projetos → Ver materiais.',
   is_read:false
  };
- const {data:createdNotification,error:notificationError}=await supabase.from('project_notifications').insert(notification).select('id').single();
+ const {error:notificationError}=await supabase.from('project_notifications').insert(notification);
  if(!notificationError)await sendProjectNotification(project,folder+'/'+attached[0].name);
  await loadData();
  if(notificationError){
