@@ -31,8 +31,8 @@ function showApp(){
  $('authView').classList.add('hidden');$('appView').classList.remove('hidden');document.querySelectorAll('.admin-only').forEach(el=>el.classList.toggle('hidden',!isAdmin));document.querySelectorAll('.client-only').forEach(el=>el.classList.toggle('hidden',isAdmin));
  setAvatar(user);
  $('userName').textContent=user.user_metadata?.full_name||user.email.split('@')[0];
- $('userRole').textContent=isAdmin?'<i data-lucide="shield-check"></i> Administrador':'<i data-lucide="user-round"></i> Área de cliente';
- $('settingsEmail').textContent=user.email;$('settingsRole').textContent=isAdmin?'<i data-lucide="shield-check"></i> Administrador':'<i data-lucide="user-round"></i> Cliente';
+ $('userRole').innerHTML=isAdmin?'<i data-lucide="shield-check"></i> Administrador':'<i data-lucide="user-round"></i> Área de cliente';
+ $('settingsEmail').textContent=user.email;$('settingsRole').innerHTML=isAdmin?'<i data-lucide="shield-check"></i> Administrador':'<i data-lucide="user-round"></i> Cliente';
  $('welcomeLabel').textContent=isAdmin?'PAINEL DE ADMINISTRAÇÃO':'ÁREA DE CLIENTE';
  $('welcomeTitle').textContent=isAdmin?'Olá, Jorge.':'Olá, '+(user.user_metadata?.full_name||'vamos a isso')+'.';
  $('welcomeText').textContent=isAdmin?'Aqui está a visão geral da Vibe Digital.':'Aqui tens tudo o que precisas para acompanhar o teu projeto.';
@@ -875,10 +875,10 @@ function applyPortalMode(){
   const profile=activeClientProfile();
   if(!profile){clientPreviewId=null;return applyPortalMode()}
   $('userName').textContent=profile.full_name||profile.email||'Cliente';
-  $('userRole').textContent='<i data-lucide="eye"></i> Pré-visualização · <i data-lucide="settings"></i> Administração';
+  $('userRole').innerHTML='<i data-lucide="eye"></i> Pré-visualização · <i data-lucide="settings"></i> Administração';window.lucide?.createIcons();
   setAvatar(user);
   $('settingsEmail').textContent=profile.email||'—';
-  $('settingsRole').textContent='<i data-lucide="eye"></i> Pré-visualização (sessão admin)';
+  $('settingsRole').innerHTML='<i data-lucide="eye"></i> Pré-visualização (sessão admin)';window.lucide?.createIcons();
   $('welcomeLabel').textContent='PRÉ-VISUALIZAÇÃO DA ÁREA DE CLIENTE';
   $('welcomeTitle').textContent='Olá, '+(profile.full_name||'cliente')+'.';
   $('welcomeText').textContent='Estás na interface de cliente da tua própria conta. Podes testar as funcionalidades; a sessão continua a ser de administração.';
