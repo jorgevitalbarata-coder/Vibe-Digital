@@ -87,3 +87,8 @@ A Edge Function usa as variáveis de API disponibilizadas pelo próprio Supabase
 As tabelas públicas da aplicação têm RLS ativo. A função `anon` não tem permissões de tabela; os utilizadores autenticados recebem apenas as operações necessárias a cada área. Ao criares tabelas novas, ativa RLS e concede explicitamente apenas as permissões necessárias.
 
 A antiga Edge Function `send-reminders`, herdada da Agenda, foi desativada. O projeto Vibe Digital não utiliza as tabelas `agenda_items` nem o sistema de lembretes da Agenda.
+
+
+## Histórico de migrações
+
+A migração `20261223131019_vibe_security_performance_hardening.sql` documenta a última revisão de permissões e índices. As versões antigas da base foram aplicadas antes de o histórico completo ser versionado neste repositório. Não uses `supabase db push` nem `supabase migration repair` até reconciliar todos os ficheiros antigos com as versões remotas; a base ativa já contém estas alterações.
