@@ -91,7 +91,7 @@ A antiga Edge Function `send-reminders`, herdada da Agenda, foi desativada. O pr
 
 ## Histórico de migrações
 
-Os **31 ficheiros de migração** em `supabase/migrations/` foram recuperados do histórico real `supabase_migrations.schema_migrations` do projeto Supabase. Os nomes e as versões correspondem aos registos remotos. As primeiras migrações são históricas da antiga Agenda; mantêm-se no GitHub para preservar a sequência original, mas a estrutura atual da Vibe Digital já não contém as tabelas da Agenda.
+Os **33 ficheiros de migração** em `supabase/migrations/` foram recuperados do histórico real `supabase_migrations.schema_migrations` do projeto Supabase. Os nomes e as versões correspondem aos registos remotos. As primeiras migrações são históricas da antiga Agenda; mantêm-se no GitHub para preservar a sequência original, mas a estrutura atual da Vibe Digital já não contém as tabelas da Agenda.
 
 Para trabalhar na base de dados já ligada, confirma primeiro a ligação com `supabase link` e consulta `supabase migration list`. Não uses `supabase migration repair` para esconder diferenças. Só executa `supabase db push` quando a lista local e remota estiver sincronizada e souberes que há uma migração nova por aplicar.
 
