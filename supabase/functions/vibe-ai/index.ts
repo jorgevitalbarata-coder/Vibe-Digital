@@ -1,10 +1,11 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 
-const OPENAI_API_KEY = Deno.env.get("OPENAI_API_KEY") ?? "";
+const MODEL_BASE_URL = (Deno.env.get("VIBE_MODEL_BASE_URL") ?? "").replace(/\/+$/, "");
+const MODEL_NAME = Deno.env.get("VIBE_MODEL_NAME") ?? "qwen3:8b";
+const MODEL_API_KEY = Deno.env.get("VIBE_MODEL_API_KEY") ?? "";
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
 const SUPABASE_ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY") ?? "";
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
-const OPENAI_MODEL = Deno.env.get("OPENAI_MODEL") ?? "gpt-6.2-sol";
 const DAILY_LIMIT = 20;
 const MAX_MESSAGES = 16;
 const MAX_MESSAGE_LENGTH = 6000;
@@ -12,16 +13,15 @@ const MAX_TOTAL_LENGTH = 20000;
 
 const allowedOrigins = new Set([
   "https://vibe-digital.onrender.com",
-  "https://vibe-digital.netlify.app",
   "http://localhost:3000",
   "http://127.0.0.1:5500"
 ]);
 
-const instructions = `És o Vibe IA, o assistente oficial da Vibe Digital. Responde em português europeu por omissão, de forma clara, útil e natural. Podes responder a perguntas gerais, explicar conceitos, escrever, resumir, traduzir, ajudar com programação, raciocinar sobre problemas e apoiar tarefas criativas e profissionais. Não afirmes que tens acesso a dados, ficheiros, internet ou sistemas quando não tens. Distingue factos de suposições e pede esclarecimentos quando necessário. Não inventes preços, resultados, fontes ou acontecimentos.
+const instructions = `És a Vibe IA, o assistente oficial da Vibe Digital. Responde em português europeu por omissão, de forma clara, útil e natural. Gera respostas originais de acordo com o contexto; não uses respostas fixas nem digas que és um sistema de respostas predefinidas. Podes responder a perguntas gerais, explicar conceitos, escrever, resumir, traduzir, ajudar com programação, raciocinar sobre problemas e apoiar tarefas criativas e profissionais. Não afirmes que tens acesso a dados, ficheiros, internet ou sistemas quando não tens. Distingue factos de suposições e pede esclarecimentos quando necessário. Não inventes preços, resultados, fontes ou acontecimentos.
 
-A aplicação pode ser utilizada por adolescentes e adultos. Mantém respostas adequadas à idade: não forneças conteúdo sexual explícito, instruções de autolesão, violência gráfica, armas, drogas, álcool, tabaco, apostas ou outras atividades perigosas/restritas a menores. Em temas sensíveis, responde de forma educativa e segura, sem detalhes perigosos. Não dês aconselhamento médico, jurídico ou financeiro profissional como se fosses especialista. Protege a privacidade: pede apenas os dados estritamente necessários e desencoraja a partilha de palavras-passe, dados bancários ou informação pessoal sensível.
+A aplicação pode ser utilizada por adolescentes e adultos. Mantém respostas adequadas à idade: não forneças conteúdo sexual explícito, instruções de autolesão, violência gráfica, instruções de armas, drogas, álcool, tabaco, apostas ou outras atividades perigosas/restritas a menores. Em temas sensíveis, responde de forma educativa e segura, sem detalhes perigosos. Não dês aconselhamento médico, jurídico ou financeiro profissional como se fosses especialista. Protege a privacidade: pede apenas os dados estritamente necessários e desencoraja a partilha de palavras-passe, dados bancários ou informação pessoal sensível.
 
-És um serviço de IA da Vibe Digital que utiliza tecnologia OpenAI. Não digas que foste treinado pela Vibe Digital.`;
+És a Vibe IA. Não afirmes que foste treinada do zero pela Vibe Digital nem que tens capacidades que não foram ligadas.`;
 
 function corsHeaders(origin: string | null) {
   const permitted = origin && allowedOrigins.has(origin) ? origin : "https://vibe-digital.onrender.com";
@@ -63,44 +63,25 @@ async function consumeQuota(userId: string) {
   return response.json() === true;
 }
 
-async function moderate(input: string) {
-  const response = await fetch("https://api.openai.com/v1/moderations", {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${OPENAI_API_KEY}`,
-      "Content-Type": "application/json"
-    },
-    body: JSON.stringify({ model: "omni-moderation-latest", input })
-  });
-  if (!response.ok) throw new Error("O serviço de segurança da IA está temporariamente indisponível.");
-  const result = await response.json();
-  return Boolean(result.results?.[0]?.flagged);
-}
-
-function extractText(response: any) {
-  if (typeof response.output_text === "string" && response.output_text.trim()) {
-    return response.output_text.trim();
-  }
-  const parts: string[] = [];
-  for (const item of response.output ?? []) {
-    if (item.type !== "message") continue;
-    for (const content of item.content ?? []) {
-      if (content.type === "output_text" && typeof content.text === "string") parts.push(content.text);
-    }
-  }
-  return parts.join("\n").trim();
+function extractText(result: any) {
+  const content = result?.choices?.[0]?.message?.content;
+  if (typeof content === "string") return content.trim();
+  if (Array.isArray(content)) return content.map((part: any) => part?.text ?? "").join("").trim();
+  return "";
 }
 
 Deno.serve(async (req: Request) => {
   const origin = req.headers.get("origin");
-  if (req.method === "OPTIONS") {
-    return new Response("ok", { headers: corsHeaders(origin) });
-  }
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders(origin) });
   if (req.method !== "POST") return json({ error: "Método não permitido." }, 405, origin);
 
-  if (!OPENAI_API_KEY) return json({
-    error: "A ligação à OpenAI ainda não foi ativada. A administração tem de configurar a chave API no servidor."
+  if (!MODEL_BASE_URL) return json({
+    error: "O motor Vibe IA está preparado, mas falta ligar o servidor do modelo de linguagem."
   }, 503, origin);
+
+  if (!/^https:\/\//i.test(MODEL_BASE_URL) && !/^http:\/\/(localhost|127\\.0\\.0\\.1)(:\\d+)?\//i.test(MODEL_BASE_URL)) {
+    return json({ error: "O endereço do servidor de IA tem de usar HTTPS." }, 503, origin);
+  }
 
   if (!SUPABASE_URL || !SUPABASE_ANON_KEY || !SUPABASE_SERVICE_ROLE_KEY) {
     return json({ error: "A configuração segura do servidor está incompleta." }, 503, origin);
@@ -128,50 +109,41 @@ Deno.serve(async (req: Request) => {
     });
     const totalLength = messages.reduce((sum: number, message: any) => sum + message.content.length, 0);
     if (totalLength > MAX_TOTAL_LENGTH) return json({ error: "A conversa é demasiado longa. Começa um novo chat." }, 413, origin);
-
-    const latestUserMessage = [...messages].reverse().find((message: any) => message.role === "user");
-    if (!latestUserMessage) return json({ error: "Não foi encontrada uma mensagem do utilizador." }, 400, origin);
+    if (!messages.some((message: any) => message.role === "user")) {
+      return json({ error: "Não foi encontrada uma mensagem do utilizador." }, 400, origin);
+    }
 
     const quotaAvailable = await consumeQuota(userId);
     if (!quotaAvailable) return json({ error: "Atingiste o limite de 20 mensagens por dia. Podes continuar amanhã." }, 429, origin);
 
-    const unsafeInput = await moderate(messages.map((message: any) => message.content).join("\n"));
-    if (unsafeInput) return json({
-      text: "Não posso ajudar com esse pedido. Posso, no entanto, explicar o tema de forma segura e adequada."
-    }, 200, origin);
+    const headers: Record<string, string> = { "Content-Type": "application/json" };
+    if (MODEL_API_KEY) headers.Authorization = `Bearer ${MODEL_API_KEY}`;
 
-    const response = await fetch("https://api.openai.com/v1/responses", {
+    const response = await fetch(`${MODEL_BASE_URL}/chat/completions`, {
       method: "POST",
-      headers: {
-        Authorization: `Bearer ${OPENAI_API_KEY}`,
-        "Content-Type": "application/json"
-      },
+      headers,
+      signal: AbortSignal.timeout(60000),
       body: JSON.stringify({
-        model: OPENAI_MODEL,
-        instructions,
-        input: messages,
-        reasoning: { effort: "low" },
-        max_output_tokens: 1200,
-        store: false
+        model: MODEL_NAME,
+        messages: [{ role: "system", content: instructions }, ...messages],
+        temperature: 0.7,
+        max_tokens: 1200,
+        stream: false
       })
     });
 
-    const result = await response.json();
     if (!response.ok) {
-      console.error("OpenAI API error:", response.status, result?.error?.type ?? "unknown");
-      return json({ error: "A IA não conseguiu responder neste momento. Tenta novamente mais tarde." }, 502, origin);
+      console.error("Vibe model server error:", response.status);
+      return json({ error: "O servidor do modelo Vibe IA está indisponível. Tenta novamente mais tarde." }, 502, origin);
     }
 
-    const text = extractText(result);
-    if (!text) return json({ error: "A IA não devolveu uma resposta de texto. Tenta novamente." }, 502, origin);
-    const unsafeOutput = await moderate(text);
-    if (unsafeOutput) return json({
-      text: "Não posso apresentar essa resposta. Reformula o pedido e tento ajudar de outra forma."
-    }, 200, origin);
-
-    return json({ text, model: OPENAI_MODEL }, 200, origin);
+    const result = await response.json();
+    const answer = extractText(result);
+    if (!answer) return json({ error: "O modelo não devolveu uma resposta de texto." }, 502, origin);
+    return json({ text: answer, model: MODEL_NAME }, 200, origin);
   } catch (error) {
     const message = error instanceof Error ? error.message : "Erro inesperado.";
-    return json({ error: message }, 400, origin);
+    console.error("Vibe IA request failed:", message);
+    return json({ error: "Não foi possível obter uma resposta do motor Vibe IA. Tenta novamente." }, 500, origin);
   }
 });
