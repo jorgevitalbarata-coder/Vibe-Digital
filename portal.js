@@ -189,6 +189,7 @@ function renderData(){
  document.querySelectorAll('[data-empty-action]').forEach(button=>button.onclick=()=>{const action=button.dataset.emptyAction;if(action==='project')isAdmin?openModal('project'):openProjectRequestModal('Projeto novo');else if(action==='post')isAdmin?openModal('post'):openView('content')});
  $('allPosts').innerHTML=posts.length?'<div class="table-wrap"><table><thead><tr><th>Conteúdo</th><th>Plataforma</th><th>Publicação</th><th>Estado</th><th></th></tr></thead><tbody>'+posts.map(p=>'<tr><td><b>'+escapeHtml(p.title)+'</b></td><td>'+escapeHtml(p.platform)+'</td><td>'+(p.publish_date?new Date(p.publish_date+'T12:00:00').toLocaleDateString('pt-PT'):'—')+'</td><td>'+statusTag(p.status)+'</td><td>'+(isAdmin?'':'<button class="action" data-approve="'+p.id+'" data-decision="Aprovado">Aprovar</button> <button class="action" data-approve="'+p.id+'" data-decision="Alterações pedidas">Pedir alterações</button>')+'</td></tr>').join('')+'</tbody></table></div>':'<div class="empty">Ainda não existem conteúdos.</div>';
  renderClients();
+ if($('globalClientSearch')?.value.trim())renderGlobalSearchResults();
  renderClientProjectRequests();
  renderAdminProjectRequests();
  const pendingPosts=posts.filter(p=>p.status==='Em revisão');
