@@ -4,7 +4,7 @@
 const cfg=window.VIBE_SUPABASE_URL&&window.VIBE_SUPABASE_ANON_KEY;
 if(!cfg||!window.supabase)return;
 const db=window.supabase.createClient(window.VIBE_SUPABASE_URL,window.VIBE_SUPABASE_ANON_KEY);
-const keyedClient=(header,value)=>window.supabase.createClient(window.VIBE_SUPABASE_URL,window.VIBE_SUPABASE_ANON_KEY,{global:{headers:{[header]:value}}});
+const keyedClient=(header,value)=>window.supabase.createClient(window.VIBE_SUPABASE_URL,window.VIBE_SUPABASE_ANON_KEY,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false},global:{headers:{[header]:value}}});
 const $=id=>document.getElementById(id);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const safe=(v)=>String(v||'').trim();
