@@ -33,6 +33,8 @@ style.textContent=`
 .public-news-card{border:1px solid #e5edf6;border-radius:14px;padding:17px}
 .public-admin-badge{display:inline-flex;align-items:center;justify-content:center;min-width:19px;height:19px;padding:0 6px;margin-left:8px;border-radius:20px;background:#e5484d;color:#fff;font-size:10px;font-weight:900}
 .public-admin-toast{position:fixed;right:22px;top:22px;z-index:11000;background:#092448;color:#fff;padding:14px 18px;border-radius:12px;box-shadow:0 12px 35px #09244830;font-size:13px;font-weight:700}
+.public-admin-badge{display:inline-flex;align-items:center;justify-content:center;min-width:19px;height:19px;padding:0 6px;margin-left:8px;border-radius:20px;background:#e5484d;color:#fff;font-size:10px;font-weight:900}
+.public-admin-toast{position:fixed;right:22px;top:22px;z-index:11000;background:#092448;color:#fff;padding:14px 18px;border-radius:12px;box-shadow:0 12px 35px #09244830;font-size:13px;font-weight:700}
 #vibeChatLauncher{position:fixed;right:22px;bottom:22px;z-index:10000;border:0;border-radius:999px;background:#126ff2;color:#fff;padding:15px 19px;font-weight:800;box-shadow:0 12px 32px #09244830;cursor:pointer}
 #vibeChatPanel{position:fixed;right:22px;bottom:84px;z-index:10000;width:min(360px,calc(100vw - 28px));height:min(520px,calc(100dvh - 120px));background:white;border:1px solid #dce6f0;border-radius:18px;box-shadow:0 20px 60px #09244835;display:none;overflow:hidden;color:#132b49}
 #vibeChatPanel.open{display:flex;flex-direction:column}#vibeChatPanel header{position:static;height:auto;padding:15px;background:#092448;color:white;font-weight:800;display:flex;justify-content:space-between}
@@ -99,15 +101,43 @@ async function installAdminTools(){
  const {data:isAdmin,error}=await db.rpc('is_vibe_admin');if(error||!isAdmin)return;
  const main=document.querySelector('main');if(!main)return;
  const panel=document.createElement('section');panel.className='section-view admin-only';panel.id='publicRequestsAdminPanel';
- panel.innerHTML='<section class="panel"><div class="panel-head"><h3>Pedidos públicos</h3><small>ORÇAMENTOS, ALTERAÇÕES E CHAT DE VISITANTES</small></div><div id="publicQuotesAdmin">A carregar orçamentos…</div></section><section class="panel"><div class="panel-head"><h3>Chat de visitantes</h3><small>CONVERSAS DO SITE</small></div><div id="visitorThreadsAdmin">A carregar conversas…</div><div id="visitorThreadMessages"></div><form id="visitorAdminReply" class="hidden"><textarea id="visitorAdminReplyBody" maxlength="4000" required placeholder="Responder ao visitante…"></textarea><button class="primary small" type="submit">Enviar resposta</button></form></section><section class="panel"><div class="panel-head"><h3>Pedidos de alteração</h3></div><div id="changeRequestsAdmin">A carregar…</div></section><section class="panel"><div class="panel-head"><h3>Códigos de acompanhamento</h3><small>PARTILHA O CÓDIGO COM O CLIENTE</small></div><div id="projectTrackingCodesAdmin">A carregar códigos…</div></section><section class="panel"><div class="panel-head"><h3>Novidades públicas</h3></div><form id="publicNewsAdminForm"><div class="field"><label>Título<input id="newsTitle" maxlength="160" required></label></div><div class="field"><label>Resumo<textarea id="newsSummary" maxlength="500" required></textarea></label></div><div class="field"><label>Texto completo<textarea id="newsBody" maxlength="5000"></textarea></label></div><label><input id="newsPublish" type="checkbox"> Publicar no site</label><button class="primary small" type="submit">Guardar novidade</button><div class="feedback" id="newsAdminStatus"></div></form><div id="newsAdminList"></div></section>';
+ panel.innerHTML='<section class="panel"><div class="panel-head"><h3>Pedidos públicos <span id="publicAdminUnreadCount"></span></h3><small>ORÇAMENTOS, ALTERAÇÕES E CHAT DE VISITANTES</small></div><div id="publicQuotesAdmin">A carregar orçamentos…</div></section><section class="panel"><div class="panel-head"><h3>Chat de visitantes</h3><small>CONVERSAS DO SITE</small></div><div id="visitorThreadsAdmin">A carregar conversas…</div><div id="visitorThreadMessages"></div><form id="visitorAdminReply" class="hidden"><textarea id="visitorAdminReplyBody" maxlength="4000" required placeholder="Responder ao visitante…"></textarea><button class="primary small" type="submit">Enviar resposta</button></form></section><section class="panel"><div class="panel-head"><h3>Pedidos de alteração</h3></div><div id="changeRequestsAdmin">A carregar…</div></section><section class="panel"><div class="panel-head"><h3>Códigos de acompanhamento</h3><small>PARTILHA O CÓDIGO COM O CLIENTE</small></div><div id="projectTrackingCodesAdmin">A carregar códigos…</div></section><section class="panel"><div class="panel-head"><h3>Novidades públicas</h3></div><form id="publicNewsAdminForm"><div class="field"><label>Título<input id="newsTitle" maxlength="160" required></label></div><div class="field"><label>Resumo<textarea id="newsSummary" maxlength="500" required></textarea></label></div><div class="field"><label>Texto completo<textarea id="newsBody" maxlength="5000"></textarea></label></div><label><input id="newsPublish" type="checkbox"> Publicar no site</label><button class="primary small" type="submit">Guardar novidade</button><div class="feedback" id="newsAdminStatus"></div></form><div id="newsAdminList"></div></section>';
  main.append(panel);
  const navs=[document.getElementById('sideNav'),document.getElementById('mobileNav')].filter(Boolean);
- const ensurePublicNav=()=>navs.forEach(nav=>{if(nav.querySelector('[data-view="public-requests"]'))return;const b=document.createElement('button');b.type='button';b.className='side-link';b.dataset.view='public-requests';b.innerHTML='<span class="nav-icon">✉</span><span class="nav-label">Pedidos públicos</span>';nav.append(b);b.onclick=()=>{document.querySelectorAll('.section-view').forEach(v=>v.classList.remove('active'));panel.classList.add('active');document.querySelectorAll('[data-view]').forEach(x=>x.classList.toggle('active',x.dataset.view==='public-requests'))};});
+ const ensurePublicNav=()=>navs.forEach(nav=>{if(nav.querySelector('[data-view="public-requests"]'))return;const b=document.createElement('button');b.type='button';b.className='side-link';b.dataset.view='public-requests';b.innerHTML='<span class="nav-icon">✉</span><span class="nav-label">Pedidos públicos</span>';nav.append(b);b.onclick=openPublicAdmin;});
  ensurePublicNav();navs.forEach(nav=>new MutationObserver(ensurePublicNav).observe(nav,{childList:true}));
  let activeThread=null,activeChannel=null;
+ const adminSeenKey='vibePublicAdminLastSeen';
+ const getSeen=()=>Number(localStorage.getItem(adminSeenKey)||0);
+ let previousUnread=null;
+ const showAdminToast=message=>{
+  let toast=$('publicAdminToast');
+  if(!toast){toast=document.createElement('div');toast.id='publicAdminToast';toast.className='public-admin-toast';toast.setAttribute('role','status');document.body.append(toast)}
+  toast.textContent=message;
+  window.clearTimeout(showAdminToast.timer);
+  showAdminToast.timer=window.setTimeout(()=>toast.remove(),5500);
+ };
+ const updateUnread=(q,t,c)=>{
+  const since=getSeen();
+  const total=(q.data||[]).filter(x=>new Date(x.created_at).getTime()>since).length+
+   (t.data||[]).filter(x=>new Date(x.updated_at||x.created_at).getTime()>since).length+
+   (c.data||[]).filter(x=>new Date(x.created_at).getTime()>since).length;
+  navs.forEach(nav=>nav.querySelectorAll('[data-view="public-requests"] .nav-label').forEach(label=>{label.innerHTML='Pedidos públicos'+(total?'<span class="public-admin-badge">'+total+'</span>':'')}));
+  const heading=$('publicAdminUnreadCount');if(heading)heading.innerHTML=total?'<span class="public-admin-badge">'+total+' por ver</span>':'';
+  if(previousUnread!==null&&total>previousUnread)showAdminToast('Tens novos pedidos ou mensagens na Vibe Digital.');
+  previousUnread=total;
+ };
+ const openPublicAdmin=()=>{
+  document.querySelectorAll('.section-view').forEach(v=>v.classList.remove('active'));
+  panel.classList.add('active');
+  document.querySelectorAll('[data-view]').forEach(x=>x.classList.toggle('active',x.dataset.view==='public-requests'));
+  localStorage.setItem(adminSeenKey,String(Date.now()));
+  previousUnread=0;load();
+ };
  const quotes=$('publicQuotesAdmin'),threads=$('visitorThreadsAdmin'),messages=$('visitorThreadMessages'),changes=$('changeRequestsAdmin'),newsList=$('newsAdminList'),reply=$('visitorAdminReply'),codes=$('projectTrackingCodesAdmin');
  const load=async()=>{
   const [q,t,c,n,p]=await Promise.all([db.from('public_quote_requests').select('*').order('created_at',{ascending:false}).limit(100),db.from('visitor_chat_threads').select('*').order('updated_at',{ascending:false}).limit(100),db.from('project_change_requests').select('*,projects(title)').order('created_at',{ascending:false}).limit(100),db.from('public_news').select('*').order('created_at',{ascending:false}),db.from('projects').select('id,title,public_tracking_code').not('public_tracking_code','is',null).order('created_at',{ascending:false})]);
+  updateUnread(q,t,c);
   quotes.innerHTML=q.error?esc(q.error.message):(q.data||[]).length?'<div class="table-wrap"><table><thead><tr><th>Nome / Email</th><th>Serviço</th><th>Orçamento</th><th>Prazo</th><th>Pedido</th><th>Data</th></tr></thead><tbody>'+(q.data||[]).map(x=>'<tr><td><b>'+esc(x.name)+'</b><small>'+esc(x.email)+'</small></td><td>'+esc(x.service)+'</td><td>'+esc(x.budget)+'</td><td>'+esc(x.deadline)+'</td><td>'+esc(x.details)+'</td><td>'+new Date(x.created_at).toLocaleString('pt-PT')+'</td></tr>').join('')+'</tbody></table></div>':'Ainda não há orçamentos.';
   threads.innerHTML=t.error?esc(t.error.message):(t.data||[]).length?(t.data||[]).map(x=>'<button class="action" data-vthread="'+x.id+'">'+esc(x.visitor_name)+' · '+esc(x.visitor_email)+' · '+new Date(x.updated_at).toLocaleString('pt-PT')+'</button>').join('<br>'):'Ainda não há conversas.';
   threads.querySelectorAll('[data-vthread]').forEach(b=>b.onclick=()=>openThread(b.dataset.vthread,(t.data||[]).find(x=>x.id===b.dataset.vthread)));
@@ -122,6 +152,7 @@ async function installAdminTools(){
  $('publicNewsAdminForm').addEventListener('submit',async e=>{e.preventDefault();const {error}=await db.from('public_news').insert({title:safe($('newsTitle').value),summary:safe($('newsSummary').value),body:safe($('newsBody').value),is_published:$('newsPublish').checked});$('newsAdminStatus').textContent=error?error.message:'Novidade guardada.';if(!error){e.currentTarget.reset();load()}});
  await load();
  const channel=db.channel('vibe-public-admin').on('postgres_changes',{event:'*',schema:'public',table:'public_quote_requests'},load).on('postgres_changes',{event:'*',schema:'public',table:'visitor_chat_threads'},load).on('postgres_changes',{event:'*',schema:'public',table:'project_change_requests'},load).subscribe();
+ window.setInterval(load,20000);
 }
 const bootAdminTools=()=>{const app=$('appView');if(app&&!app.classList.contains('hidden'))installAdminTools()};
 const boot=()=>{if(!location.pathname.endsWith('portal.html')){installQuoteForm();installTrackingAndNews();installVisitorChat()}bootAdminTools()};
