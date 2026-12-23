@@ -681,7 +681,8 @@ async function deliverProject(id){
    : 'O teu projeto foi entregue e está concluído. Os materiais estão disponíveis em Projetos → Ver materiais.',
   is_read:false
  };
- const {error:notificationError}=await supabase.from('project_notifications').insert(notification);
+ const {data:createdNotification,error:notificationError}=await supabase.from('project_notifications').insert(notification).select('id').single();
+ if(!notificationError)await sendProjectNotification(project,folder+'/'+attached[0].name);
  await loadData();
  if(notificationError){
   alert('O estado do projeto foi atualizado para «'+nextStatus+'», mas não foi possível criar a notificação: '+notificationError.message);
