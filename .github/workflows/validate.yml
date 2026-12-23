@@ -31,3 +31,5 @@ jobs:
           test -s service-worker.js
           test -s supabase/vibe-schema.sql
           test -s supabase/config.toml
+          test -s supabase/functions/send-project-notification/index.ts
+          test -d supabase/migrations
