@@ -71,12 +71,13 @@ function installQuoteForm(){
 }
 
 function installTrackingAndNews(){
+ const host=$('clientProjectTools');if(!host||host.dataset.installed==='1')return;host.dataset.installed='1';
  if(!$('publicProjectTracking')){
   const section=document.createElement('section');section.className='public-feature';section.id='publicProjectTracking';
   section.innerHTML='<h2>Acompanhar projeto</h2><p>Introduz o código privado que recebeste da Vibe Digital para consultar o estado do teu projeto.</p><form id="publicTrackingForm"><label class="wide">Código do projeto<input id="publicTrackingCode" maxlength="20" required placeholder="Ex.: A1B2C3D4E5"></label><button type="submit">Consultar estado</button><div class="feedback wide" id="publicTrackingResult" aria-live="polite"></div></form><hr style="border:0;border-top:1px solid #e5edf6;margin:24px 0"><h2>Pedir uma alteração</h2><p>Se já tens um projeto, podes enviar um pedido de alteração usando o mesmo código.</p><form id="publicChangeForm"><label>Nome<input id="changeName" maxlength="120" required></label><label>Email<input id="changeEmail" type="email" maxlength="254" required></label><label class="wide">Código do projeto<input id="changeCode" maxlength="20" required></label><label class="wide">Que alteração pretendes?<textarea id="changeDetails" minlength="10" maxlength="4000" required></textarea></label><button type="submit">Enviar pedido de alteração</button><div class="feedback wide" id="changeResult" aria-live="polite"></div></form>';
-  const footer=document.querySelector('footer');footer?.before(section);
+  host.appendChild(section);
  }
- if(!$('publicNews')){const news=document.createElement('section');news.className='public-feature';news.id='publicNews';news.innerHTML='<h2>Novidades Vibe Digital</h2><p>Acompanha os projetos, melhorias e notícias da Vibe Digital.</p><div class="public-news-grid" id="publicNewsGrid">A carregar novidades…</div>';const footer=document.querySelector('footer');footer?.before(news)}
+ if(!$('publicNews')){const news=document.createElement('section');news.className='public-feature';news.id='publicNews';news.innerHTML='<h2>Novidades Vibe Digital</h2><p>Acompanha os projetos, melhorias e notícias da Vibe Digital.</p><div class="public-news-grid" id="publicNewsGrid">A carregar novidades…</div>';host.appendChild(news)}
  $('publicTrackingForm')?.addEventListener('submit',async e=>{
   e.preventDefault();const out=$('publicTrackingResult');out.textContent='A consultar…';
   try{
@@ -191,7 +192,8 @@ async function installAdminTools(){
  window.setInterval(load,7000);
 }
 const bootAdminTools=()=>{const app=$('appView');if(app&&!app.classList.contains('hidden'))installAdminTools()};
-const boot=()=>{if(!location.pathname.endsWith('portal.html')){installQuoteForm();installTrackingAndNews();installVisitorChat()}bootAdminTools()};
+const boot=()=>{if(!location.pathname.endsWith('portal.html')){installQuoteForm();installVisitorChat()}bootAdminTools()};
+window.addEventListener('vibe:client-ready',installTrackingAndNews);
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot);else boot();
 const appView=$('appView');if(appView){new MutationObserver(bootAdminTools).observe(appView,{attributes:true,attributeFilter:['class']});const adminBootTimer=window.setInterval(()=>{if($('publicRequestsAdminPanel'))window.clearInterval(adminBootTimer);else bootAdminTools()},1800)}
 })();
