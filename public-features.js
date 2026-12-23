@@ -98,15 +98,15 @@ function installVisitorChat(){
  const panel=document.createElement('section');panel.id='vibeChatPanel';panel.innerHTML='<header><span>Chat Vibe Digital</span><button type="button" id="vibeChatClose" aria-label="Fechar chat">×</button></header><div id="vibeChatMessages"><p>Escreve-nos. A equipa responde por aqui.</p></div><form id="vibeChatForm"><input id="vibeChatName" maxlength="120" placeholder="O teu nome" required><input id="vibeChatEmail" type="email" maxlength="254" placeholder="O teu email" required><textarea id="vibeChatBody" maxlength="4000" placeholder="Escreve a tua mensagem…" required></textarea><button type="submit">Enviar</button></form>';
  document.body.append(launcher,panel);launcher.onclick=()=>panel.classList.toggle('open');$('vibeChatClose').onclick=()=>panel.classList.remove('open');
  const storageKey='vibeVisitorChatV1';let session;try{session=JSON.parse(localStorage.getItem(storageKey)||'null')}catch{}
- let visitorDb=session?.access_key?keyedClient('x-vibe-chat-key',session.access_key):null,visitorChannel=null;
- async function connectVisitorRealtime(){if(!session?.access_key||!visitorDb)return;if(visitorChannel)visitorDb.removeChannel(visitorChannel);visitorChannel=visitorDb.channel('vibe:visitor:'+session.access_key,{config:{private:false}}).on('broadcast',{event:'INSERT'},()=>loadMessages()).subscribe();}
+ let visitorDb=session?.access_key?keyedClient('x-vibe-chat-key',session.access_key):null;
+ async function connectVisitorRealtime(){/* O visitante recebe atualizações pelo ciclo de consulta abaixo. */}
  async function loadMessages(){if(!session?.thread_id||!visitorDb)return;const {data,error}=await visitorDb.from('visitor_chat_messages').select('id,sender_role,body,created_at').eq('thread_id',session.thread_id).order('created_at',{ascending:true});if(error)return;const box=$('vibeChatMessages');box.innerHTML=(data||[]).map(m=>'<div class="vibe-chat-msg '+(m.sender_role==='admin'?'admin':'')+'">'+esc(m.body)+'<small style="display:block;opacity:.7;margin-top:4px">'+new Date(m.created_at).toLocaleTimeString('pt-PT',{hour:'2-digit',minute:'2-digit'})+'</small></div>').join('');box.scrollTop=box.scrollHeight;}
- if(session?.thread_id){$('vibeChatName').value=session.name||'';$('vibeChatEmail').value=session.email||'';loadMessages();connectVisitorRealtime();window.vibeVisitorPoll=window.setInterval(loadMessages,30000)}
+ if(session?.thread_id){$('vibeChatName').value=session.name||'';$('vibeChatEmail').value=session.email||'';loadMessages();connectVisitorRealtime();window.vibeVisitorPoll=window.setInterval(loadMessages,5000)}
  $('vibeChatForm').addEventListener('submit',async e=>{e.preventDefault();const body=safe($('vibeChatBody').value);if(!body)return;const button=e.currentTarget.querySelector('button');button.disabled=true;try{
   if(!session){const access_key=crypto.randomUUID();visitorDb=keyedClient('x-vibe-chat-key',access_key);const name=safe($('vibeChatName').value),email=safe($('vibeChatEmail').value);const {data:thread,error:threadError}=await visitorDb.from('visitor_chat_threads').insert({access_key,visitor_name:name,visitor_email:email}).select('id').single();if(threadError)throw threadError;session={thread_id:thread.id,access_key,name,email};localStorage.setItem(storageKey,JSON.stringify(session));connectVisitorRealtime();}
   const {error}=await visitorDb.from('visitor_chat_messages').insert({thread_id:session.thread_id,sender_role:'visitor',body});if(error)throw error;
   if(!session.notified){notifyEmail('Nova conversa no chat — Vibe Digital',session.name,session.email,body);session.notified=true;localStorage.setItem(storageKey,JSON.stringify(session))}else notifyEmail('Nova mensagem no chat — Vibe Digital',session.name,session.email,body);
-  $('vibeChatBody').value='';await loadMessages();if(!window.vibeVisitorPoll){window.vibeVisitorPoll=window.setInterval(loadMessages,30000)}
+  $('vibeChatBody').value='';await loadMessages();if(!window.vibeVisitorPoll){window.vibeVisitorPoll=window.setInterval(loadMessages,5000)}
  }catch(err){alert(err.message||'Não foi possível enviar a mensagem.')}finally{button.disabled=false}});
 }
 async function installAdminTools(){
@@ -168,7 +168,7 @@ async function installAdminTools(){
   newsList.querySelectorAll('[data-news-toggle]').forEach(b=>b.onclick=async()=>{await db.from('public_news').update({is_published:b.dataset.published!=='true'}).eq('id',b.dataset.newsToggle);load()});
   newsList.querySelectorAll('[data-news-delete]').forEach(b=>b.onclick=async()=>{if(confirm('Apagar esta novidade?')){await db.from('public_news').delete().eq('id',b.dataset.newsDelete);load()}});
  };
- async function openThread(id,thread){activeThread={id,thread};const {data,error}=await db.from('visitor_chat_messages').select('*').eq('thread_id',id).order('created_at');messages.innerHTML=error?esc(error.message):(data||[]).map(m=>'<div class="item"><div><b>'+(m.sender_role==='admin'?'Vibe Digital':esc(thread.visitor_name))+'</b><p>'+esc(m.body)+'</p><small>'+new Date(m.created_at).toLocaleString('pt-PT')+'</small></div></div>').join('');reply.classList.remove('hidden');if(activeChannel)db.removeChannel(activeChannel);activeChannel=thread?.access_key?db.channel('vibe:visitor:'+thread.access_key,{config:{private:false}}).on('broadcast',{event:'INSERT'},()=>openThread(id,thread)).subscribe():db.channel('admin-visitor-'+id).on('postgres_changes',{event:'INSERT',schema:'public',table:'visitor_chat_messages',filter:'thread_id=eq.'+id},()=>openThread(id,thread)).subscribe()}
+ async function openThread(id,thread){activeThread={id,thread};const {data,error}=await db.from('visitor_chat_messages').select('*').eq('thread_id',id).order('created_at');messages.innerHTML=error?esc(error.message):(data||[]).map(m=>'<div class="item"><div><b>'+(m.sender_role==='admin'?'Vibe Digital':esc(thread.visitor_name))+'</b><p>'+esc(m.body)+'</p><small>'+new Date(m.created_at).toLocaleString('pt-PT')+'</small></div></div>').join('');reply.classList.remove('hidden');if(activeChannel)db.removeChannel(activeChannel);activeChannel=db.channel('admin-visitor-'+id).on('postgres_changes',{event:'INSERT',schema:'public',table:'visitor_chat_messages',filter:'thread_id=eq.'+id},()=>openThread(id,thread)).subscribe()}
  reply.addEventListener('submit',async e=>{e.preventDefault();if(!activeThread)return;const body=safe($('visitorAdminReplyBody').value);if(!body)return;const {error}=await db.from('visitor_chat_messages').insert({thread_id:activeThread.id,sender_role:'admin',body});if(error){alert(error.message);return}$('visitorAdminReplyBody').value='';openThread(activeThread.id,activeThread.thread);});
  $('publicNewsAdminForm').addEventListener('submit',async e=>{
   e.preventDefault();const status=$('newsAdminStatus'),file=$('newsImage').files?.[0];let image_path='';
@@ -188,7 +188,7 @@ async function installAdminTools(){
  });
  await load();
  const channel=db.channel('vibe-public-admin').on('postgres_changes',{event:'*',schema:'public',table:'public_quote_requests'},load).on('postgres_changes',{event:'*',schema:'public',table:'visitor_chat_threads'},load).on('postgres_changes',{event:'*',schema:'public',table:'project_change_requests'},load).subscribe();
- window.setInterval(load,20000);
+ window.setInterval(load,7000);
 }
 const bootAdminTools=()=>{const app=$('appView');if(app&&!app.classList.contains('hidden'))installAdminTools()};
 const boot=()=>{if(!location.pathname.endsWith('portal.html')){installQuoteForm();installTrackingAndNews();installVisitorChat()}bootAdminTools()};
