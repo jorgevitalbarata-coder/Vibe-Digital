@@ -2,7 +2,7 @@
 'use strict';
 const BUCKET='vibe-client-files';
 const $=id=>document.getElementById(id);
-let supabase=null,user=null,isAdmin=false,projects=[],posts=[],profiles=[],requests=[],projectRequests=[],activity=[],files=[],projectNotifications=[],clientPlanRequests=[],chatMessages=[],chatFavorites=[],activeChatClientId=null,chatHoldTimer=null,mode='login';
+let supabase=null,user=null,isAdmin=false,projects=[],posts=[],profiles=[],requests=[],projectRequests=[],activity=[],activityExpanded=false,files=[],projectNotifications=[],clientPlanRequests=[],chatMessages=[],chatFavorites=[],activeChatClientId=null,chatHoldTimer=null,mode='login';
 let realtimeChannel=null,refreshInterval=null,liveRefreshTimeout=null,dataRefreshInProgress=false,dataRefreshQueued=false,visibilityRefreshBound=false;
 const RETURN_KEY='vibeDigitalAfterLogin';
 function safeReturnTarget(raw){
@@ -53,7 +53,7 @@ async function loadData(){
    isAdmin?supabase.from('profiles').select('*').order('created_at',{ascending:false}):Promise.resolve({data:[]}),
    isAdmin?supabase.from('contact_requests').select('*').order('created_at',{ascending:false}):Promise.resolve({data:[]}),
    supabase.from('project_requests').select('*').order('created_at',{ascending:false}),
-   supabase.from('activity_logs').select('*').order('created_at',{ascending:false}).limit(12),
+   supabase.from('activity_logs').select('*').order('created_at',{ascending:false}).limit(100),
    !isAdmin?supabase.from('project_notifications').select('*').order('created_at',{ascending:false}).limit(50):Promise.resolve({data:[]}),
    supabase.from('client_plan_requests').select('*').order('created_at',{ascending:false}),
    supabase.from('chat_messages').select('*').order('created_at',{ascending:true}).limit(1000),
@@ -143,8 +143,23 @@ function renderData(){
   const newSubprojectButton=$('newSubprojectRequestBtn');if(newSubprojectButton)newSubprojectButton.onclick=()=>openProjectRequestModal('Subprojeto');
  document.querySelectorAll('[data-view="new-project-request"]').forEach(b=>b.onclick=()=>openProjectRequestModal('Projeto novo'));
  document.querySelectorAll('[data-approve]').forEach(b=>b.onclick=()=>approvePost(b.dataset.approve,b.dataset.decision));
+ const visibleActivity=activityExpanded?activity:activity.slice(0,5);
  $('activityList').className=activity.length?'':'empty';
- $('activityList').innerHTML=activity.length?activity.map(a=>'<div class="item"><div><b>'+escapeHtml(a.description)+'</b><small>'+new Date(a.created_at).toLocaleString('pt-PT')+'</small></div></div>').join(''):'Ainda não existem atualizações.';
+ $('activityList').innerHTML=activity.length
+  ?visibleActivity.map(a=>'<div class="item activity-entry" data-activity-id="'+escapeHtml(a.id)+'"><div><b>'+escapeHtml(a.description)+'</b><small>'+new Date(a.created_at).toLocaleString('pt-PT')+'</small></div>'+(adminActionsAllowed()?'<span class="activity-admin-hint">⋯</span>':'')+'</div>').join('')+(activity.length>5?'<button class="action activity-more" id="activityMoreBtn" type="button">'+(activityExpanded?'Mostrar menos':'👇 Ver Mais')+'</button>':'')
+  :'Ainda não existem atualizações.';
+ const activityMoreBtn=$('activityMoreBtn');
+ if(activityMoreBtn)activityMoreBtn.onclick=()=>{activityExpanded=!activityExpanded;renderData()};
+ if(adminActionsAllowed())document.querySelectorAll('[data-activity-id]').forEach(item=>item.addEventListener('contextmenu',async event=>{
+  event.preventDefault();
+  const id=item.dataset.activityId,entry=activity.find(a=>String(a.id)===String(id));
+  if(!entry||!adminActionsAllowed())return;
+  if(!confirm('Queres apagar esta atividade?'))return;
+  const {error}=await supabase.from('activity_logs').delete().eq('id',id);
+  if(error){alert('Não foi possível apagar a atividade: '+error.message);return}
+  activity=activity.filter(a=>String(a.id)!==String(id));
+  renderData();
+ }));
  const activeRequests=requests.filter(r=>(r.decision_status||'Pendente')!=='Recusado');
  const rejectedRequests=requests.filter(r=>r.decision_status==='Recusado');
  const requestRows=rows=>rows.length?'<div class="table-wrap"><table><thead><tr><th>Cliente</th><th>Projeto / marca</th><th>Serviço</th><th>Data</th><th>Decisão</th><th></th></tr></thead><tbody>'+rows.map(r=>'<tr><td class="request-client-cell" data-request-client="'+r.id+'" title="Clica duas vezes para abrir os dados do pedido" style="cursor:pointer"><b>'+escapeHtml(r.name)+'</b><br>'+escapeHtml(r.email)+'</td><td>'+escapeHtml(r.business||'—')+'</td><td>'+escapeHtml(r.service||'—')+'</td><td>'+new Date(r.created_at).toLocaleDateString('pt-PT')+'</td><td>'+statusTag(r.decision_status||'Pendente')+'</td><td><button class="action" data-request-detail="'+r.id+'">Ver pedido</button></td></tr>').join('')+'</tbody></table></div>':'<div class="empty">Não existem pedidos nesta secção.</div>';
