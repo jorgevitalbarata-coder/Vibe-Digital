@@ -1,4 +1,4 @@
-const CACHE_NAME = "vibe-digital-shell-v13";
+const CACHE_NAME = "vibe-digital-shell-v14";
 const APP_SHELL = [
   "/",
   "/index.html",
