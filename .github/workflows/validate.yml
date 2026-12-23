@@ -30,3 +30,4 @@ jobs:
           test -s portal-config.js
           test -s service-worker.js
           test -s supabase/vibe-schema.sql
+          test -s supabase/config.toml
