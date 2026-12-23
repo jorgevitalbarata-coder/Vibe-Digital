@@ -1153,7 +1153,7 @@ renderData=function(){
  const originalAdmin=isAdmin;
  if(isClientPreview())isAdmin=false;
  try{vibeRenderDataBase();renderClientPlans();renderClientNotifications();renderChat();renderMonthlyPlanAdmin();renderAdminNotifications();applyPreviewRestrictions();}
- finally{isAdmin=originalAdmin}
+ finally{isAdmin=originalAdmin;if(originalAdmin){renderFinance();renderBusinessStatistics()}}
 };
 function applyPreviewRestrictions(){
  if(!isClientPreview())return;
