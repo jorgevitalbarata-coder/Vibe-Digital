@@ -1,0 +1,32 @@
+name: Validate Vibe Digital
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check JavaScript syntax
+        run: |
+          node --check portal.js
+          node --check portal-config.js
+          node --check pwa.js
+          node --check service-worker.js
+      - name: Verify essential files
+        run: |
+          test -s index.html
+          test -s portal.html
+          test -s portal.js
+          test -s portal-config.js
+          test -s service-worker.js
+          test -s supabase/vibe-schema.sql
