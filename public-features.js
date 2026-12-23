@@ -136,10 +136,10 @@ async function installAdminTools(){
   window.clearTimeout(showAdminToast.timer);
   showAdminToast.timer=window.setTimeout(()=>toast.remove(),5500);
  };
- const updateUnread=(q,t,c)=>{
+ const updateUnread=(q,t,c,m)=>{
   const since=getSeen();
   const total=(q.data||[]).filter(x=>new Date(x.created_at).getTime()>since).length+
-   (t.data||[]).filter(x=>new Date(x.updated_at||x.created_at).getTime()>since).length+
+   (m.data||[]).filter(x=>new Date(x.created_at).getTime()>since).length+
    (c.data||[]).filter(x=>new Date(x.created_at).getTime()>since).length;
   navs.forEach(nav=>nav.querySelectorAll('[data-view="public-requests"] .nav-label').forEach(label=>{label.innerHTML='Pedidos públicos'+(total?'<span class="public-admin-badge">'+total+'</span>':'')}));
   const heading=$('publicAdminUnreadCount');if(heading)heading.innerHTML=total?'<span class="public-admin-badge">'+total+' por ver</span>':'';
@@ -155,8 +155,8 @@ async function installAdminTools(){
  };
  const quotes=$('publicQuotesAdmin'),threads=$('visitorThreadsAdmin'),messages=$('visitorThreadMessages'),changes=$('changeRequestsAdmin'),newsList=$('newsAdminList'),reply=$('visitorAdminReply'),codes=$('projectTrackingCodesAdmin');
  const load=async()=>{
-  const [q,t,c,n,p]=await Promise.all([db.from('public_quote_requests').select('*').order('created_at',{ascending:false}).limit(100),db.from('visitor_chat_threads').select('*').order('updated_at',{ascending:false}).limit(100),db.from('project_change_requests').select('*,projects(title)').order('created_at',{ascending:false}).limit(100),db.from('public_news').select('*').order('created_at',{ascending:false}),db.from('projects').select('id,title,public_tracking_code').not('public_tracking_code','is',null).order('created_at',{ascending:false})]);
-  updateUnread(q,t,c);
+  const [q,t,c,n,p,m]=await Promise.all([db.from('public_quote_requests').select('*').order('created_at',{ascending:false}).limit(100),db.from('visitor_chat_threads').select('*').order('updated_at',{ascending:false}).limit(100),db.from('project_change_requests').select('*,projects(title)').order('created_at',{ascending:false}).limit(100),db.from('public_news').select('*').order('created_at',{ascending:false}),db.from('projects').select('id,title,public_tracking_code').not('public_tracking_code','is',null).order('created_at',{ascending:false}),db.from('visitor_chat_messages').select('id,created_at').eq('sender_role','visitor').order('created_at',{ascending:false}).limit(100)]);
+  updateUnread(q,t,c,m);
   quotes.innerHTML=q.error?esc(q.error.message):(q.data||[]).length?'<div class="table-wrap"><table><thead><tr><th>Nome / Email</th><th>Serviço</th><th>Orçamento</th><th>Prazo</th><th>Pedido</th><th>Data</th><th>Estado</th></tr></thead><tbody>'+(q.data||[]).map(x=>'<tr><td><b>'+esc(x.name)+'</b><small>'+esc(x.email)+'</small></td><td>'+esc(x.service)+'</td><td>'+esc(x.budget)+'</td><td>'+esc(x.deadline)+'</td><td>'+esc(x.details)+'</td><td>'+new Date(x.created_at).toLocaleString('pt-PT')+'</td><td><select data-quote-status="'+x.id+'"><option '+(x.status==='Novo'?'selected':'')+'>Novo</option><option '+(x.status==='Em análise'?'selected':'')+'>Em análise</option><option '+(x.status==='Respondido'?'selected':'')+'>Respondido</option><option '+(x.status==='Arquivado'?'selected':'')+'>Arquivado</option></select></td></tr>').join('')+'</tbody></table></div>':'Ainda não há orçamentos.';
   quotes.querySelectorAll('[data-quote-status]').forEach(select=>select.onchange=async()=>{const {error}=await db.from('public_quote_requests').update({status:select.value}).eq('id',select.dataset.quoteStatus);if(error)showAdminToast('Não foi possível atualizar o pedido: '+error.message)});
   threads.innerHTML=t.error?esc(t.error.message):(t.data||[]).length?(t.data||[]).map(x=>'<button class="action" data-vthread="'+x.id+'">'+esc(x.visitor_name)+' · '+esc(x.visitor_email)+' · '+new Date(x.updated_at).toLocaleString('pt-PT')+'</button>').join('<br>'):'Ainda não há conversas.';
@@ -187,7 +187,7 @@ async function installAdminTools(){
   }catch(error){status.textContent=error.message||'Não foi possível guardar a novidade.'}
  });
  await load();
- const channel=db.channel('vibe-public-admin').on('postgres_changes',{event:'*',schema:'public',table:'public_quote_requests'},load).on('postgres_changes',{event:'*',schema:'public',table:'visitor_chat_threads'},load).on('postgres_changes',{event:'*',schema:'public',table:'project_change_requests'},load).subscribe();
+ const channel=db.channel('vibe-public-admin').on('postgres_changes',{event:'*',schema:'public',table:'public_quote_requests'},load).on('postgres_changes',{event:'*',schema:'public',table:'visitor_chat_threads'},load).on('postgres_changes',{event:'INSERT',schema:'public',table:'visitor_chat_messages'},load).on('postgres_changes',{event:'*',schema:'public',table:'project_change_requests'},load).subscribe();
  window.setInterval(load,7000);
 }
 const bootAdminTools=()=>{const app=$('appView');if(app&&!app.classList.contains('hidden'))installAdminTools()};
