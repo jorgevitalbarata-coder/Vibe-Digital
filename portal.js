@@ -998,7 +998,7 @@ loadData=async function(){
  try{
   if(adminActionsAllowed())await refreshOverdueMonthlyPlans();
   const clientMode=isClientUI(),target=activeClientId();
-  const [p,q,cl,req,pr,act,pn,planReq,chats,favorites,timeline,subscriptions,responses,payments,logs]=await Promise.all([
+  const [p,q,cl,req,pr,act,pn,planReq,chats,favorites,timeline,subscriptions,responses,payments,logs,portfolioResult]=await Promise.all([
    supabase.from('projects').select('*').order('created_at',{ascending:false}),
    supabase.from('content_posts').select('*').order('created_at',{ascending:false}),
    isAdmin?supabase.from('profiles').select('*').order('created_at',{ascending:false}):Promise.resolve({data:[]}),
