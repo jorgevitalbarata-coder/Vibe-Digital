@@ -33,6 +33,7 @@ drop policy if exists "admin update contact requests" on public.contact_requests
 drop policy if exists "vibe files delete admin" on storage.objects;
 drop policy if exists "vibe files upload own" on storage.objects;
 
+-- Recriar as políticas que tinham chamadas auth() por linha.
 drop policy if exists "activity read own or admin" on public.activity_logs;
 create policy "activity read own or admin" on public.activity_logs for select to authenticated
 using ((select public.is_vibe_admin()) or client_id = (select auth.uid()));
