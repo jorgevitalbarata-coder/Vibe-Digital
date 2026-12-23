@@ -8,6 +8,16 @@ const keyedClient=(header,value)=>window.supabase.createClient(window.VIBE_SUPAB
 const $=id=>document.getElementById(id);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const safe=(v)=>String(v||'').trim();
+async function notifyEmail(subject,name,email,message){
+ try{
+  const payload=new FormData();
+  payload.append('_subject',subject);payload.append('name',name||'Visitante');
+  payload.append('email',email||'');payload.append('message',message||'');
+  const response=await fetch('https://formspree.io/f/mrpkobza',{method:'POST',headers:{Accept:'application/json'},body:payload});
+  if(!response.ok)throw new Error('Formspree respondeu com '+response.status);
+  return true;
+ }catch(error){console.warn('Aviso por email não enviado:',error);return false}
+}
 const style=document.createElement('style');
 style.textContent=`
 .public-feature{max-width:1160px;margin:40px auto;padding:24px;border:1px solid #e5edf6;border-radius:20px;background:#fff;color:#132b49}
@@ -21,6 +31,8 @@ style.textContent=`
 .public-feature .feedback{font-size:13px;color:#126ff2;min-height:18px}
 .public-news-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}
 .public-news-card{border:1px solid #e5edf6;border-radius:14px;padding:17px}
+.public-admin-badge{display:inline-flex;align-items:center;justify-content:center;min-width:19px;height:19px;padding:0 6px;margin-left:8px;border-radius:20px;background:#e5484d;color:#fff;font-size:10px;font-weight:900}
+.public-admin-toast{position:fixed;right:22px;top:22px;z-index:11000;background:#092448;color:#fff;padding:14px 18px;border-radius:12px;box-shadow:0 12px 35px #09244830;font-size:13px;font-weight:700}
 #vibeChatLauncher{position:fixed;right:22px;bottom:22px;z-index:10000;border:0;border-radius:999px;background:#126ff2;color:#fff;padding:15px 19px;font-weight:800;box-shadow:0 12px 32px #09244830;cursor:pointer}
 #vibeChatPanel{position:fixed;right:22px;bottom:84px;z-index:10000;width:min(360px,calc(100vw - 28px));height:min(520px,calc(100dvh - 120px));background:white;border:1px solid #dce6f0;border-radius:18px;box-shadow:0 20px 60px #09244835;display:none;overflow:hidden;color:#132b49}
 #vibeChatPanel.open{display:flex;flex-direction:column}#vibeChatPanel header{position:static;height:auto;padding:15px;background:#092448;color:white;font-weight:800;display:flex;justify-content:space-between}
@@ -47,7 +59,7 @@ function installQuoteForm(){
   try{
    const {error}=await db.from('public_quote_requests').insert({name:safe(vals.name),email:safe(vals.email),business:safe(vals.business),service:safe(vals.service),budget:safe($('quoteBudget')?.value),deadline:safe($('quoteDeadline')?.value),details:safe(vals.message)});
    if(error)throw error;
-   fetch('https://formspree.io/f/mrpkobza',{method:'POST',headers:{Accept:'application/json'},body:new FormData(form)}).catch(()=>{});
+   notifyEmail('Novo pedido de orçamento — Vibe Digital',safe(vals.name),safe(vals.email),'Projeto: '+safe(vals.business)+'\\nServiço: '+safe(vals.service)+'\\nOrçamento: '+safe($('quoteBudget')?.value)+'\\nPrazo: '+safe($('quoteDeadline')?.value)+'\\n\\n'+safe(vals.message));
    status.textContent='Pedido recebido! A Vibe Digital entrará em contacto através do email indicado.';
    form.reset();
   }catch(err){status.textContent=err.message||'Não foi possível enviar. Tenta novamente.'}
@@ -92,8 +104,6 @@ async function installAdminTools(){
  const navs=[document.getElementById('sideNav'),document.getElementById('mobileNav')].filter(Boolean);
  const ensurePublicNav=()=>navs.forEach(nav=>{if(nav.querySelector('[data-view="public-requests"]'))return;const b=document.createElement('button');b.type='button';b.className='side-link';b.dataset.view='public-requests';b.innerHTML='<span class="nav-icon">✉</span><span class="nav-label">Pedidos públicos</span>';nav.append(b);b.onclick=()=>{document.querySelectorAll('.section-view').forEach(v=>v.classList.remove('active'));panel.classList.add('active');document.querySelectorAll('[data-view]').forEach(x=>x.classList.toggle('active',x.dataset.view==='public-requests'))};});
  ensurePublicNav();navs.forEach(nav=>new MutationObserver(ensurePublicNav).observe(nav,{childList:true}));
- const navButtons=[document.getElementById('sideNav'),document.getElementById('mobileNav')].filter(Boolean);
- navButtons.forEach(nav=>{const b=document.createElement('button');b.type='button';b.className='side-link';b.dataset.view='public-requests';b.innerHTML='<span class="nav-icon">✉</span><span class="nav-label">Pedidos públicos</span>';nav.append(b);b.addEventListener('click',()=>{document.querySelectorAll('.section-view').forEach(v=>v.classList.remove('active'));panel.classList.add('active');document.querySelectorAll('[data-view]').forEach(x=>x.classList.toggle('active',x.dataset.view==='public-requests'));});});
  let activeThread=null,activeChannel=null;
  const quotes=$('publicQuotesAdmin'),threads=$('visitorThreadsAdmin'),messages=$('visitorThreadMessages'),changes=$('changeRequestsAdmin'),newsList=$('newsAdminList'),reply=$('visitorAdminReply'),codes=$('projectTrackingCodesAdmin');
  const load=async()=>{
