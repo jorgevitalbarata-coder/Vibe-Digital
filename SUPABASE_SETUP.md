@@ -98,3 +98,6 @@ Para trabalhar na base de dados já ligada, confirma primeiro a ligação com `s
 Para criar uma instalação limpa da Vibe Digital, usa `supabase/vibe-schema.sql` como fotografia do esquema final, em vez de executar manualmente as antigas migrações da Agenda. Depois, publica as Edge Functions e configura os secrets necessários.
 
 As novas tabelas criadas pelas migrações através do role `postgres` deixam de atribuir permissões por defeito a `anon` e `authenticated`. Continua a ser necessário definir RLS e conceder explicitamente as permissões mínimas de cada tabela.
+
+
+A migração mais recente `20261223132244_remove_legacy_agenda_schema.sql` remove as tabelas exclusivas da Agenda e os seus campos antigos de perfil. A tabela `push_subscriptions` é mantida porque é usada pelos alertas da Vibe Digital.
