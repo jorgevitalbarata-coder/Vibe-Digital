@@ -1026,13 +1026,18 @@ function renderNav(){
 function openView(id){
  document.querySelectorAll('.section-view').forEach(v=>v.classList.remove('active'));
  $('view-'+id)?.classList.add('active');
+ $('appView')?.classList.toggle('view-without-welcome',id!=='overview');
  document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===id));
  if(id==='deliveries'&&typeof renderDeliveryClients==='function')renderDeliveryClients();
  if(id==='notifications'&&isClientUI())refreshPushButton();
  if(id==='monthly-plans'&&adminActionsAllowed())renderMonthlyPlanAdmin();
  if(id==='admin-notifications'&&adminActionsAllowed())refreshAdminNotificationStatus();
  if(id==='universe-publications'&&adminActionsAllowed())renderPortfolioAdmin();
- window.scrollTo({top:0,behavior:'smooth'});
+ const main=document.querySelector('#appView .main');
+ const active=document.querySelector('#appView .section-view.active');
+ if(main)main.scrollTo({top:0,behavior:'instant'});
+ window.scrollTo({top:0,behavior:'instant'});
+ requestAnimationFrame(()=>{if(main)main.scrollTop=0;window.scrollTo(0,0);});
 }
 async function loadFiles(){
  files=[];
