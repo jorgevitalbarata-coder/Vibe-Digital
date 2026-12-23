@@ -42,7 +42,7 @@ h1,h2{color:var(--navy)}
 <main>
 <div class="eyebrow">Informação legal</div>
 <h1>Privacidade e Cookies</h1>
-<p class="meta">Última atualização: 22 de dezembro de 2026</p>
+<p class="meta">Última atualização: 23 de dezembro de 2026</p>
 <div class="notice"><strong>Documento em preparação.</strong> Antes de aceitar clientes ou recolher dados em produção, o responsável adulto/legal pela atividade tem de preencher a identificação assinalada, confirmar os prazos de conservação, os contratos com fornecedores e a base legal de cada tratamento. Esta minuta não substitui uma revisão jurídica.</div>
 
 <h2>1. Quem é responsável pelos dados?</h2>
@@ -55,7 +55,10 @@ h1,h2{color:var(--navy)}
 <p>Consoante a utilização do site e da área reservada, podem ser tratados:</p>
 <ul>
 <li>dados de conta e autenticação, como nome, endereço de email e identificador da conta;</li>
-<li>informação enviada em formulários, como nome, negócio, serviço pretendido e mensagem;</li>
+<li>informação enviada em formulários, como nome, negócio, serviço pretendido, orçamento previsto, prazo pretendido e mensagem;</li>
+<li>mensagens e dados de contacto enviados no chat público de apoio, incluindo nome, email, conteúdo e datas das mensagens;</li>
+<li>pedidos de alteração de projetos e códigos privados de acompanhamento, bem como o histórico de estados do projeto;</li>
+<li>uma chave aleatória guardada no armazenamento local do navegador para permitir recuperar a conversa de apoio no mesmo dispositivo;</li>
 <li>informação de projetos, pedidos, decisões, comentários e aprovações;</li>
 <li>ficheiros que o cliente ou a administração carreguem para a área reservada;</li>
 <li>registos técnicos e de segurança necessários ao funcionamento, autenticação, prevenção de abuso e diagnóstico de erros;</li>
@@ -66,7 +69,9 @@ h1,h2{color:var(--navy)}
 <h2>3. Para que são utilizados?</h2>
 <ul>
 <li>criar e gerir contas de cliente e permitir o acesso seguro à área reservada;</li>
-<li>receber pedidos, preparar propostas e acompanhar projetos e subprojetos;</li>
+<li>receber pedidos de orçamento, responder a visitantes através do chat e preparar propostas;</li>
+<li>permitir o acompanhamento de projetos através de um código privado e receber pedidos de alteração;</li>
+<li>acompanhar projetos e subprojetos, incluindo o respetivo histórico de estados;</li>
 <li>partilhar materiais e gerir aprovações e comentários;</li>
 <li>enviar avisos operacionais relacionados com pedidos, projetos e novas entregas;</li>
 <li>proteger o serviço, manter registos técnicos e resolver problemas.</li>
@@ -78,7 +83,7 @@ h1,h2{color:var(--navy)}
 <ul>
 <li><strong>Supabase</strong> — autenticação, base de dados, armazenamento privado de ficheiros e notificações. O projeto de base de dados está configurado na região de Paris (União Europeia).</li>
 <li><strong>Render</strong> — alojamento e disponibilização do site.</li>
-<li><strong>Formspree</strong> — encaminhamento por email de determinados pedidos submetidos nos formulários.</li>
+<li><strong>Formspree</strong> — encaminhamento por email de avisos sobre novos pedidos de orçamento, mensagens do chat e pedidos de alteração, para os endereços configurados pelo responsável.</li>
 <li><strong>Resend</strong> — envio de avisos transacionais por email quando a função de notificações automáticas estiver ativada pelo responsável.</li>
 <li><strong>Google</strong> — autenticação Google, quando escolhida pelo utilizador, e carregamento de tipos de letra Google Fonts.</li>
 <li><strong>jsDelivr</strong> — distribuição da biblioteca JavaScript usada para ligar o site ao Supabase.</li>
@@ -97,7 +102,7 @@ h1,h2{color:var(--navy)}
 <p>O portal utiliza autenticação, políticas de acesso à base de dados e armazenamento privado de ficheiros. Nenhum sistema ligado à Internet pode garantir segurança absoluta. O responsável deve manter as credenciais privadas fora do código público, limitar os acessos administrativos e rever periodicamente as permissões e os registos.</p>
 
 <h2>8. Cookies, armazenamento local e aplicação instalada</h2>
-<p>O código atualmente publicado não contém ferramentas de publicidade ou analytics. A área reservada utiliza armazenamento do navegador para manter a sessão de autenticação. A aplicação também utiliza um service worker para disponibilizar os ficheiros essenciais da interface quando possível e pode guardar a subscrição de notificações push se o utilizador a ativar.</p>
+<p>O código atualmente publicado não contém ferramentas de publicidade ou analytics. A área reservada utiliza armazenamento do navegador para manter a sessão de autenticação. O chat público guarda localmente uma chave aleatória de acesso para recuperar a conversa no mesmo navegador; quem tenha acesso a esse dispositivo ou ao respetivo armazenamento poderá conseguir reabrir essa conversa. A aplicação também utiliza um service worker para disponibilizar os ficheiros essenciais da interface quando possível e pode guardar a subscrição de notificações push se o utilizador a ativar.</p>
 <p>O site carrega recursos externos, incluindo tipos de letra Google Fonts e bibliotecas distribuídas por jsDelivr. Ao carregar esses recursos, o navegador comunica com os respetivos fornecedores e pode transmitir dados técnicos, como o endereço IP e informação do navegador.</p>
 <p>Se forem introduzidos cookies ou tecnologias não essenciais para publicidade, medição ou personalização, esta informação deve ser atualizada e deve ser obtida a autorização exigida antes da sua utilização.</p>
 
