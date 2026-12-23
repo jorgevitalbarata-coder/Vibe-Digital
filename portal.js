@@ -39,7 +39,7 @@ function showApp(){
  $('welcomeTitle').textContent=isAdmin?'Olá, Jorge.':'Olá, '+(user.user_metadata?.full_name||'vamos a isso')+'.';
  $('welcomeText').textContent=isAdmin?'Aqui está a visão geral da Vibe Digital.':'Aqui tens tudo o que precisas para acompanhar o teu projeto.';
  $('today').textContent=new Intl.DateTimeFormat('pt-PT',{dateStyle:'full'}).format(new Date());
- renderNav();if(!isAdmin)window.dispatchEvent(new Event('vibe:client-ready'));const requestedPanel=new URLSearchParams(window.location.search).get('view');if(requestedPanel&&['notifications','plans','chat'].includes(requestedPanel)&&(!isAdmin||requestedPanel==='chat'))openView(requestedPanel);const globalSearch=$('globalClientSearch');if(globalSearch&&!globalSearch.dataset.bound){globalSearch.dataset.bound='1';globalSearch.addEventListener('input',()=>{openView('clients');renderClients()})}loadData();startLiveUpdates();
+ renderNav();if(!isAdmin)window.dispatchEvent(new Event('vibe:client-ready'));const requestedPanel=new URLSearchParams(window.location.search).get('view');if(requestedPanel&&['notifications','plans','chat'].includes(requestedPanel)&&(!isAdmin||requestedPanel==='chat'))openView(requestedPanel);const globalSearch=$('globalClientSearch');if(globalSearch&&!globalSearch.dataset.bound){globalSearch.dataset.bound='1';globalSearch.addEventListener('input',renderGlobalSearchResults);document.addEventListener('click',event=>{const box=$('globalSearchResults');if(box&&!event.target.closest('.global-client-search'))box.hidden=true})}loadData();startLiveUpdates();
 }
 const NAV_ICON_SVG={
  house:'<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>',
@@ -115,6 +115,37 @@ function renderClients(){
  }).join('')+'</tbody></table></div>';
  document.querySelectorAll('[data-client-row]').forEach(row=>row.ondblclick=()=>openClientDetails(row.dataset.clientRow));
  document.querySelectorAll('[data-client-detail]').forEach(button=>button.onclick=()=>openClientDetails(button.dataset.clientDetail));
+}
+function renderGlobalSearchResults(){
+ const input=$('globalClientSearch');if(!input||!isAdmin)return;
+ const query=input.value.trim().toLocaleLowerCase('pt-PT');
+ let box=$('globalSearchResults');
+ if(!box){box=document.createElement('div');box.id='globalSearchResults';box.className='global-search-results';box.hidden=true;box.setAttribute('role','listbox');input.parentElement.appendChild(box)}
+ if(!query){box.hidden=true;box.innerHTML='';return}
+ const includes=value=>String(value??'').toLocaleLowerCase('pt-PT').includes(query);
+ const records=[];
+ const add=(items,type,view,icon,titleOf,detailOf,idOf)=>{
+  for(const item of items||[]){
+   const title=titleOf(item)||type,detail=detailOf(item)||'';
+   const haystack=[title,detail,...Object.values(item||{}).filter(v=>typeof v==='string')].join(' ');
+   if(includes(haystack))records.push({type,view,icon,title,detail,id:idOf(item)});
+  }
+ };
+ add(customerProfiles(),'Cliente','clients','users',x=>x.full_name||x.email,x=>x.email,x=>x.id);
+ add(projects,'Projeto','projects','folder',x=>x.title,x=>[x.status,x.description].filter(Boolean).join(' · '),x=>x.id);
+ add(projectRequests,'Pedido de projeto','project-requests','inbox',x=>x.title,x=>[x.service,x.decision_status,x.request_type].filter(Boolean).join(' · '),x=>x.id);
+ add(requests,'Pedido de contacto','requests','clipboard-list',x=>x.name||x.full_name||x.subject||x.email,x=>[x.email,x.status||x.decision_status,x.message].filter(Boolean).join(' · '),x=>x.id);
+ add(posts,'Conteúdo','content','file-text',x=>x.title,x=>[x.platform,x.status].filter(Boolean).join(' · '),x=>x.id);
+ add(portfolioItems,'Publicação do Universo Vibe','universe-publications','camera',x=>x.title,x=>x.category||x.description,x=>x.id);
+ add(chatMessages,'Mensagem de chat','chat','messages-square',x=>x.body||x.message,x=>x.sender_role||x.created_at,x=>x.client_id);
+ const results=records.slice(0,14);
+ box.innerHTML=results.length?results.map((r,i)=>'<button type="button" class="global-search-result" role="option" data-global-search-index="'+i+'"><span class="global-search-result-icon"><i data-lucide="'+r.icon+'"></i></span><span class="global-search-result-copy"><b>'+escapeHtml(r.title)+'</b><small>'+escapeHtml(r.type+' · '+r.detail)+'</small></span></button>').join(''):'<div class="global-search-empty">Não foram encontrados resultados.</div>';
+ box._results=results;box.hidden=false;window.lucide?.createIcons();
+ box.querySelectorAll('[data-global-search-index]').forEach(button=>button.addEventListener('click',()=>{
+  const result=box._results?.[Number(button.dataset.globalSearchIndex)];if(!result)return;
+  box.hidden=true;input.blur();openView(result.view);
+  if(result.type==='Cliente')openClientDetails(result.id);
+ }));
 }
 function projectParent(project){return projects.find(p=>p.id===project.parent_project_id)||null}
 function renderProjectsTable(){
@@ -972,7 +1003,7 @@ function showApp(){
  const requestedPanel=new URLSearchParams(window.location.search).get('view');
  if(requestedPanel&&['notifications','plans','chat'].includes(requestedPanel)&&(!isAdmin||requestedPanel==='chat'))openView(requestedPanel);
  const globalSearch=$('globalClientSearch');
- if(globalSearch&&!globalSearch.dataset.bound){globalSearch.dataset.bound='1';globalSearch.addEventListener('input',()=>{openView('clients');renderClients()})}
+ if(globalSearch&&!globalSearch.dataset.bound){globalSearch.dataset.bound='1';globalSearch.addEventListener('input',renderGlobalSearchResults);document.addEventListener('click',event=>{const box=$('globalSearchResults');if(box&&!event.target.closest('.global-client-search'))box.hidden=true})}
  loadData();startLiveUpdates();
 }
 function renderNav(){
