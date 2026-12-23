@@ -91,7 +91,7 @@ A antiga Edge Function `send-reminders`, herdada da Agenda, foi desativada. O pr
 
 ## Histórico de migrações
 
-Os **26 ficheiros de migração** em `supabase/migrations/` foram recuperados do histórico real `supabase_migrations.schema_migrations` do projeto Supabase. Os nomes e as versões correspondem aos registos remotos. As primeiras migrações são históricas da antiga Agenda; mantêm-se no GitHub para preservar a sequência original, mas a estrutura atual da Vibe Digital já não contém as tabelas da Agenda.
+Os **31 ficheiros de migração** em `supabase/migrations/` foram recuperados do histórico real `supabase_migrations.schema_migrations` do projeto Supabase. Os nomes e as versões correspondem aos registos remotos. As primeiras migrações são históricas da antiga Agenda; mantêm-se no GitHub para preservar a sequência original, mas a estrutura atual da Vibe Digital já não contém as tabelas da Agenda.
 
 Para trabalhar na base de dados já ligada, confirma primeiro a ligação com `supabase link` e consulta `supabase migration list`. Não uses `supabase migration repair` para esconder diferenças. Só executa `supabase db push` quando a lista local e remota estiver sincronizada e souberes que há uma migração nova por aplicar.
 
@@ -100,4 +100,30 @@ Para criar uma instalação limpa da Vibe Digital, usa `supabase/vibe-schema.sql
 As novas tabelas criadas pelas migrações através do role `postgres` deixam de atribuir permissões por defeito a `anon` e `authenticated`. Continua a ser necessário definir RLS e conceder explicitamente as permissões mínimas de cada tabela.
 
 
-A migração mais recente `20261223132244_remove_legacy_agenda_schema.sql` remove as tabelas exclusivas da Agenda e os seus campos antigos de perfil. A tabela `push_subscriptions` é mantida porque é usada pelos alertas da Vibe Digital.
+## Pré-visualização de cliente
+
+A administração tem o botão **Ver como cliente**. A pré-visualização troca apenas a interface e filtra os dados para a conta escolhida; a sessão Supabase continua a ser a sessão real do administrador. É um modo de leitura: não permite criar pedidos, enviar mensagens como cliente, aprovar conteúdos ou alterar a conta do cliente.
+
+## Cronologia e planos mensais
+
+- `project_timeline` regista criação de projeto, alterações de estado, arquivamento, reposição e atualizações publicadas pela administração.
+- `monthly_plan_subscriptions` guarda propostas negociáveis, preço mensal acordado, condições, estado, início, renovação e estado de pagamento.
+- `monthly_plan_responses` guarda a resposta do cliente a cada versão de uma proposta.
+- `monthly_plan_payments` mantém o histórico de pagamentos registados manualmente. Não existe cobrança automática por cartão.
+- Os planos vencidos passam a «Em atraso» quando a administração abre/atualiza o painel. Isto não é um agendador em segundo plano.
+
+## Notificações
+
+As notificações dentro do portal são independentes do email e do push. A Edge Function `send-project-notification` valida a sessão e a função de administração, envia os canais configurados e regista os resultados em `notification_delivery_logs`.
+
+Para ativar os canais externos, configura nos **Supabase → Edge Functions → Secrets** (sem colocar estes valores no GitHub ou no frontend):
+- `VAPID_PUBLIC_KEY`
+- `VAPID_PRIVATE_KEY`
+- `VAPID_SUBJECT` (por exemplo, um endereço de contacto válido)
+- `RESEND_API_KEY`
+- `EMAIL_FROM` (remetente num domínio verificado no Resend)
+- `APP_URL` (opcional; URL público do portal)
+
+A chave VAPID pública usada pelo navegador fica em `portal-config.js`; a chave privada permanece apenas nos secrets do Supabase. Depois de guardar os secrets, publica novamente a Edge Function. O ecrã Administração → Notificações mostra se Push e Email estão configurados e o histórico de tentativas.
+
+A migração `20261223132244_remove_legacy_agenda_schema.sql` remove as tabelas exclusivas da Agenda e os seus campos antigos de perfil. A tabela `push_subscriptions` é mantida porque é usada pelos alertas da Vibe Digital.
