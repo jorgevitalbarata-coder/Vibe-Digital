@@ -1448,14 +1448,17 @@ $('projectTimelineForm')?.querySelector('button[type="submit"]')?.addEventListen
 async function refreshOverdueMonthlyPlans(){
  if(!adminActionsAllowed())return;
  const now=new Date().toISOString(),today=now.slice(0,10);
- const {error}=await supabase.from('monthly_plan_subscriptions')
-  .update({billing_status:'Em atraso'})
-  .eq('status','Ativo').lt('next_billing_date',today)
-  .in('billing_status',['Pendente','Por definir','Pago']);
+ const {data:updated,error}=await supabase.from('monthly_plan_subscriptions')
+  .update({billing_status:'Em atraso'}).eq('status','Ativo')
+  .lt('next_billing_date',today).in('billing_status',['Pendente','Por definir','Pago'])
+  .select('id,client_id,project_id');
  if(error){console.warn('Não foi possível atualizar os planos em atraso:',error);return}
- const {data:notifications}=await supabase.from('project_notifications').select('id')
-  .gte('created_at',now).order('created_at',{ascending:true}).limit(50);
- for(const notification of notifications||[])await sendNotificationById(notification.id);
+ for(const plan of updated||[]){
+  let query=supabase.from('project_notifications').select('id').eq('client_id',plan.client_id).gte('created_at',now);
+  query=plan.project_id?query.eq('project_id',plan.project_id):query.eq('file_path','__plan__/'+plan.id);
+  const {data:notifications}=await query.order('created_at',{ascending:false}).limit(1);
+  if(notifications?.[0]?.id)await sendNotificationById(notifications[0].id);
+ }
 }
 
 })();
