@@ -861,7 +861,7 @@ function applyPortalMode(){
   $('welcomeLabel').textContent='PRÉ-VISUALIZAÇÃO DA ÁREA DE CLIENTE';
   $('welcomeTitle').textContent='Olá, '+(profile.full_name||'cliente')+'.';
   $('welcomeText').textContent='Estás na interface de cliente da tua própria conta. Podes testar as funcionalidades; a sessão continua a ser de administração.';
-  $('previewModeText').textContent='Estás a testar a tua própria conta. As ações ficam associadas à tua conta, nunca às contas dos clientes.';
+  $('previewModeText').textContent='Modo de teste interativo: as alterações ficam guardadas apenas na tua própria conta e podem aparecer na administração. Nunca são aplicadas às contas dos clientes.';
  }else if(isAdmin){
   $('userName').textContent=user.user_metadata?.full_name||user.email.split('@')[0];
   $('userRole').textContent='Administrador';
@@ -970,11 +970,13 @@ renderData=function(){
 };
 function applyPreviewRestrictions(){
  if(!isClientPreview())return;
- ['newProjectRequestBtn','newSubprojectRequestBtn','pushNotificationToggle','uploadFileBtn','projectMaterialsUploadBtn','chatSendButton'].forEach(id=>{if($(id))$(id).disabled=false});
+ // A pré-visualização é interativa, mas todas as operações ficam limitadas ao ID do próprio administrador.
+ ['newProjectRequestBtn','newSubprojectRequestBtn','projectRequestSubmit','uploadFileBtn','projectMaterialsUploadBtn','chatSendButton'].forEach(id=>{const control=$(id);if(control&&!control.dataset.busy)control.disabled=false});
  $('chatSendForm')?.classList.remove('hidden');
  $('projectMaterialsUpload')?.classList.remove('hidden');
- $('pushNotificationToggle')?.removeAttribute('disabled');
- $('fileInput')?.classList.remove('hidden');$('uploadFileBtn')?.classList.remove('hidden');
+ $('fileInput')?.classList.remove('hidden');
+ $('uploadFileBtn')?.classList.remove('hidden');
+ document.querySelectorAll('[data-plan-request],[data-monthly-response]').forEach(control=>{control.disabled=false});
 }
 renderProjectsTable=function(){
  const visible=isClientUI()?projects:projects.filter(p=>!p.archived_at&&p.status!=='Concluído');
