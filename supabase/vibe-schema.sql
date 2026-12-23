@@ -794,3 +794,8 @@ from public.project_requests r
 where r.id=p.project_request_id
   and lower(trim(r.service))='gestão de redes sociais'
   and p.is_monthly=false;
+
+
+-- Remover permissões automáticas no schema public para futuras tabelas criadas pelo role postgres.
+-- Impedir permissões automáticas para anon e authenticated em novas tabelas criadas pelo role postgres no schema public.
+alter default privileges in schema public revoke all on tables from anon, authenticated;
