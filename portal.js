@@ -1094,7 +1094,8 @@ function renderNav(){
 }
 function openView(id){
  document.querySelectorAll('.section-view').forEach(v=>v.classList.remove('active'));
- $('view-'+id)?.classList.add('active');
+ const active=$('view-'+id);
+ active?.classList.add('active');
  $('appView')?.classList.toggle('view-without-welcome',id!=='overview');
  document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===id));
  if(id==='deliveries'&&typeof renderDeliveryClients==='function')renderDeliveryClients();
@@ -1102,11 +1103,17 @@ function openView(id){
  if(id==='monthly-plans'&&adminActionsAllowed())renderMonthlyPlanAdmin();
  if(id==='admin-notifications'&&adminActionsAllowed())refreshAdminNotificationStatus();
  if(id==='universe-publications'&&adminActionsAllowed())renderPortfolioAdmin();
- const main=document.querySelector('#appView .main');
- const active=document.querySelector('#appView .section-view.active');
- if(main)main.scrollTo({top:0,behavior:'instant'});
- window.scrollTo({top:0,behavior:'instant'});
- requestAnimationFrame(()=>{if(main)main.scrollTop=0;window.scrollTo(0,0);});
+ const app=$('appView'),layout=app?.querySelector('.layout'),main=app?.querySelector('.main');
+ const resetScroll=()=>{
+  const targets=[active,main,layout,app,document.documentElement,document.body];
+  targets.forEach(el=>{if(el&&typeof el.scrollTo==='function')el.scrollTo({top:0,left:0,behavior:'instant'});else if(el)el.scrollTop=0;});
+  let parent=active?.parentElement;
+  while(parent&&parent!==app){if(parent.scrollHeight>parent.clientHeight+2)parent.scrollTop=0;parent=parent.parentElement;}
+  window.scrollTo({top:0,left:0,behavior:'instant'});
+ };
+ resetScroll();
+ requestAnimationFrame(()=>{resetScroll();requestAnimationFrame(resetScroll);});
+ window.setTimeout(resetScroll,120);
 }
 async function loadFiles(){
  files=[];
