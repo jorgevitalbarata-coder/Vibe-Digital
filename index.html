@@ -111,14 +111,15 @@ menuBtn.addEventListener('click',()=>{const open=nav.classList.toggle('open');me
 nav.querySelectorAll('a').forEach(a=>a.addEventListener('click',()=>{nav.classList.remove('open');menuBtn.setAttribute('aria-expanded','false');menuBtn.innerHTML='<i data-lucide="menu"></i>';window.lucide?.createIcons()}));
 document.getElementById('year').textContent=new Date().getFullYear();
 const contactClient=window.supabase?.createClient(window.VIBE_SUPABASE_URL,window.VIBE_SUPABASE_ANON_KEY);
+const portfolioClient=window.supabase?.createClient(window.VIBE_SUPABASE_URL,window.VIBE_SUPABASE_ANON_KEY,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
 async function loadPublicPortfolio(){
  const target=document.getElementById('portfolioDynamicProjects'),status=document.getElementById('portfolioLoading');
- if(!target||!contactClient){if(status)status.textContent='';return}
+ if(!target||!portfolioClient){if(status)status.textContent='';return}
  try{
-  const {data,error}=await contactClient.from('portfolio_projects').select('id,title,description,category,image_path,project_url').eq('is_published',true).order('sort_order',{ascending:true}).order('created_at',{ascending:false});
+  const {data,error}=await portfolioClient.from('portfolio_projects').select('id,title,description,category,image_path,project_url').eq('is_published',true).order('sort_order',{ascending:true}).order('created_at',{ascending:false});
   if(error)throw error;
   target.innerHTML=(data||[]).map(item=>{
-   const image=contactClient.storage.from('vibe-portfolio').getPublicUrl(item.image_path).data.publicUrl;
+   const image=portfolioClient.storage.from('vibe-portfolio').getPublicUrl(item.image_path).data.publicUrl;
    const safeUrl=(()=>{try{const u=new URL(item.project_url);return ['http:','https:'].includes(u.protocol)?u.href:''}catch{return ''}})();
    return '<article class="portfolio-project-card"><img src="'+image.replace(/&/g,'&amp;').replace(/"/g,'&quot;')+'" alt="'+String(item.title||'Projeto').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]))+'" loading="lazy"><div class="portfolio-project-copy"><small>'+String(item.category||'Projeto').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]))+'</small><h3>'+String(item.title||'Projeto').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]))+'</h3><p>'+String(item.description||'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]))+'</p>'+(safeUrl?'<a href="'+safeUrl.replace(/&/g,'&amp;').replace(/"/g,'&quot;')+'" target="_blank" rel="noopener noreferrer">Ver projeto <i data-lucide="external-link"></i></a>':'')+'</div></article>';
   }).join('');
