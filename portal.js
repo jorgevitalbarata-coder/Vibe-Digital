@@ -18,7 +18,7 @@ function redirectAfterLogin(){
  window.location.replace(target);
  return true;
 }
-const navItems=()=>isClientUI()?[['overview','house','Início'],['projects','folder','Projetos'],['plans','credit-card','Planos'],['chat','messages-square','Chat'],['notifications','bell','Notificações'],['content','file-text','Conteúdos'],['approvals','check-circle','Aprovações'],['files','folder-open','Materiais'],['settings','settings','Definições']]:[['overview','house','Início'],['projects','folder','Projetos'],['archived','archive','Arquivados / Terminados'],['project-requests','inbox','Pedidos de projetos'],['deliveries','package-check','Entregas'],['monthly-plans','credit-card','Planos mensais'],['admin-notifications','bell','Notificações'],['universe-publications','camera','Universo Vibe — Publicações'],['content','file-text','Conteúdos'],['clients','users','Clientes'],['chat','messages-square','Chat'],['requests','clipboard-list','Pedidos'],['rejected','ban','Recusados'],['files','folder-open','Ficheiros'],['finances','banknote','Finanças'],['statistics','chart-no-axes-combined','Estatísticas'],['settings','settings','Definições']];
+const navItems=()=>isClientUI()?[['overview','house','Início'],['projects','folder','Projetos'],['plans','credit-card','Planos'],['chat','messages-square','Chat'],['notifications','bell','Notificações'],['content','file-text','Conteúdos'],['approvals','check-circle','Aprovações'],['files','folder-open','Materiais'],['settings','settings','Definições']]:[['overview','house','Início'],['projects','folder','Projetos'],['archived','archive','Arquivados / Terminados'],['project-requests','inbox','Pedidos de projetos'],['deliveries','package-check','Entregas'],['monthly-plans','credit-card','Planos mensais'],['admin-notifications','bell','Notificações'],['universe-publications','camera','Universo Vibe — Publicações'],['content','file-text','Conteúdos'],['approvals','check-circle','Aprovações'],['clients','users','Clientes'],['chat','messages-square','Chat'],['requests','clipboard-list','Pedidos'],['rejected','ban','Recusados'],['files','folder-open','Ficheiros'],['finances','banknote','Finanças'],['statistics','chart-no-axes-combined','Estatísticas'],['settings','settings','Definições']];
 function say(id,msg){if($(id))$(id).textContent=msg}
 function setAvatar(profile){const box=$('avatar');if(!box)return;const metadata=profile?.user_metadata||{};const identities=profile?.identities||[];const googleIdentity=identities.find(item=>item.provider==='google');const providers=profile?.app_metadata?.providers||[];const isGoogle=profile?.app_metadata?.provider==='google'||providers.includes('google')||Boolean(googleIdentity);const rawPicture=isGoogle?(metadata.avatar_url||metadata.picture||metadata.photo_url||googleIdentity?.identity_data?.avatar_url||googleIdentity?.identity_data?.picture||googleIdentity?.identity_data?.avatar||''):'';let picture='';try{const url=new URL(rawPicture);if(url.protocol==='https:')picture=url.href}catch{}if(picture){box.innerHTML='<img src="'+escapeHtml(picture)+'" alt="Fotografia de perfil" referrerpolicy="no-referrer">';box.classList.add('has-photo')}else{const name=(metadata.full_name||metadata.name||profile?.full_name||profile?.email||'V').trim();box.textContent=(name[0]||'V').toLocaleUpperCase('pt-PT');box.classList.remove('has-photo')}}
 function closeAccountMenu(){const menu=$('accountMenu'),button=$('avatar');if(!menu||!button)return;menu.classList.add('hidden');button.setAttribute('aria-expanded','false')}
@@ -618,6 +618,61 @@ function decodeVapidKey(value){
  for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);
  return bytes;
 }
+
+function euro(value){return new Intl.NumberFormat('pt-PT',{style:'currency',currency:'EUR'}).format(Number(value)||0)}
+function renderFinance(){
+ if(!adminActionsAllowed())return;
+ const clientSelect=$('financeClient'),projectSelect=$('financeProject');
+ if(!clientSelect||!projectSelect)return;
+ const oldClient=clientSelect.value,oldProject=projectSelect.value;
+ clientSelect.innerHTML='<option value="">Sem cliente associado</option>'+customerProfiles().map(p=>'<option value="'+p.id+'">'+escapeHtml(p.full_name||p.email)+' — '+escapeHtml(p.email)+'</option>').join('');
+ projectSelect.innerHTML='<option value="">Sem projeto associado</option>'+projects.map(p=>'<option value="'+p.id+'">'+escapeHtml(p.title)+'</option>').join('');
+ if(customerProfiles().some(p=>p.id===oldClient))clientSelect.value=oldClient;
+ if(projects.some(p=>p.id===oldProject))projectSelect.value=oldProject;
+ const paidIncome=financeRecords.filter(r=>r.record_type==='Receita'&&r.status==='Pago').reduce((n,r)=>n+Number(r.amount),0)+monthlyPlanPayments.reduce((n,p)=>n+Number(p.amount),0);
+ const paidExpense=financeRecords.filter(r=>r.record_type==='Despesa'&&r.status==='Pago').reduce((n,r)=>n+Number(r.amount),0);
+ const pending=financeRecords.filter(r=>r.status==='Pendente').reduce((n,r)=>n+Number(r.amount),0);
+ $('financeSummary').innerHTML=[['Receitas recebidas',euro(paidIncome),'banknote'],['Despesas pagas',euro(paidExpense),'receipt'],['Saldo registado',euro(paidIncome-paidExpense),'wallet'],['Por receber / pagar',euro(pending),'clock']].map(x=>'<article class="stat"><div class="stat-top"><span>'+x[0]+'</span><span class="stat-icon"><i data-lucide="'+x[2]+'"></i></span></div><strong style="font-size:21px">'+x[1]+'</strong></article>').join('');
+ const box=$('financeRecordsList');
+ box.className=financeRecords.length?'':'empty';
+ box.innerHTML=financeRecords.length?'<div class="table-wrap"><table><thead><tr><th>Movimento</th><th>Tipo</th><th>Cliente</th><th>Valor</th><th>Estado</th><th>Data limite</th><th>Ações</th></tr></thead><tbody>'+financeRecords.map(r=>{
+  const client=profiles.find(p=>p.id===r.client_id);
+  return '<tr><td><b>'+escapeHtml(r.title)+'</b><small style="display:block;color:#91a0b0">'+escapeHtml(r.payment_method||'')+(r.reference?' · '+escapeHtml(r.reference):'')+'</small></td><td>'+escapeHtml(r.record_type)+'</td><td>'+escapeHtml(client?.full_name||client?.email||'—')+'</td><td><b>'+euro(r.amount)+'</b></td><td>'+statusTag(r.status)+'</td><td>'+(r.due_date?new Date(r.due_date+'T12:00:00').toLocaleDateString('pt-PT'):'—')+'</td><td><div class="project-actions">'+(r.status==='Pendente'?'<button class="action" data-finance-paid="'+r.id+'">Marcar pago</button>':'')+'<button class="action" data-finance-delete="'+r.id+'">Apagar</button></div></td></tr>';
+ }).join('')+'</tbody></table></div>':'Ainda não existem movimentos financeiros. Regista acima receitas e despesas.';
+ window.lucide?.createIcons();
+}
+function renderBusinessStatistics(){
+ if(!adminActionsAllowed())return;
+ const box=$('businessStatistics'),monthly=$('monthlyStatistics');if(!box||!monthly)return;
+ const paidIncome=financeRecords.filter(r=>r.record_type==='Receita'&&r.status==='Pago').reduce((n,r)=>n+Number(r.amount),0)+monthlyPlanPayments.reduce((n,p)=>n+Number(p.amount),0);
+ const paidExpense=financeRecords.filter(r=>r.record_type==='Despesa'&&r.status==='Pago').reduce((n,r)=>n+Number(r.amount),0);
+ const active=projects.filter(p=>!p.archived_at&&p.status!=='Concluído').length;
+ const completed=projects.filter(p=>p.status==='Concluído').length;
+ const pending=projectRequests.filter(r=>r.decision_status==='Pendente').length+requests.filter(r=>(r.decision_status||'Pendente')==='Pendente').length;
+ box.innerHTML=[['Clientes',customerProfiles().length,'users'],['Projetos ativos',active,'folder'],['Projetos concluídos',completed,'check-circle'],['Pedidos pendentes',pending,'inbox'],['Receitas recebidas',euro(paidIncome),'banknote'],['Saldo registado',euro(paidIncome-paidExpense),'wallet']].map(x=>'<article class="stat"><div class="stat-top"><span>'+x[0]+'</span><span class="stat-icon"><i data-lucide="'+x[2]+'"></i></span></div><strong style="font-size:22px">'+x[1]+'</strong></article>').join('');
+ const months=[];
+ for(let i=5;i>=0;i--){const d=new Date();d.setDate(1);d.setMonth(d.getMonth()-i);const key=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');const income=financeRecords.filter(r=>r.record_type==='Receita'&&r.status==='Pago'&&(r.paid_at||r.created_at||'').slice(0,7)===key).reduce((n,r)=>n+Number(r.amount),0)+monthlyPlanPayments.filter(p=>(p.paid_at||'').slice(0,7)===key).reduce((n,p)=>n+Number(p.amount),0);const expense=financeRecords.filter(r=>r.record_type==='Despesa'&&r.status==='Pago'&&(r.paid_at||r.created_at||'').slice(0,7)===key).reduce((n,r)=>n+Number(r.amount),0);months.push({label:d.toLocaleDateString('pt-PT',{month:'long',year:'numeric'}),income,expense})}
+ const max=Math.max(1,...months.flatMap(m=>[m.income,m.expense]));
+ monthly.innerHTML='<table><thead><tr><th>Mês</th><th>Receitas</th><th>Despesas</th><th>Saldo</th><th>Evolução</th></tr></thead><tbody>'+months.map(m=>'<tr><td>'+escapeHtml(m.label)+'</td><td>'+euro(m.income)+'</td><td>'+euro(m.expense)+'</td><td><b>'+euro(m.income-m.expense)+'</b></td><td><div style="display:grid;gap:4px;min-width:100px"><span style="display:block;height:6px;border-radius:8px;background:#159b76;width:'+Math.round(m.income/max*100)+'%"></span><span style="display:block;height:6px;border-radius:8px;background:#e59a36;width:'+Math.round(m.expense/max*100)+'%"></span></div></td></tr>').join('')+'</tbody></table>';
+ window.lucide?.createIcons();
+}
+$('financeRecordForm')?.addEventListener('submit',async e=>{
+ e.preventDefault();if(!adminActionsAllowed())return;
+ const button=$('financeSaveBtn');button.disabled=true;button.textContent='A guardar…';
+ try{
+  const status=$('financeStatus').value;
+  const row={title:$('financeTitle').value.trim(),record_type:$('financeType').value,amount:Number($('financeAmount').value),status,client_id:$('financeClient').value||null,project_id:$('financeProject').value||null,due_date:$('financeDueDate').value||null,paid_at:status==='Pago'?new Date().toISOString():null,payment_method:$('financeMethod').value,reference:$('financeReference').value.trim(),notes:$('financeNotes').value.trim(),created_by:user.id};
+  const {error}=await supabase.from('finance_records').insert(row);if(error)throw error;
+  e.currentTarget.reset();say('financeStatus','Movimento financeiro guardado.');await loadData();
+ }catch(error){say('financeStatus','Não foi possível guardar: '+error.message)}
+ finally{button.disabled=false;button.textContent='Registar movimento'}
+});
+document.addEventListener('click',async e=>{
+ const paid=e.target.closest('[data-finance-paid]');const del=e.target.closest('[data-finance-delete]');
+ if(paid){const id=paid.dataset.financePaid;const {error}=await supabase.from('finance_records').update({status:'Pago',paid_at:new Date().toISOString(),updated_at:new Date().toISOString()}).eq('id',id);if(error){alert('Não foi possível atualizar: '+error.message);return}await loadData()}
+ if(del){const id=del.dataset.financeDelete;if(!confirm('Apagar este movimento financeiro?'))return;const {error}=await supabase.from('finance_records').delete().eq('id',id);if(error){alert('Não foi possível apagar: '+error.message);return}await loadData()}
+});
+
 async function refreshPushButton(){
  const button=$('pushNotificationToggle'),status=$('pushSettingsStatus');
  if(!button||isAdmin)return;
@@ -1055,7 +1110,7 @@ loadData=async function(){
  try{
   if(adminActionsAllowed())await refreshOverdueMonthlyPlans();
   const clientMode=isClientUI(),target=activeClientId();
-  const [p,q,cl,req,pr,act,pn,planReq,chats,favorites,timeline,subscriptions,responses,payments,logs,portfolioResult]=await Promise.all([
+  const [p,q,cl,req,pr,act,pn,planReq,chats,favorites,timeline,subscriptions,responses,payments,logs,portfolioResult,financeResult]=await Promise.all([
    supabase.from('projects').select('*').order('created_at',{ascending:false}),
    supabase.from('content_posts').select('*').order('created_at',{ascending:false}),
    isAdmin?supabase.from('profiles').select('*').order('created_at',{ascending:false}):Promise.resolve({data:[]}),
