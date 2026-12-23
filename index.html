@@ -193,7 +193,7 @@ contactForm.addEventListener('submit',async e=>{
   });
   if(error)throw error;
   fetch('https://formspree.io/f/mrpkobza',{method:'POST',body:new FormData(form),headers:{Accept:'application/json'}}).catch(()=>{});
-  status.textContent='Pedido enviado com sucesso! Podes acompanhar a resposta na tua área reservada.';
+  status.textContent='Pedido enviado com sucesso! Podes acompanhar a resposta no teu Espaço de Trabalho.';
   form.reset();
   const emailInput=document.getElementById('email');
   if(emailInput){emailInput.value=session.user.email||'';emailInput.readOnly=true;}
