@@ -1,0 +1,4 @@
+{$VIBE_AI_DOMAIN} {
+    encode zstd gzip
+    reverse_proxy litellm:4000
+}
