@@ -532,3 +532,78 @@ create policy "Users manage own push subscriptions"
 revoke all on table public.push_subscriptions from public, anon;
 grant select, insert, update, delete on table public.push_subscriptions to authenticated;
 grant all on table public.push_subscriptions to service_role;
+
+
+-- Pedidos de planos e chat privado por cliente.
+create table if not exists public.client_plan_requests (
+  id uuid primary key default gen_random_uuid(),
+  client_id uuid not null references auth.users(id) on delete cascade,
+  plan_code text not null check (plan_code in ('essencial','crescimento','medida')),
+  plan_name text not null,
+  status text not null default 'Pendente',
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists client_plan_requests_client_created_idx
+  on public.client_plan_requests(client_id, created_at desc);
+alter table public.client_plan_requests enable row level security;
+drop policy if exists "clients create own plan requests" on public.client_plan_requests;
+create policy "clients create own plan requests"
+  on public.client_plan_requests for insert to authenticated
+  with check ((select auth.uid()) = client_id
+    and not public.is_vibe_admin()
+    and status = 'Pendente'
+    and plan_code in ('essencial','crescimento','medida'));
+drop policy if exists "clients read own plan requests or admin" on public.client_plan_requests;
+create policy "clients read own plan requests or admin"
+  on public.client_plan_requests for select to authenticated
+  using ((select auth.uid()) = client_id or public.is_vibe_admin());
+drop policy if exists "admin updates plan requests" on public.client_plan_requests;
+create policy "admin updates plan requests"
+  on public.client_plan_requests for update to authenticated
+  using (public.is_vibe_admin())
+  with check (public.is_vibe_admin());
+revoke all on table public.client_plan_requests from public, anon;
+grant select, insert, update on public.client_plan_requests to authenticated;
+
+create table if not exists public.chat_messages (
+  id uuid primary key default gen_random_uuid(),
+  client_id uuid not null references auth.users(id) on delete cascade,
+  sender_id uuid not null references auth.users(id) on delete cascade,
+  sender_role text not null check (sender_role in ('client','admin')),
+  body text not null check (length(trim(body)) between 1 and 4000),
+  plan_request_id uuid references public.client_plan_requests(id) on delete set null,
+  created_at timestamptz not null default now()
+);
+create index if not exists chat_messages_client_created_idx
+  on public.chat_messages(client_id, created_at asc);
+alter table public.chat_messages enable row level security;
+drop policy if exists "chat participants send messages" on public.chat_messages;
+create policy "chat participants send messages"
+  on public.chat_messages for insert to authenticated
+  with check (
+    sender_id = (select auth.uid())
+    and (
+      (sender_role = 'client' and client_id = (select auth.uid()) and not public.is_vibe_admin())
+      or (sender_role = 'admin' and public.is_vibe_admin())
+    )
+  );
+drop policy if exists "chat participants read messages" on public.chat_messages;
+create policy "chat participants read messages"
+  on public.chat_messages for select to authenticated
+  using (client_id = (select auth.uid()) or public.is_vibe_admin());
+revoke all on table public.chat_messages from public, anon;
+grant select, insert on public.chat_messages to authenticated;
+
+do $$
+begin
+  if exists(select 1 from pg_publication where pubname='supabase_realtime') then
+    if not exists(select 1 from pg_publication_tables where pubname='supabase_realtime' and schemaname='public' and tablename='chat_messages') then
+      alter publication supabase_realtime add table public.chat_messages;
+    end if;
+    if not exists(select 1 from pg_publication_tables where pubname='supabase_realtime' and schemaname='public' and tablename='client_plan_requests') then
+      alter publication supabase_realtime add table public.client_plan_requests;
+    end if;
+  end if;
+end;
+$$;
