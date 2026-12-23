@@ -330,7 +330,12 @@ function openRequestDetails(id){
  '<div class="field"><label>O que o cliente pretende fazer</label><div style="white-space:pre-wrap;line-height:1.7">'+escapeHtml(r.message||'—')+'</div></div>'+
  '<div class="field"><label>Data do pedido</label><div>'+new Date(r.created_at).toLocaleString('pt-PT')+'</div></div>';
  $('requestDetailStatus').textContent='';
- $('requestDecisionActions').classList.toggle('hidden',r.decision_status==='Recusado');
+ const isRejected=r.decision_status==='Recusado';
+ $('requestDecisionActions').classList.remove('hidden');
+ document.querySelector('[data-request-decision="Recusado"]').classList.toggle('hidden',isRejected);
+ document.querySelector('[data-request-decision="Aceite"]').classList.toggle('hidden',isRejected);
+ const waitButton=document.querySelector('[data-request-decision="Em espera"]');
+ waitButton.textContent=isRejected?'Voltar a colocar em espera':'Colocar em espera';
  $('requestDetailBack').classList.remove('hidden');
  document.querySelectorAll('[data-request-decision]').forEach(b=>b.onclick=()=>updateRequestDecision(id,b.dataset.requestDecision));
 }
