@@ -110,7 +110,7 @@ function renderClientProjectRequests(){
  if(!projectRequests.length){container.className='empty';container.textContent='Ainda não enviaste pedidos de projetos.';return}
  container.className='';
  container.innerHTML='<div class="table-wrap"><table><thead><tr><th>Pedido</th><th>Tipo</th><th>Data</th><th>Estado</th><th>Projeto criado</th></tr></thead><tbody>'+
- projectRequests.map(r=>{const created=projects.find(p=>p.project_request_id===r.id);const parent=projects.find(p=>p.id===r.parent_project_id);return '<tr><td><b>'+escapeHtml(r.title)+'</b><small style="display:block;color:#91a0b0">'+escapeHtml(r.service)+'</small></td><td>'+(r.request_type==='Subprojeto'?'Subprojeto de '+escapeHtml(parent?.title||'projeto existente'):'Projeto novo')+'</td><td>'+new Date(r.created_at).toLocaleDateString('pt-PT')+'</td><td>'+statusTag(r.decision_status)+'</td><td>'+(created?escapeHtml(created.title)+' · '+statusTag(created.status):'—')+'</td></tr>'}).join('')+
+ projectRequests.map(r=>{const created=projects.find(p=>p.project_request_id===r.id);const parent=projects.find(p=>p.id===r.parent_project_id);return '<tr><td><b>'+escapeHtml(r.title)+'</b><small style="display:block;color:#91a0b0">'+escapeHtml(r.service)+' · '+(r.is_monthly?'Plano mensal':'Projeto pontual')+'</small></td><td>'+(r.request_type==='Subprojeto'?'Subprojeto de '+escapeHtml(parent?.title||'projeto existente'):'Projeto novo')+'</td><td>'+new Date(r.created_at).toLocaleDateString('pt-PT')+'</td><td>'+statusTag(r.decision_status)+'</td><td>'+(created?escapeHtml(created.title)+' · '+statusTag(created.status):'—')+'</td></tr>'}).join('')+
  '</tbody></table></div>';
 }
 function renderAdminProjectRequests(){
@@ -118,7 +118,7 @@ function renderAdminProjectRequests(){
  if(!projectRequests.length){container.className='empty';container.textContent='Ainda não existem pedidos de projetos.';return}
  container.className='';
  container.innerHTML='<div class="table-wrap"><table><thead><tr><th>Cliente</th><th>Pedido</th><th>Tipo</th><th>Data</th><th>Estado</th><th></th></tr></thead><tbody>'+
- projectRequests.map(r=>{const profile=profiles.find(p=>p.id===r.client_id);const parent=projects.find(p=>p.id===r.parent_project_id);return '<tr><td><b>'+escapeHtml(profile?.full_name||'Cliente')+'</b><small style="display:block;color:#91a0b0">'+escapeHtml(profile?.email||'')+'</small></td><td><b>'+escapeHtml(r.title)+'</b><small style="display:block;color:#91a0b0">'+escapeHtml(r.service)+'</small></td><td>'+(r.request_type==='Subprojeto'?'Subprojeto de '+escapeHtml(parent?.title||'projeto'):'Projeto novo')+'</td><td>'+new Date(r.created_at).toLocaleDateString('pt-PT')+'</td><td>'+statusTag(r.decision_status)+'</td><td><button class="action" type="button" data-project-request-detail="'+r.id+'">Ver pedido</button></td></tr>'}).join('')+
+ projectRequests.map(r=>{const profile=profiles.find(p=>p.id===r.client_id);const parent=projects.find(p=>p.id===r.parent_project_id);return '<tr><td><b>'+escapeHtml(profile?.full_name||'Cliente')+'</b><small style="display:block;color:#91a0b0">'+escapeHtml(profile?.email||'')+'</small></td><td><b>'+escapeHtml(r.title)+'</b><small style="display:block;color:#91a0b0">'+escapeHtml(r.service)+' · '+(r.is_monthly?'Plano mensal':'Projeto pontual')+'</small></td><td>'+(r.request_type==='Subprojeto'?'Subprojeto de '+escapeHtml(parent?.title||'projeto'):'Projeto novo')+'</td><td>'+new Date(r.created_at).toLocaleDateString('pt-PT')+'</td><td>'+statusTag(r.decision_status)+'</td><td><button class="action" type="button" data-project-request-detail="'+r.id+'">Ver pedido</button></td></tr>'}).join('')+
  '</tbody></table></div>';
  document.querySelectorAll('[data-project-request-detail]').forEach(b=>b.onclick=()=>openProjectRequestDetails(b.dataset.projectRequestDetail));
 }
@@ -185,13 +185,14 @@ $('projectRequestForm').onsubmit=async e=>{
  const description=$('projectRequestDescription').value.trim();
  const requestType=$('projectRequestType').value;
  const parentId=requestType==='Subprojeto' ? $('projectRequestParent').value : null;
+ const isMonthly=$('projectRequestIsMonthly').value==='true';
  if(!title||!service||description.length<10){say('projectRequestStatus','Preenche todos os campos. A descrição deve ter pelo menos 10 caracteres.');return}
  if(requestType==='Subprojeto'&&!parentId){say('projectRequestStatus','Seleciona o projeto principal a que este subprojeto ficará ligado.');return}
  const submit=$('projectRequestSubmit');submit.disabled=true;submit.textContent='A enviar…';
  try{
   const {error}=await supabase.from('project_requests').insert({
    client_id:user.id,request_type:requestType,parent_project_id:parentId,
-   title,service,description,decision_status:'Pendente'
+   title,service,description,is_monthly:isMonthly,decision_status:'Pendente'
   });
   if(error)throw error;
   let emailNotified=false;
@@ -208,7 +209,7 @@ $('projectRequestForm').onsubmit=async e=>{
     'Email do cliente: '+(user.email||'')+'\n'+
     'Tipo: '+requestType+'\n'+
     'Projeto principal: '+(requestType==='Subprojeto'?parentTitle:'Não aplicável')+'\n'+
-    'Nome: '+title+'\nServiço: '+service+'\n\nDescrição:\n'+description+
+    'Nome: '+title+'\nServiço: '+service+'\nModalidade: '+(isMonthly?'Plano mensal':'Projeto pontual')+'\n\nDescrição:\n'+description+
     '\n\nAceder à administração: https://vibe-digital.onrender.com/portal.html'
    );
    const emailResponse=await fetch('https://formspree.io/f/mrpkobza',{
@@ -237,6 +238,7 @@ function openProjectRequestDetails(id){
  '<div class="field"><label>Tipo de pedido</label><div>'+(r.request_type==='Subprojeto'?'Subprojeto':'Projeto novo')+'</div></div>'+
  (parent?'<div class="field"><label>Projeto principal</label><div>'+escapeHtml(parent.title)+'</div></div>':'')+
  '<div class="field"><label>Serviço pretendido</label><div>'+escapeHtml(r.service)+'</div></div>'+
+ '<div class="field"><label>Modalidade</label><div>'+(r.is_monthly?'Plano mensal':'Projeto pontual')+'</div></div>'+
  '<div class="field"><label>Descrição do pedido</label><div style="white-space:pre-wrap;line-height:1.7">'+escapeHtml(r.description)+'</div></div>'+
  '<div class="field"><label>Data do pedido</label><div>'+new Date(r.created_at).toLocaleString('pt-PT')+'</div></div>'+
  (r.decision_note?'<div class="field"><label>Nota da administração</label><div>'+escapeHtml(r.decision_note)+'</div></div>':'');
@@ -318,14 +320,15 @@ function renderProjectsTable(){
   if(ar!==br)return ar-br;
   return new Date(a.created_at)-new Date(b.created_at);
  });
- return '<div class="table-wrap"><table><thead><tr><th>Projeto</th><th>Tipo</th><th>Estado</th><th>Descrição</th><th>Materiais</th>'+(isAdmin?'<th>Ações</th>':'')+'</tr></thead><tbody>'+
+ return '<div class="table-wrap"><table><thead><tr><th>Projeto</th><th>Tipo</th><th>Modalidade</th><th>Estado</th><th>Descrição</th><th>Materiais</th>'+(isAdmin?'<th>Ações</th>':'')+'</tr></thead><tbody>'+
  ordered.map(p=>{
   const parent=projects.find(x=>x.id===p.parent_project_id);
   const displayStatus=p.archived_at?'Arquivado':p.status;
+  const modality=p.is_monthly?'Plano mensal':'Projeto pontual';
   const actions=isAdmin
-   ? '<td><div class="project-actions"><button class="action" type="button" data-project-finish="'+p.id+'">Terminar</button><button class="action" type="button" data-project-archive="'+p.id+'">Arquivar</button></div></td>'
+   ? '<td><div class="project-actions"><button class="action" type="button" data-project-deliver="'+p.id+'">Entregue</button><button class="action" type="button" data-project-archive="'+p.id+'">Arquivar</button></div></td>'
    : '';
-  return '<tr><td><b>'+(parent?'↳ ':'')+escapeHtml(p.title)+'</b></td><td>'+(parent?'Subprojeto de '+escapeHtml(parent.title):'Projeto principal')+'</td><td>'+statusTag(displayStatus)+'</td><td>'+escapeHtml(p.description||'—').replace(/\n/g,'<br>')+'</td><td><button class="action" type="button" data-project-materials="'+p.id+'">Ver materiais</button></td>'+actions+'</tr>';
+  return '<tr><td><b>'+(parent?'↳ ':'')+escapeHtml(p.title)+'</b></td><td>'+(parent?'Subprojeto de '+escapeHtml(parent.title):'Projeto principal')+'</td><td>'+statusTag(modality)+'</td><td>'+statusTag(displayStatus)+'</td><td>'+escapeHtml(p.description||'—').replace(/\n/g,'<br>')+'</td><td><button class="action" type="button" data-project-materials="'+p.id+'">Ver materiais</button></td>'+actions+'</tr>';
  }).join('')+
  '</tbody></table></div>';
 }
@@ -591,7 +594,11 @@ function renderClientNotifications(){
  bell.setAttribute('aria-label',unread?('Tens '+unread+' notificações por ler'):'Notificações');
  if(!isAdmin&&projectNotifications.length){
   box.className='';
-  box.innerHTML=projectNotifications.map(n=>'<article class="notification-item '+(!n.is_read?'unread':'')+'"><div class="notification-copy"><b>Nova entrega: '+escapeHtml(n.project_title)+'</b><small>'+escapeHtml(n.file_name)+' · '+new Date(n.created_at).toLocaleString('pt-PT')+'</small><small>'+escapeHtml(n.message||'Foi disponibilizado um novo ficheiro no teu projeto.')+'</small></div><div class="notification-actions"><button class="action" type="button" data-open-delivery="'+n.id+'">Abrir ficheiro</button><button class="action" type="button" data-open-delivery-project="'+n.id+'">Ver projeto</button></div></article>').join('');
+  box.innerHTML=projectNotifications.map(n=>{
+   const isProjectDelivery=String(n.file_path||'').startsWith('__delivery__/');
+   const title=isProjectDelivery?(n.file_name==='Plano mensal a decorrer'?'Plano mensal a decorrer':'Projeto concluído'):'Nova entrega: '+escapeHtml(n.project_title);
+   return '<article class="notification-item '+(!n.is_read?'unread':'')+'"><div class="notification-copy"><b>'+title+'</b><small>'+escapeHtml(n.project_title)+' · '+new Date(n.created_at).toLocaleString('pt-PT')+'</small><small>'+escapeHtml(n.message||'Foi disponibilizado um novo ficheiro no teu projeto.')+'</small></div><div class="notification-actions">'+(isProjectDelivery?'':'<button class="action" type="button" data-open-delivery="'+n.id+'">Abrir ficheiro</button>')+'<button class="action" type="button" data-open-delivery-project="'+n.id+'">Ver projeto</button></div></article>';
+  }).join('');
   box.querySelectorAll('[data-open-delivery]').forEach(button=>button.onclick=()=>openDeliveredNotification(button.dataset.openDelivery,false));
   box.querySelectorAll('[data-open-delivery-project]').forEach(button=>button.onclick=()=>openDeliveredNotification(button.dataset.openDelivery,true));
  }else{
@@ -606,7 +613,7 @@ async function openDeliveredNotification(notificationId,openProject){
  if(readError)console.warn('Não foi possível marcar a notificação como lida:',readError);
  projectNotifications=projectNotifications.map(n=>n.id===notificationId?{...n,is_read:true}:n);
  renderClientNotifications();
- if(openProject){
+ if(openProject||String(notification.file_path||'').startsWith('__delivery__/')){
   openProjectMaterials(notification.project_id);
   return;
  }
@@ -641,6 +648,47 @@ async function finishProject(id){
  if(error){alert('Não foi possível terminar o trabalho: '+error.message);return}
  await loadData();
 }
+async function deliverProject(id){
+ const project=projects.find(p=>p.id===id);if(!isAdmin||!project)return;
+ const folder=project.client_id+'/'+project.id;
+ const {data:storedFiles,error:listError}=await supabase.storage.from(BUCKET).list(folder,{limit:100,sortBy:{column:'created_at',order:'desc'}});
+ if(listError){alert('Não foi possível verificar os materiais do projeto: '+listError.message);return}
+ const attached=(storedFiles||[]).filter(f=>f.name&&f.id);
+ if(!attached.length){
+  alert('Antes de marcar como entregue, abre «Ver materiais» e envia os ficheiros finais para este projeto.');
+  return;
+ }
+ const monthly=Boolean(project.is_monthly);
+ const nextStatus=monthly?'A decorrer':'Concluído';
+ const confirmText=monthly
+  ? 'Queres confirmar a entrega de «'+project.title+'»? O cliente será avisado e o plano ficará com o estado «A decorrer».'
+  : 'Queres confirmar a entrega de «'+project.title+'»? O cliente será avisado e o projeto passará a «Concluído».';
+ if(!confirm(confirmText))return;
+ const now=new Date().toISOString();
+ const update=monthly
+  ? {status:'A decorrer',finished_at:null,finished_by:null,previous_status:null}
+  : {status:'Concluído',finished_at:now,finished_by:user.id,previous_status:project.status};
+ const {error:updateError}=await supabase.from('projects').update(update).eq('id',id).eq('client_id',project.client_id);
+ if(updateError){alert('Não foi possível atualizar o estado do projeto: '+updateError.message);return}
+ const uniquePart=Date.now()+'-'+Math.random().toString(36).slice(2,8);
+ const notification={
+  client_id:project.client_id,project_id:project.id,
+  file_path:'__delivery__/'+project.id+'/'+uniquePart,
+  file_name:monthly?'Plano mensal a decorrer':'Projeto entregue',
+  project_title:project.title,
+  message:monthly
+   ? 'A tua entrega foi disponibilizada. O plano mensal está agora a decorrer e os materiais estão em Projetos → Ver materiais.'
+   : 'O teu projeto foi entregue e está concluído. Os materiais estão disponíveis em Projetos → Ver materiais.',
+  is_read:false
+ };
+ const {error:notificationError}=await supabase.from('project_notifications').insert(notification);
+ await loadData();
+ if(notificationError){
+  alert('O estado do projeto foi atualizado para «'+nextStatus+'», mas não foi possível criar a notificação: '+notificationError.message);
+  return;
+ }
+ alert(monthly?'Entrega confirmada. O cliente foi avisado e o plano está «A decorrer».':'Entrega confirmada. O cliente foi avisado e o projeto está «Concluído».');
+}
 async function archiveProject(id){
  const project=projects.find(p=>p.id===id);if(!isAdmin||!project)return;
  if(!confirm('Queres arquivar «'+project.title+'»? Poderás voltar a colocá-lo nos projetos ativos.'))return;
@@ -667,7 +715,7 @@ renderData=function(){
  renderClientNotifications();
  renderClientPlans();
  renderChat();
- document.querySelectorAll('[data-project-finish]').forEach(b=>b.onclick=()=>finishProject(b.dataset.projectFinish));
+ document.querySelectorAll('[data-project-deliver]').forEach(b=>b.onclick=()=>deliverProject(b.dataset.projectDeliver));
  document.querySelectorAll('[data-project-archive]').forEach(b=>b.onclick=()=>archiveProject(b.dataset.projectArchive));
 };
 
