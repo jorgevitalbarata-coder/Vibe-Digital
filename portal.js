@@ -728,7 +728,7 @@ function renderChat(){
   form.classList.remove('hidden');
   const messages=chatMessages.filter(m=>m.client_id===user.id);
   thread.className='chat-thread';
-  thread.innerHTML=messages.length?messages.map(m=>'<div class="chat-message '+(m.sender_role==='client'?'mine':'theirs')+'"><div>'+escapeHtml(m.body).replace(/\n/g,'<br>')+'</div><small>'+(m.sender_role==='client'?'Tu':'Vibe Digital')+' · '+new Date(m.created_at).toLocaleString('pt-PT')+'</small></div>').join(''):'<div class="empty">Ainda não existem mensagens. Escolhe um plano ou envia uma mensagem para começar.</div>';
+  thread.innerHTML=messages.length?messages.map(m=>'<div class="chat-message '+(m.sender_role==='client'?'mine':'theirs')+'"><div>'+escapeHtml(m.body).replace(/\n/g,'<br>')+'</div><small>'+(m.sender_role==='client'?'Tu':'Administração')+' · '+new Date(m.created_at).toLocaleString('pt-PT')+'</small></div>').join(''):'<div class="empty">Ainda não existem mensagens. Escolhe um plano ou envia uma mensagem para começar.</div>';
  }
  thread.scrollTop=thread.scrollHeight;
 }
