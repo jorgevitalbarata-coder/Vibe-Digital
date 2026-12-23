@@ -607,3 +607,25 @@ begin
   end if;
 end;
 $$;
+
+
+-- Favoritos de conversas e eliminação de mensagens.
+create table if not exists public.chat_favorites (
+ user_id uuid not null references auth.users(id) on delete cascade,
+ client_id uuid not null references auth.users(id) on delete cascade,
+ created_at timestamptz not null default now(),
+ primary key(user_id,client_id)
+);
+alter table public.chat_favorites enable row level security;
+drop policy if exists "users manage own chat favorites" on public.chat_favorites;
+create policy "users manage own chat favorites"
+ on public.chat_favorites for all to authenticated
+ using (user_id=(select auth.uid()))
+ with check (user_id=(select auth.uid()) and
+   (client_id=(select auth.uid()) or public.is_vibe_admin()));
+revoke all on public.chat_favorites from public,anon;
+grant select,insert,delete on public.chat_favorites to authenticated;
+drop policy if exists "chat participants delete messages" on public.chat_messages;
+create policy "chat participants delete messages"
+ on public.chat_messages for delete to authenticated
+ using (sender_id=(select auth.uid()) or public.is_vibe_admin());
