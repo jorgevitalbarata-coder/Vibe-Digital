@@ -92,3 +92,6 @@ A antiga Edge Function `send-reminders`, herdada da Agenda, foi desativada. O pr
 ## Histórico de migrações
 
 A migração `20261223131019_vibe_security_performance_hardening.sql` documenta a última revisão de permissões e índices. As versões antigas da base foram aplicadas antes de o histórico completo ser versionado neste repositório. Não uses `supabase db push` nem `supabase migration repair` até reconciliar todos os ficheiros antigos com as versões remotas; a base ativa já contém estas alterações.
+
+
+As novas tabelas criadas pelas migrações através do role `postgres` deixam de atribuir permissões por defeito a `anon` e `authenticated`. Continua a ser necessário definir RLS e conceder explicitamente as permissões mínimas de cada tabela.
