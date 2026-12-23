@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+Disallow: /portal.html
+Disallow: /supabase/
+Sitemap: https://vibe-digital.onrender.com/sitemap.xml
