@@ -171,9 +171,15 @@ function renderData(){
  document.querySelectorAll('[data-view="new-project-request"]').forEach(b=>b.onclick=()=>openProjectRequestModal('Projeto novo'));
  document.querySelectorAll('[data-approve]').forEach(b=>b.onclick=()=>approvePost(b.dataset.approve,b.dataset.decision));
  const visibleActivity=activityExpanded?activity:activity.slice(0,5);
- $('activityList').className=activity.length?'':'empty';
+ const groupedActivity=visibleActivity.reduce((groups,a)=>{
+  const date=new Date(a.created_at),key=date.toLocaleDateString('pt-PT');
+  (groups[key]||(groups[key]=[])).push(a);
+  return groups;
+ },{});
+ const activityMarkup=Object.entries(groupedActivity).map(([date,entries])=>'<section class="activity-date-group"><div class="activity-date-heading">'+escapeHtml(date)+'</div>'+entries.map(a=>'<div class="item activity-entry" data-activity-id="'+escapeHtml(a.id)+'"><div><b>'+escapeHtml(a.description)+'</b><small>'+new Date(a.created_at).toLocaleTimeString('pt-PT',{hour:'2-digit',minute:'2-digit'})+'</small></div>'+(adminActionsAllowed()?'<span class="activity-admin-hint"><i data-lucide="more-horizontal"></i></span>':'')+'</div>').join('')+'</section>').join('');
+ $('activityList').className=activity.length?'activity-feed':'empty';
  $('activityList').innerHTML=activity.length
-  ?visibleActivity.map(a=>'<div class="item activity-entry" data-activity-id="'+escapeHtml(a.id)+'"><div><b>'+escapeHtml(a.description)+'</b><small>'+new Date(a.created_at).toLocaleString('pt-PT')+'</small></div>'+(adminActionsAllowed()?'<span class="activity-admin-hint"><i data-lucide="more-horizontal"></i></span>':'')+'</div>').join('')+(activity.length>5?'<button class="action activity-more" id="activityMoreBtn" type="button">'+(activityExpanded?'Mostrar menos':'Ver Mais')+'</button>':'')
+  ?activityMarkup+(activity.length>5?'<button class="action activity-more" id="activityMoreBtn" type="button">'+(activityExpanded?'Mostrar menos':'Ver Mais')+'</button>':'')
   :'Ainda não existem atualizações.';
  window.lucide?.createIcons();const activityMoreBtn=$('activityMoreBtn');
  if(activityMoreBtn)activityMoreBtn.onclick=()=>{activityExpanded=!activityExpanded;renderData()};
