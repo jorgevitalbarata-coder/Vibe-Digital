@@ -92,9 +92,13 @@ revoke all on schema private from public,anon,authenticated;
 create or replace function private.sync_project_public_tracking()
 returns trigger language plpgsql security definer set search_path='' as $$
 begin
- if tg_op='DELETE' or new.archived_at is not null then
-  delete from public.project_public_tracking where project_id=coalesce(new.id,old.id);
-  if tg_op='DELETE' then return old; else return new; end if;
+ if tg_op='DELETE' then
+  delete from public.project_public_tracking where project_id=old.id;
+  return old;
+ end if;
+ if new.archived_at is not null then
+  delete from public.project_public_tracking where project_id=new.id;
+  return new;
  end if;
  insert into public.project_public_tracking(project_id,tracking_code,project_title,project_status,updated_at)
  values(new.id,new.public_tracking_code,new.title,new.status,now())
