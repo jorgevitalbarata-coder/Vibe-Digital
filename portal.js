@@ -1415,8 +1415,7 @@ $('previewExitBtn')?.addEventListener('click',async()=>{
  if(!isClientPreview())return;
  clientPreviewId=null;applyPortalMode();renderNav();openView('overview');await loadData();
 });
-document.addEventListener('submit',e=>{
- // A pré-visualização usa exclusivamente o ID da conta administrativa; as ações não podem atingir outros clientes.
+// Pré-visualização interativa limitada à conta autenticada da administração.
 
 async function finishProject(id){
  const project=projects.find(p=>p.id===id);if(!adminActionsAllowed()||!project||project.status==='Concluído')return;
