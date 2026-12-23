@@ -20,7 +20,6 @@ const VAPID_SUBJECT = Deno.env.get("VAPID_SUBJECT") || "mailto:jorge.vital.barat
 const RESEND_API_KEY = Deno.env.get("RESEND_API_KEY") || "";
 const EMAIL_FROM = Deno.env.get("EMAIL_FROM") || "";
 const APP_URL = Deno.env.get("APP_URL") || "https://vibe-digital.onrender.com/portal.html?view=notifications";
-const ADMIN_EMAIL = "jorge.vital.barata@gmail.com";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -65,7 +64,8 @@ Deno.serve(async (req: Request) => {
     });
   }
 
-  if ((userData.user.email || "").toLowerCase() !== ADMIN_EMAIL) {
+  const { data: isAdmin, error: adminCheckError } = await userClient.rpc("is_vibe_admin");
+  if (adminCheckError || isAdmin !== true) {
     return json({ error: "Only the Vibe Digital administrator can send delivery notifications" }, 403);
   }
 
