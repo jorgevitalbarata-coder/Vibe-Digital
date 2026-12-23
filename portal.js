@@ -1544,7 +1544,19 @@ function renderAdminNotifications(){
   const client=profiles.find(p=>p.id===log.client_id);
   return '<tr><td>'+escapeHtml(client?.full_name||client?.email||'Cliente')+'</td><td>'+escapeHtml(log.channel)+'</td><td>'+statusTag(log.status)+'</td><td>'+new Date(log.attempted_at).toLocaleString('pt-PT')+'</td></tr>';
  }).join('')+'</tbody></table></div>':'Ainda não existem envios registados.';
+ const eventBox=$('adminEventNotifications');if(!eventBox)return;
+ const events=[];
+ projectRequests.forEach(r=>events.push({date:r.created_at,title:'Pedido de projeto: '+r.title,detail:(profiles.find(p=>p.id===r.client_id)?.full_name||'Cliente')+' · '+r.decision_status,view:'project-requests',icon:'folder-plus'}));
+ requests.forEach(r=>events.push({date:r.created_at,title:'Pedido de contacto: '+(r.name||'Novo contacto'),detail:r.service||r.email||'Pedido recebido',view:'requests',icon:'mail'}));
+ chatMessages.filter(m=>m.sender_role==='client').forEach(m=>events.push({date:m.created_at,title:'Nova mensagem de cliente',detail:String(m.body||'').slice(0,120),view:'chat',icon:'messages-square'}));
+ posts.filter(p=>['Aprovado','Alterações pedidas'].includes(p.status)).forEach(p=>events.push({date:p.created_at,title:'Estado de conteúdo: '+p.title,detail:p.status+' · '+(profiles.find(c=>c.id===p.client_id)?.full_name||'Cliente'),view:'approvals',icon:'check-circle'}));
+ activity.forEach(a=>events.push({date:a.created_at,title:a.event||a.event_type||'Atividade',detail:a.details||a.description||'',view:'projects',icon:'activity'}));
+ events.sort((a,b)=>new Date(b.date||0)-new Date(a.date||0));
+ eventBox.className=events.length?'':'empty';
+ eventBox.innerHTML=events.length?events.slice(0,40).map(ev=>'<button type="button" class="notification-item" data-admin-event-view="'+ev.view+'" style="width:100%;border:0;background:transparent;text-align:left"><span class="notification-copy"><b>'+escapeHtml(ev.title)+'</b><small>'+escapeHtml(ev.detail)+' · '+(ev.date?new Date(ev.date).toLocaleString('pt-PT'):'')+'</small></span><span class="tag blue">Abrir</span></button>').join(''):'Ainda não existem eventos recentes.';
+ eventBox.querySelectorAll('[data-admin-event-view]').forEach(b=>b.onclick=()=>openView(b.dataset.adminEventView));
 }
+
 async function refreshAdminNotificationStatus(){
  if(!adminActionsAllowed())return;
  const box=$('notificationChannelStatus');if(!box)return;
