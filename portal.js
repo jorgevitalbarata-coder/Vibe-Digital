@@ -883,6 +883,7 @@ function applyPortalMode(){
  if(isClientPreview()){
   ['newProjectRequestBtn','newSubprojectRequestBtn','pushNotificationToggle','uploadFileBtn','projectMaterialsUploadBtn','chatSendButton'].forEach(id=>{if($(id))$(id).disabled=true});
   document.querySelectorAll('#view-plans [data-plan-request],#view-content [data-approve],#view-approvals [data-approve]').forEach(b=>b.disabled=true);
+  document.querySelectorAll('#quickActions [data-view="new-project-request"]').forEach(b=>b.disabled=true);
   $('fileInput')?.classList.add('hidden');
   $('uploadFileBtn')?.classList.add('hidden');
  }else{
@@ -1424,7 +1425,7 @@ document.addEventListener('submit',e=>{
 },true);
 document.addEventListener('click',e=>{
  if(!isClientPreview())return;
- const blocked=e.target.closest('#newProjectRequestBtn,#newSubprojectRequestBtn,#pushNotificationToggle,#uploadFileBtn,#projectMaterialsUploadBtn,#chatSendButton,[data-plan-request],[data-approve]');
+ const blocked=e.target.closest('#newProjectRequestBtn,#newSubprojectRequestBtn,#pushNotificationToggle,#uploadFileBtn,#projectMaterialsUploadBtn,#chatSendButton,[data-view="new-project-request"],[data-plan-request],[data-approve]');
  if(blocked){e.preventDefault();e.stopImmediatePropagation();say('chatStatus','A pré-visualização é apenas de leitura.');}
 },true);
 
