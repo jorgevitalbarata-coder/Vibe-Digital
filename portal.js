@@ -1735,17 +1735,21 @@ async function vibeAiAskModel(prompt){
  if(!supabase)throw new Error('O portal ainda não está ligado ao servidor.');
  const {data:sessionData}=await supabase.auth.getSession();
  if(!sessionData?.session)throw new Error('Inicia sessão para utilizar a Vibe IA.');
+ if(!window.VibeLocalAI)throw new Error('O motor local ainda está a iniciar. Atualiza a página e tenta novamente.');
  vibeAiConversation.push({role:'user',content:prompt});
- const {data,error}=await supabase.functions.invoke('vibe-ai',{body:{messages:vibeAiConversation.slice(-16)}});
- if(error){
-  let message='Não foi possível contactar a Vibe IA. Tenta novamente.';
-  try{const detail=await error.context?.json();if(detail?.error)message=detail.error;}catch{}
-  throw new Error(message);
- }
- if(data?.error)throw new Error(data.error);
- if(typeof data?.text!=='string'||!data.text.trim())throw new Error('A Vibe IA não devolveu uma resposta.');
- vibeAiConversation.push({role:'assistant',content:data.text});
- return data.text;
+ const messages=[
+  {role:'system',content:'És a Vibe IA, assistente da Vibe Digital. Responde em português europeu, de forma clara, útil e original. Não inventes factos, preços, compromissos ou dados. Se não souberes, explica a limitação. Mantém respostas adequadas à idade, respeita a privacidade e não peças palavras-passe, chaves ou dados sensíveis. Ferramenta selecionada: '+vibeAiToolNames[vibeAiCurrentTool]+'. Adapta a resposta a esta tarefa.'},
+  ...vibeAiConversation.slice(-12)
+ ];
+ const answer=await window.VibeLocalAI.ask(messages,progress=>{
+  const note=document.querySelector('.vibe-ai-demo-note');
+  if(note)note.textContent=progress;
+ });
+ if(typeof answer!=='string'||!answer.trim())throw new Error('O modelo não devolveu uma resposta.');
+ vibeAiConversation.push({role:'assistant',content:answer});
+ const note=document.querySelector('.vibe-ai-demo-note');
+ if(note)note.textContent='Motor local ativo. As respostas são geradas no teu dispositivo; a primeira utilização descarrega o modelo e guarda-o na cache do navegador.';
+ return answer;
 }
 document.querySelectorAll('[data-vibe-tool]').forEach(b=>b.addEventListener('click',()=>vibeAiSelectTool(b.dataset.vibeTool)));
 $('vibeAiPrompts')?.addEventListener('click',e=>{const b=e.target.closest('[data-vibe-prompt]');if(b){$('vibeAiInput').value=b.dataset.vibePrompt;$('vibeAiInput').focus()}});
