@@ -13,11 +13,13 @@ create table if not exists public.portfolio_projects (
 );
 
 alter table public.portfolio_projects enable row level security;
+grant select on public.portfolio_projects to anon, authenticated;
+grant insert, update, delete on public.portfolio_projects to authenticated;
 
 drop policy if exists "Public can view published portfolio projects" on public.portfolio_projects;
 create policy "Public can view published portfolio projects"
 on public.portfolio_projects for select to anon, authenticated
-using (is_published = true or public.is_vibe_admin());
+using (is_published = true);
 
 drop policy if exists "Admins manage portfolio projects" on public.portfolio_projects;
 create policy "Admins manage portfolio projects"
