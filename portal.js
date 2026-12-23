@@ -18,7 +18,7 @@ function redirectAfterLogin(){
  window.location.replace(target);
  return true;
 }
-const navItems=()=>isClientUI()?[['overview','house','Início'],['projects','folder','Projetos'],['plans','credit-card','Planos'],['chat','messages-square','Chat'],['notifications','bell','Notificações'],['content','file-text','Conteúdos'],['approvals','check-circle','Aprovações'],['files','folder-open','Materiais'],['settings','settings','Definições']]:[['overview','house','Início'],['projects','folder','Projetos'],['archived','archive','Arquivados / Terminados'],['project-requests','inbox','Pedidos de projetos'],['deliveries','package-check','Entregas'],['monthly-plans','credit-card','Planos mensais'],['admin-notifications','bell','Notificações'],['universe-publications','camera','Universo Vibe — Publicações'],['content','file-text','Conteúdos'],['clients','users','Clientes'],['chat','messages-square','Chat'],['requests','clipboard-list','Pedidos'],['rejected','ban','Recusados'],['files','folder-open','Ficheiros'],['settings','settings','Definições']];
+const navItems=()=>isClientUI()?[['overview','house','Início'],['projects','folder','Projetos'],['plans','credit-card','Planos'],['chat','messages-square','Chat'],['notifications','bell','Notificações'],['content','file-text','Conteúdos'],['approvals','check-circle','Aprovações'],['files','folder-open','Materiais'],['settings','settings','Definições']]:[['overview','house','Início'],['projects','folder','Projetos'],['archived','archive','Arquivados / Terminados'],['project-requests','inbox','Pedidos de projetos'],['deliveries','package-check','Entregas'],['monthly-plans','credit-card','Planos mensais'],['admin-notifications','bell','Notificações'],['universe-publications','camera','Universo Vibe — Publicações'],['content','file-text','Conteúdos'],['clients','users','Clientes'],['chat','messages-square','Chat'],['requests','clipboard-list','Pedidos'],['rejected','ban','Recusados'],['files','folder-open','Ficheiros'],['finances','banknote','Finanças'],['statistics','chart-no-axes-combined','Estatísticas'],['settings','settings','Definições']];
 function say(id,msg){if($(id))$(id).textContent=msg}
 function setAvatar(profile){const box=$('avatar');if(!box)return;const metadata=profile?.user_metadata||{};const identities=profile?.identities||[];const googleIdentity=identities.find(item=>item.provider==='google');const providers=profile?.app_metadata?.providers||[];const isGoogle=profile?.app_metadata?.provider==='google'||providers.includes('google')||Boolean(googleIdentity);const rawPicture=isGoogle?(metadata.avatar_url||metadata.picture||metadata.photo_url||googleIdentity?.identity_data?.avatar_url||googleIdentity?.identity_data?.picture||googleIdentity?.identity_data?.avatar||''):'';let picture='';try{const url=new URL(rawPicture);if(url.protocol==='https:')picture=url.href}catch{}if(picture){box.innerHTML='<img src="'+escapeHtml(picture)+'" alt="Fotografia de perfil" referrerpolicy="no-referrer">';box.classList.add('has-photo')}else{const name=(metadata.full_name||metadata.name||profile?.full_name||profile?.email||'V').trim();box.textContent=(name[0]||'V').toLocaleUpperCase('pt-PT');box.classList.remove('has-photo')}}
 function closeAccountMenu(){const menu=$('accountMenu'),button=$('avatar');if(!menu||!button)return;menu.classList.add('hidden');button.setAttribute('aria-expanded','false')}
@@ -445,7 +445,7 @@ function renderProjectsTable(){
   const displayStatus=p.archived_at?'Arquivado':p.status;
   const modality=p.is_monthly?'Plano mensal':'Projeto pontual';
   const actions=isAdmin
-   ? '<td><div class="project-actions"><button class="action" type="button" data-project-deliver="'+p.id+'">Entregue</button><button class="action" type="button" data-project-archive="'+p.id+'">Arquivar</button></div></td>'
+   ? '<td><div class="project-actions"><button class="action" type="button" data-project-timeline="'+p.id+'">Cronologia</button><button class="action" type="button" data-project-deliver="'+p.id+'">Entregue</button><button class="action" type="button" data-project-archive="'+p.id+'">Arquivar</button></div></td>'
    : '';
   return '<tr><td><b>'+(parent?'↪️ ':'')+escapeHtml(p.title)+'</b></td><td>'+(parent?'Subprojeto de '+escapeHtml(parent.title):'Projeto principal')+'</td><td>'+statusTag(modality)+'</td><td>'+statusTag(displayStatus)+'</td><td>'+escapeHtml(p.description||'—').replace(/\n/g,'<br>')+'</td><td><button class="action" type="button" data-project-materials="'+p.id+'">Ver materiais</button></td>'+actions+'</tr>';
  }).join('')+
@@ -952,6 +952,7 @@ $('chatSendForm')?.addEventListener('submit',async e=>{
 /* Vibe Digital: pré-visualização segura, cronologia e gestão de planos mensais. */
 let clientPreviewId=null;
 let projectTimelineEvents=[];
+let financeRecords=[];
 let monthlyPlanSubscriptions=[];
 let monthlyPlanResponses=[];
 let monthlyPlanPayments=[];
@@ -1070,9 +1071,10 @@ loadData=async function(){
    supabase.from('monthly_plan_responses').select('*').order('created_at',{ascending:false}),
    supabase.from('monthly_plan_payments').select('*').order('paid_at',{ascending:false}),
    adminActionsAllowed()?supabase.from('notification_delivery_logs').select('*').order('attempted_at',{ascending:false}).limit(100):Promise.resolve({data:[]}),
-   supabase.from('portfolio_projects').select('*').order('sort_order',{ascending:true}).order('created_at',{ascending:false})
+   supabase.from('portfolio_projects').select('*').order('sort_order',{ascending:true}).order('created_at',{ascending:false}),
+    adminActionsAllowed()?supabase.from('finance_records').select('*').order('created_at',{ascending:false}):Promise.resolve({data:[]})
   ]);
-  const results=[['projetos',p],['conteúdos',q],['clientes',cl],['pedidos de contacto',req],['pedidos de projetos',pr],['atividade',act],['notificações',pn],['pedidos de planos',planReq],['conversas',chats],['favoritos',favorites],['cronologia',timeline],['planos mensais',subscriptions],['respostas a propostas',responses],['pagamentos',payments],['registos de notificações',logs],['portefólio',portfolioResult]];
+  const results=[['projetos',p],['conteúdos',q],['clientes',cl],['pedidos de contacto',req],['pedidos de projetos',pr],['atividade',act],['notificações',pn],['pedidos de planos',planReq],['conversas',chats],['favoritos',favorites],['cronologia',timeline],['planos mensais',subscriptions],['respostas a propostas',responses],['pagamentos',payments],['registos de notificações',logs],['portefólio',portfolioResult],['finanças',financeResult]];
   for(const [label,result] of results)if(result?.error)console.warn('Erro ao carregar '+label,result.error);
   const ownRows=rows=>(rows||[]).filter(row=>!isClientPreview()||row.client_id===target);
   projects=ownRows(p.data);posts=ownRows(q.data);profiles=cl.data||[];requests=adminActionsAllowed()?(req.data||[]):[];
@@ -1085,6 +1087,7 @@ loadData=async function(){
   monthlyPlanPayments=(payments.data||[]).filter(payment=>monthlyPlanSubscriptions.some(plan=>plan.id===payment.subscription_id));
   notificationDeliveryLogs=logs.data||[];
   portfolioItems=portfolioResult.data||[];
+   financeRecords=financeResult.data||[];
   await loadFiles();
   renderData();
  }catch(error){console.warn('Não foi possível atualizar o painel:',error)}
