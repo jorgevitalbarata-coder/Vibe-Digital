@@ -660,7 +660,7 @@ $('financeRecordForm')?.addEventListener('submit',async e=>{
  e.preventDefault();if(!adminActionsAllowed())return;
  const button=$('financeSaveBtn');button.disabled=true;button.textContent='A guardar…';
  try{
-  const status=$('financeStatus').value;
+  const status=$('financeRecordState').value;
   const row={title:$('financeTitle').value.trim(),record_type:$('financeType').value,amount:Number($('financeAmount').value),status,client_id:$('financeClient').value||null,project_id:$('financeProject').value||null,due_date:$('financeDueDate').value||null,paid_at:status==='Pago'?new Date().toISOString():null,payment_method:$('financeMethod').value,reference:$('financeReference').value.trim(),notes:$('financeNotes').value.trim(),created_by:user.id};
   const {error}=await supabase.from('finance_records').insert(row);if(error)throw error;
   e.currentTarget.reset();say('financeStatus','Movimento financeiro guardado.');await loadData();
