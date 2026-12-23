@@ -25,14 +25,14 @@ async function setAuthenticatedUser(authUser){user=authUser;const {data,error}=a
 function escapeHtml(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function switchAuth(next){mode=next;$('loginTab').classList.toggle('active',mode==='login');$('signupTab').classList.toggle('active',mode==='signup');$('nameField').classList.toggle('hidden',mode!=='signup');$('fullName').required=mode==='signup';$('authSubmit').textContent=mode==='login'?'Entrar na minha área ➜':'Criar a minha conta ➜';$('authPassword').autocomplete=mode==='login'?'current-password':'new-password';say('authStatus','')}
 $('loginTab').onclick=()=>switchAuth('login');$('signupTab').onclick=()=>switchAuth('signup');
-$('togglePassword').onclick=()=>{const input=$('authPassword'),show=input.type==='password';input.type=show?'text':'password';$('togglePassword').textContent=show?'◉':'◎';$('togglePassword').setAttribute('aria-label',show?'Ocultar palavra-passe':'Mostrar palavra-passe');$('togglePassword').setAttribute('aria-pressed',String(show));$('togglePassword').title=show?'Ocultar palavra-passe':'Mostrar palavra-passe'};
+$('togglePassword').onclick=()=>{const input=$('authPassword'),show=input.type==='password';input.type=show?'text':'password';$('togglePassword').innerHTML=show?'<i data-lucide="eye-off"></i>':'<i data-lucide="eye"></i>';window.lucide?.createIcons();$('togglePassword').setAttribute('aria-label',show?'Ocultar palavra-passe':'Mostrar palavra-passe');$('togglePassword').setAttribute('aria-pressed',String(show));$('togglePassword').title=show?'Ocultar palavra-passe':'Mostrar palavra-passe'};
 function showApp(){
  if(redirectAfterLogin())return;
  $('authView').classList.add('hidden');$('appView').classList.remove('hidden');document.querySelectorAll('.admin-only').forEach(el=>el.classList.toggle('hidden',!isAdmin));document.querySelectorAll('.client-only').forEach(el=>el.classList.toggle('hidden',isAdmin));
  setAvatar(user);
  $('userName').textContent=user.user_metadata?.full_name||user.email.split('@')[0];
- $('userRole').textContent=isAdmin?'👑 Administrador':'👤 Área de cliente';
- $('settingsEmail').textContent=user.email;$('settingsRole').textContent=isAdmin?'👑 Administrador':'👤 Cliente';
+ $('userRole').textContent=isAdmin?'<i data-lucide="shield-check"></i> Administrador':'<i data-lucide="user-round"></i> Área de cliente';
+ $('settingsEmail').textContent=user.email;$('settingsRole').textContent=isAdmin?'<i data-lucide="shield-check"></i> Administrador':'<i data-lucide="user-round"></i> Cliente';
  $('welcomeLabel').textContent=isAdmin?'PAINEL DE ADMINISTRAÇÃO':'ÁREA DE CLIENTE';
  $('welcomeTitle').textContent=isAdmin?'Olá, Jorge.':'Olá, '+(user.user_metadata?.full_name||'vamos a isso')+'.';
  $('welcomeText').textContent=isAdmin?'Aqui está a visão geral da Vibe Digital.':'Aqui tens tudo o que precisas para acompanhar o teu projeto.';
@@ -126,7 +126,7 @@ function renderAdminProjectRequests(){
 }
 function renderData(){
  const pending=posts.filter(p=>p.status==='Em revisão').length;
- const stats=isAdmin?[[ 'Clientes',customerProfiles().length,'Contas registadas','👥'],['Projetos',projects.length,'Projetos acompanhados','📁'],['Conteúdos',posts.length,'Publicações planeadas','📝'],['Pedidos',requests.filter(r=>(r.decision_status||'Pendente')==='Pendente').length+projectRequests.filter(r=>r.decision_status==='Pendente').length,'Por analisar','📩']]:[['Projetos',projects.length,'Projetos associados','📁'],['Pedidos',projectRequests.filter(r=>r.decision_status==='Pendente').length,'A aguardar decisão','📩'],['Aprovações',pending,'A aguardar a tua resposta','✅'],['Concluídos',projects.filter(p=>p.status==='Concluído').length,'Etapas concluídas','🎉']];
+ const stats=isAdmin?[[ 'Clientes',customerProfiles().length,'Contas registadas','👥'],['Projetos',projects.length,'Projetos acompanhados','folder'],['Conteúdos',posts.length,'Publicações planeadas','file-text'],['Pedidos',requests.filter(r=>(r.decision_status||'Pendente')==='Pendente').length+projectRequests.filter(r=>r.decision_status==='Pendente').length ,'Por analisar','inbox']]:[['Projetos',projects.length,'Projetos associados','folder'],['Pedidos',projectRequests.filter(r=>r.decision_status==='Pendente').length ,'A aguardar decisão','inbox'],['Aprovações',pending ,'A aguardar a tua resposta','check-circle'],['Concluídos',projects.filter(p=>p.status==='Concluído').length ,'Etapas concluídas','check-check']];
  $('stats').innerHTML=stats.map(s=>'<article class="stat"><div class="stat-top"><span>'+s[0]+'</span><span class="stat-icon">'+s[3]+'</span></div><strong>'+s[1]+'</strong><small>'+s[2]+'</small></article>').join('');
  $('projectList').innerHTML=projects.length?projects.slice(0,5).map(p=>'<div class="item"><div><b>'+escapeHtml(p.title)+'</b><small>'+escapeHtml(p.description||'Projeto Vibe Digital')+'</small></div>'+statusTag(p.status)+'</div>').join(''):'<div class="empty">Ainda não existem projetos associados.</div>';
  $('recentPosts').innerHTML=posts.length?posts.slice(0,5).map(p=>'<div class="item"><div><b>'+escapeHtml(p.title)+'</b><small>'+escapeHtml(p.platform)+' · '+(p.publish_date?new Date(p.publish_date+'T12:00:00').toLocaleDateString('pt-PT'):'Data por definir')+'</small></div>'+statusTag(p.status)+'</div>').join(''):'<div class="empty">Ainda não existem conteúdos.</div>';
@@ -875,10 +875,10 @@ function applyPortalMode(){
   const profile=activeClientProfile();
   if(!profile){clientPreviewId=null;return applyPortalMode()}
   $('userName').textContent=profile.full_name||profile.email||'Cliente';
-  $('userRole').textContent='👁️ Pré-visualização · 🛠️ Administração';
+  $('userRole').textContent='<i data-lucide="eye"></i> Pré-visualização · <i data-lucide="settings"></i> Administração';
   setAvatar(user);
   $('settingsEmail').textContent=profile.email||'—';
-  $('settingsRole').textContent='👁️ Pré-visualização (sessão admin)';
+  $('settingsRole').textContent='<i data-lucide="eye"></i> Pré-visualização (sessão admin)';
   $('welcomeLabel').textContent='PRÉ-VISUALIZAÇÃO DA ÁREA DE CLIENTE';
   $('welcomeTitle').textContent='Olá, '+(profile.full_name||'cliente')+'.';
   $('welcomeText').textContent='Estás na interface de cliente da tua própria conta. Podes testar as funcionalidades; a sessão continua a ser de administração.';
