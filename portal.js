@@ -124,8 +124,8 @@ function renderProjectsTable(){
   if(aRoot!==bRoot)return aRoot-bRoot;
   return new Date(a.created_at)-new Date(b.created_at);
  });
- return '<div class="table-wrap"><table><thead><tr><th>Projeto</th><th>Tipo</th><th>Estado</th><th>Descrição</th></tr></thead><tbody>'+
- ordered.map(p=>{const parent=projectParent(p);return '<tr><td><b>'+(parent?'↪️ ':'')+escapeHtml(p.title)+'</b></td><td>'+(parent?'Subprojeto de '+escapeHtml(parent.title):'Projeto principal')+'</td><td>'+statusTag(p.status)+'</td><td>'+escapeHtml(p.description||'—').replace(/\n/g,'<br>')+'</td></tr>'}).join('')+
+ return '<div class="table-wrap"><table><thead><tr><th>Projeto</th><th>Tipo</th><th>Estado</th><th>Descrição</th>'+(isAdmin?'<th>Código privado</th>':'')+'</tr></thead><tbody>'+
+ ordered.map(p=>{const parent=projectParent(p);return '<tr><td><b>'+(parent?'↪️ ':'')+escapeHtml(p.title)+'</b></td><td>'+(parent?'Subprojeto de '+escapeHtml(parent.title):'Projeto principal')+'</td><td>'+statusTag(p.status)+'</td><td>'+escapeHtml(p.description||'—').replace(/\n/g,'<br>')+'</td>'+(isAdmin?'<td><b>'+escapeHtml(p.public_tracking_code||'—')+'</b></td>':'')+'</tr>'}).join('')+
  '</tbody></table></div>';
 }
 function renderClientProjectRequests(){
