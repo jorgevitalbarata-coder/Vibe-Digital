@@ -51,7 +51,7 @@ function showApp(){
  $('welcomeLabel').textContent=isAdmin?'PAINEL DE ADMINISTRAÇÃO':'ÁREA DE CLIENTE';
  $('welcomeTitle').textContent=isAdmin?'Olá, Jorge.':'Olá, '+(user.user_metadata?.full_name||'vamos a isso')+'.';
  $('welcomeText').textContent=isAdmin?'Aqui está a visão geral da Vibe Digital.':'Aqui tens tudo o que precisas para acompanhar o teu projeto.';
- $('today').textContent=new Intl.DateTimeFormat('pt-PT',{dateStyle:'full'}).format(new Date());
+ // A data foi substituída pelo anúncio da Vibe IA no cabeçalho.
  renderNav();if(!isAdmin)window.dispatchEvent(new Event('vibe:client-ready'));const requestedPanel=new URLSearchParams(window.location.search).get('view');if(requestedPanel&&['notifications','plans','chat'].includes(requestedPanel)&&(!isAdmin||requestedPanel==='chat'))openView(requestedPanel);const globalSearch=$('globalClientSearch');if(globalSearch&&!globalSearch.dataset.bound){globalSearch.dataset.bound='1';globalSearch.addEventListener('input',renderGlobalSearchResults);document.addEventListener('click',event=>{const box=$('globalSearchResults');if(box&&!event.target.closest('.global-client-search'))box.hidden=true})}loadData();startLiveUpdates();
 }
 const NAV_ICON_SVG={
