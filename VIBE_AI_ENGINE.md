@@ -1,49 +1,30 @@
-# Motor de IA da Vibe Digital
+# Motor próprio da Vibe IA
 
-## Arquitetura atual
+## Arquitetura
 
-A interface da Vibe IA chama a Edge Function `vibe-ai` do Supabase. A função valida a sessão, aplica o limite diário por utilizador e encaminha a conversa para um servidor de inferência compatível com a API OpenAI Chat Completions.
+A Vibe IA executa o modelo de linguagem Qwen 3 diretamente no navegador através de WebLLM e WebGPU.
 
-A aplicação já não envia pedidos à OpenAI. O modelo é configurável e pode ser alojado pela Vibe Digital num servidor próprio.
+- Não precisa de servidor GPU contratado.
+- Não precisa de chave de API.
+- As mensagens da conversa são processadas no dispositivo e não são enviadas a um serviço de inferência.
+- O modelo é descarregado do repositório público de modelos na primeira utilização e fica guardado na cache do navegador, quando o armazenamento permite.
+- A autenticação do portal continua a ser necessária para entrar na área reservada.
 
-## Pacote de alojamento preparado
+## Modelo
 
-A pasta `ai-engine/` contém uma configuração Docker para executar:
-- Ollama, que aloja o modelo `qwen3:8b`;
-- LiteLLM, que disponibiliza uma API compatível com OpenAI e protege o acesso com uma chave privada;
-- Caddy, que termina HTTPS automaticamente para o domínio configurado.
+Modelo preferencial: `Qwen3-1.7B-q4f16_1-MLC`, carregado através do pacote `@mlc-ai/web-llm`.
 
-O servidor precisa de Docker com suporte NVIDIA/Container Toolkit e uma GPU compatível. Como referência prática, reservar pelo menos 12 GB de VRAM para o modelo 8B quantizado, além de RAM e armazenamento para o sistema e os pesos. O desempenho depende do hardware e da quantização.
+A execução exige um navegador com WebGPU e hardware compatível. O desempenho depende da GPU, memória disponível, navegador e temperatura/limites do dispositivo. O primeiro carregamento pode demorar e descarregar aproximadamente 1–2 GB. O modelo não é executado em dispositivos sem WebGPU; nesses casos a interface apresenta uma mensagem explicativa.
 
-No servidor, um adulto responsável deverá copiar `ai-engine/.env.example` para `.env`, definir um domínio próprio apontado para o IP do servidor e gerar uma chave aleatória longa para `LITELLM_MASTER_KEY`. Depois, iniciar os serviços com Docker Compose e descarregar o modelo com `docker compose exec ollama ollama pull qwen3:8b`. O ficheiro `.env` está excluído do Git.
+## Limitações
 
-## O que falta para gerar respostas
+- É um modelo aberto executado localmente, não um modelo treinado de raiz pela Vibe Digital.
+- Um modelo local de 1,7 mil milhões de parâmetros é mais limitado do que modelos grandes alojados em centros de dados.
+- A primeira utilização exige ligação à Internet para descarregar o motor e os pesos.
+- A cache pode ser apagada pelo navegador, obrigando a descarregar novamente.
+- Não há sincronização automática das conversas entre dispositivos.
+- A prompt de segurança não substitui moderação independente nem revisão antes de disponibilizar a ferramenta a clientes.
 
-É necessário alojar um modelo de linguagem de código aberto num servidor com memória/CPU/GPU suficientes e disponibilizar um endpoint HTTPS compatível com:
+## Desenvolvimento
 
-`POST https://TEU-SERVIDOR/v1/chat/completions`
-
-O servidor tem de aceitar mensagens com os papéis `system`, `user` e `assistant` e devolver `choices[0].message.content`.
-
-## Segredos no Supabase
-
-No Dashboard do projeto, abrir Edge Functions → Secrets e configurar:
-
-- `VIBE_MODEL_BASE_URL`: endereço HTTPS base do servidor, sem a parte final `/chat/completions` (por exemplo, `https://ia.exemplo.pt/v1`).
-- `VIBE_MODEL_NAME`: identificador exato do modelo instalado no servidor.
-- `VIBE_MODEL_API_KEY`: chave privada do servidor, se este exigir autenticação.
-
-Nunca colocar estes valores em `portal.js`, `portal.html`, `portal-config.js`, no browser ou num commit público. Não enviar chaves por mensagens.
-
-As variáveis Supabase existentes são fornecidas pelo ambiente da Edge Function. A função continua a exigir sessão autenticada e mantém o limite de 20 mensagens/dia por utilizador.
-
-## Estado e limitações
-
-- Gateway do modelo: implementado e publicado na Edge Function.
-- Integração do frontend: implementada.
-- OpenAI: removida do caminho de execução.
-- Servidor do modelo: ainda não contratado/configurado.
-- Respostas inteligentes reais: ainda não testáveis até existir um endpoint HTTPS ativo.
-- Segurança: as instruções do modelo incluem regras de utilização adequada à idade, mas isso não substitui moderação independente, testes de segurança, monitorização e revisão por um adulto responsável antes de disponibilizar o serviço a clientes.
-
-A Vibe IA não é um modelo treinado do zero pela Vibe Digital. É uma aplicação própria que executa um modelo de pesos abertos num servidor configurado para o projeto.
+O frontend chama `window.VibeLocalAI.ask(messages, onProgress)`, implementado em `vibe-ai-local.js`. O motor é inicializado apenas quando o utilizador envia a primeira mensagem. A interface mostra o progresso de carregamento.
