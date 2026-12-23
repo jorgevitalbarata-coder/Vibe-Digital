@@ -6,6 +6,17 @@ A interface da Vibe IA chama a Edge Function `vibe-ai` do Supabase. A função v
 
 A aplicação já não envia pedidos à OpenAI. O modelo é configurável e pode ser alojado pela Vibe Digital num servidor próprio.
 
+## Pacote de alojamento preparado
+
+A pasta `ai-engine/` contém uma configuração Docker para executar:
+- Ollama, que aloja o modelo `qwen3:8b`;
+- LiteLLM, que disponibiliza uma API compatível com OpenAI e protege o acesso com uma chave privada;
+- Caddy, que termina HTTPS automaticamente para o domínio configurado.
+
+O servidor precisa de Docker com suporte NVIDIA/Container Toolkit e uma GPU compatível. Como referência prática, reservar pelo menos 12 GB de VRAM para o modelo 8B quantizado, além de RAM e armazenamento para o sistema e os pesos. O desempenho depende do hardware e da quantização.
+
+No servidor, um adulto responsável deverá copiar `ai-engine/.env.example` para `.env`, definir um domínio próprio apontado para o IP do servidor e gerar uma chave aleatória longa para `LITELLM_MASTER_KEY`. Depois, iniciar os serviços com Docker Compose e descarregar o modelo com `docker compose exec ollama ollama pull qwen3:8b`. O ficheiro `.env` está excluído do Git.
+
 ## O que falta para gerar respostas
 
 É necessário alojar um modelo de linguagem de código aberto num servidor com memória/CPU/GPU suficientes e disponibilizar um endpoint HTTPS compatível com:
