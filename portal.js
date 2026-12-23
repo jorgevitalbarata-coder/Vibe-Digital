@@ -137,10 +137,11 @@ function renderClientProjectRequests(){
 }
 function renderAdminProjectRequests(){
  const container=$('projectRequestsAdmin');if(!container||!isAdmin)return;
- if(!projectRequests.length){container.className='empty';container.textContent='Ainda não existem pedidos de projetos.';return}
+ const activeProjectRequests=projectRequests.filter(r=>r.decision_status!=='Recusado');
+ if(!activeProjectRequests.length){container.className='empty';container.textContent='Não existem pedidos de projetos por analisar.';return}
  container.className='';
  container.innerHTML='<div class="table-wrap"><table><thead><tr><th>Cliente</th><th>Pedido</th><th>Tipo</th><th>Data</th><th>Estado</th><th></th></tr></thead><tbody>'+
- projectRequests.map(r=>{const profile=profiles.find(p=>p.id===r.client_id);const parent=projects.find(p=>p.id===r.parent_project_id);return '<tr><td><b>'+escapeHtml(profile?.full_name||'Cliente')+'</b><small style="display:block;color:#91a0b0">'+escapeHtml(profile?.email||'')+'</small></td><td><b>'+escapeHtml(r.title)+'</b><small style="display:block;color:#91a0b0">'+escapeHtml(r.service)+' · '+(r.is_monthly?'Plano mensal':'Projeto pontual')+'</small></td><td>'+(r.request_type==='Subprojeto'?'Subprojeto de '+escapeHtml(parent?.title||'projeto'):'Projeto novo')+'</td><td>'+new Date(r.created_at).toLocaleDateString('pt-PT')+'</td><td>'+statusTag(r.decision_status)+'</td><td><button class="action" type="button" data-project-request-detail="'+r.id+'">Ver pedido</button></td></tr>'}).join('')+
+ activeProjectRequests.map(r=>{const profile=profiles.find(p=>p.id===r.client_id);const parent=projects.find(p=>p.id===r.parent_project_id);return '<tr><td><b>'+escapeHtml(profile?.full_name||'Cliente')+'</b><small style="display:block;color:#91a0b0">'+escapeHtml(profile?.email||'')+'</small></td><td><b>'+escapeHtml(r.title)+'</b><small style="display:block;color:#91a0b0">'+escapeHtml(r.service)+' · '+(r.is_monthly?'Plano mensal':'Projeto pontual')+'</small></td><td>'+(r.request_type==='Subprojeto'?'Subprojeto de '+escapeHtml(parent?.title||'projeto'):'Projeto novo')+'</td><td>'+new Date(r.created_at).toLocaleDateString('pt-PT')+'</td><td>'+statusTag(r.decision_status)+'</td><td><button class="action" type="button" data-project-request-detail="'+r.id+'">Ver pedido</button></td></tr>'}).join('')+
  '</tbody></table></div>';
  document.querySelectorAll('[data-project-request-detail]').forEach(b=>b.onclick=()=>openProjectRequestDetails(b.dataset.projectRequestDetail));
 }
@@ -189,8 +190,15 @@ function renderData(){
  const rejectedRequests=requests.filter(r=>r.decision_status==='Recusado');
  const requestRows=rows=>rows.length?'<div class="table-wrap"><table><thead><tr><th>Cliente</th><th>Projeto / marca</th><th>Serviço</th><th>Data</th><th>Decisão</th><th></th></tr></thead><tbody>'+rows.map(r=>'<tr><td class="request-client-cell" data-request-client="'+r.id+'" title="Clica duas vezes para abrir os dados do pedido" style="cursor:pointer"><b>'+escapeHtml(r.name)+'</b><br>'+escapeHtml(r.email)+'</td><td>'+escapeHtml(r.business||'—')+'</td><td>'+escapeHtml(r.service||'—')+'</td><td>'+new Date(r.created_at).toLocaleDateString('pt-PT')+'</td><td>'+statusTag(r.decision_status||'Pendente')+'</td><td><button class="action" data-request-detail="'+r.id+'">Ver pedido</button></td></tr>').join('')+'</tbody></table></div>':'<div class="empty">Não existem pedidos nesta secção.</div>';
  $('requestsList').className='';$('requestsList').innerHTML=requestRows(activeRequests);
- $('rejectedList').className='';$('rejectedList').innerHTML=requestRows(rejectedRequests);
+ $('rejectedList').className='';
+ const rejectedProjectRequests=projectRequests.filter(r=>r.decision_status==='Recusado');
+ const rejectedProjectRows=rejectedProjectRequests.length
+  ? '<h4 style="margin:22px 0 10px">Pedidos de projetos recusados</h4><div class="table-wrap"><table><thead><tr><th>Cliente</th><th>Projeto</th><th>Tipo</th><th>Data</th><th></th></tr></thead><tbody>'+
+    rejectedProjectRequests.map(r=>{const profile=profiles.find(p=>p.id===r.client_id);return '<tr><td>'+escapeHtml(profile?.full_name||'Cliente')+'<small style="display:block;color:#91a0b0">'+escapeHtml(profile?.email||'')+'</small></td><td>'+escapeHtml(r.title)+'</td><td>'+(r.request_type==='Subprojeto'?'Subprojeto':'Projeto novo')+'</td><td>'+new Date(r.created_at).toLocaleDateString('pt-PT')+'</td><td><button class="action" type="button" data-project-request-detail="'+r.id+'">Ver pedido</button></td></tr>'}).join('')+
+   '</tbody></table></div>' : '';
+ $('rejectedList').innerHTML=requestRows(rejectedRequests)+rejectedProjectRows;
  document.querySelectorAll('[data-request-detail]').forEach(b=>b.onclick=()=>openRequestDetails(b.dataset.requestDetail));
+ document.querySelectorAll('[data-project-request-detail]').forEach(b=>b.onclick=()=>openProjectRequestDetails(b.dataset.projectRequestDetail));
  document.querySelectorAll('[data-request-client]').forEach(cell=>cell.ondblclick=()=>openRequestDetails(cell.dataset.requestClient));
  const clientSelect=$('fileClientSelect');if(clientSelect){clientSelect.innerHTML='<option value="">Seleciona um cliente</option>'+customerProfiles().map(p=>'<option value="'+p.id+'">'+escapeHtml(p.full_name||p.email)+' — '+escapeHtml(p.email)+'</option>').join('');clientSelect.classList.toggle('hidden',!isAdmin)}
  $('filesList').className=files.length?'':'empty';
@@ -288,7 +296,12 @@ function openProjectRequestDetails(id){
  '<div class="field"><label>Data do pedido</label><div>'+new Date(r.created_at).toLocaleString('pt-PT')+'</div></div>'+
  (r.decision_note?'<div class="field"><label>Nota da administração</label><div>'+escapeHtml(r.decision_note)+'</div></div>':'');
  $('requestDetailStatus').textContent='';
- $('requestDecisionActions').classList.toggle('hidden',r.decision_status==='Recusado'||r.decision_status==='Aceite');
+ const isRejected=r.decision_status==='Recusado';
+ $('requestDecisionActions').classList.remove('hidden');
+ document.querySelector('[data-request-decision="Recusado"]').classList.toggle('hidden',isRejected);
+ document.querySelector('[data-request-decision="Aceite"]').classList.toggle('hidden',isRejected||r.decision_status==='Aceite');
+ const waitButton=document.querySelector('[data-request-decision="Em espera"]');
+ waitButton.textContent=isRejected?'Voltar a colocar em espera':'Colocar em espera';
  document.querySelector('[data-request-decision="Aceite"]').textContent='Aceitar projeto';
  document.querySelectorAll('[data-request-decision]').forEach(b=>b.onclick=()=>updateProjectRequestDecision(id,b.dataset.requestDecision));
  $('requestDetailBack').classList.remove('hidden');
