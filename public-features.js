@@ -114,7 +114,7 @@ async function installAdminTools(){
  const channel=db.channel('vibe-public-admin').on('postgres_changes',{event:'*',schema:'public',table:'public_quote_requests'},load).on('postgres_changes',{event:'*',schema:'public',table:'visitor_chat_threads'},load).on('postgres_changes',{event:'*',schema:'public',table:'project_change_requests'},load).subscribe();
 }
 const bootAdminTools=()=>{const app=$('appView');if(app&&!app.classList.contains('hidden'))installAdminTools()};
-if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>{installQuoteForm();installTrackingAndNews();installVisitorChat();bootAdminTools()});else{installQuoteForm();installTrackingAndNews();installVisitorChat();bootAdminTools()}
-const appView=$('appView');if(appView)new MutationObserver(bootAdminTools).observe(appView,{attributes:true,attributeFilter:['class']});
-window.setInterval(()=>{if($('publicRequestsAdminPanel'))return;bootAdminTools()},1800);
+const boot=()=>{if(!location.pathname.endsWith('portal.html')){installQuoteForm();installTrackingAndNews();installVisitorChat()}bootAdminTools()};
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot);else boot();
+const appView=$('appView');if(appView){new MutationObserver(bootAdminTools).observe(appView,{attributes:true,attributeFilter:['class']});const adminBootTimer=window.setInterval(()=>{if($('publicRequestsAdminPanel'))window.clearInterval(adminBootTimer);else bootAdminTools()},1800)}
 })();
