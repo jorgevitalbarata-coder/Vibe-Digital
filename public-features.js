@@ -4,6 +4,7 @@
 const cfg=window.VIBE_SUPABASE_URL&&window.VIBE_SUPABASE_ANON_KEY;
 if(!cfg||!window.supabase)return;
 const db=window.supabase.createClient(window.VIBE_SUPABASE_URL,window.VIBE_SUPABASE_ANON_KEY);
+const keyedClient=(header,value)=>window.supabase.createClient(window.VIBE_SUPABASE_URL,window.VIBE_SUPABASE_ANON_KEY,{global:{headers:{[header]:value}}});
 const $=id=>document.getElementById(id);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const safe=(v)=>String(v||'').trim();
@@ -61,7 +62,7 @@ function installTrackingAndNews(){
   const footer=document.querySelector('footer');footer?.before(section);
  }
  if(!$('publicNews')){const news=document.createElement('section');news.className='public-feature';news.id='publicNews';news.innerHTML='<h2>Novidades Vibe Digital</h2><p>Acompanha os projetos, melhorias e notícias da Vibe Digital.</p><div class="public-news-grid" id="publicNewsGrid">A carregar novidades…</div>';const footer=document.querySelector('footer');footer?.before(news)}
- $('publicTrackingForm')?.addEventListener('submit',async e=>{e.preventDefault();const out=$('publicTrackingResult');out.textContent='A consultar…';try{const {data,error}=await db.rpc('public_project_status',{p_code:safe($('publicTrackingCode').value)});if(error)throw error;const p=data?.[0];out.textContent=p?'Projeto: '+p.project_title+' · Estado atual: '+p.project_status:'Não foi encontrado nenhum projeto com esse código.'}catch(err){out.textContent=err.message||'Não foi possível consultar o estado.'}});
+ $('publicTrackingForm')?.addEventListener('submit',async e=>{e.preventDefault();const out=$('publicTrackingResult');out.textContent='A consultar…';try{const code=safe($('publicTrackingCode').value).toUpperCase(),scoped=keyedClient('x-vibe-project-code',code);const {data,error}=await scoped.from('project_public_tracking').select('project_title,project_status').eq('tracking_code',code).maybeSingle();if(error)throw error;out.textContent=data?'Projeto: '+data.project_title+' · Estado atual: '+data.project_status:'Não foi encontrado nenhum projeto com esse código.'}catch(err){out.textContent=err.message||'Não foi possível consultar o estado.'}});
  $('publicChangeForm')?.addEventListener('submit',async e=>{e.preventDefault();const out=$('changeResult');out.textContent='A enviar…';try{const {error}=await db.rpc('public_project_change_request',{p_code:safe($('changeCode').value),p_name:safe($('changeName').value),p_email:safe($('changeEmail').value),p_details:safe($('changeDetails').value)});if(error)throw error;out.textContent='Pedido de alteração enviado. Obrigado!';e.currentTarget.reset()}catch(err){out.textContent=err.message||'Não foi possível enviar o pedido.'}});
  db.from('public_news').select('id,title,summary,body,created_at').eq('is_published',true).order('created_at',{ascending:false}).limit(12).then(({data,error})=>{const target=$('publicNewsGrid');if(!target)return;target.innerHTML=error?'<p>As novidades estarão disponíveis em breve.</p>':(data||[]).length?(data||[]).map(n=>'<article class="public-news-card"><small>'+new Date(n.created_at).toLocaleDateString('pt-PT')+'</small><h3>'+esc(n.title)+'</h3><p>'+esc(n.summary||n.body)+'</p></article>').join(''):'<p>Ainda não existem novidades publicadas.</p>'});
 }
@@ -71,17 +72,17 @@ function installVisitorChat(){
  const launcher=document.createElement('button');launcher.id='vibeChatLauncher';launcher.type='button';launcher.textContent='Falar com a Vibe';
  const panel=document.createElement('section');panel.id='vibeChatPanel';panel.innerHTML='<header><span>Chat Vibe Digital</span><button type="button" id="vibeChatClose" aria-label="Fechar chat">×</button></header><div id="vibeChatMessages"><p>Escreve-nos. A equipa responde por aqui.</p></div><form id="vibeChatForm"><input id="vibeChatName" maxlength="120" placeholder="O teu nome" required><input id="vibeChatEmail" type="email" maxlength="254" placeholder="O teu email" required><textarea id="vibeChatBody" maxlength="4000" placeholder="Escreve a tua mensagem…" required></textarea><button type="submit">Enviar</button></form>';
  document.body.append(launcher,panel);launcher.onclick=()=>panel.classList.toggle('open');$('vibeChatClose').onclick=()=>panel.classList.remove('open');
- const key='vibeVisitorChatV1';let session;try{session=JSON.parse(localStorage.getItem(key)||'null')}catch{}
- let channel=null;
- async function loadMessages(){if(!session?.thread_id||!session?.access_key)return;const {data,error}=await db.rpc('visitor_chat_read',{p_thread:session.thread_id,p_key:session.access_key});if(error)return;const box=$('vibeChatMessages');box.innerHTML=(data||[]).map(m=>'<div class="vibe-chat-msg '+(m.sender_role==='admin'?'admin':'')+'">'+esc(m.body)+'<small style="display:block;opacity:.7;margin-top:4px">'+new Date(m.created_at).toLocaleTimeString('pt-PT',{hour:'2-digit',minute:'2-digit'})+'</small></div>').join('');box.scrollTop=box.scrollHeight;}
+ const storageKey='vibeVisitorChatV1';let session;try{session=JSON.parse(localStorage.getItem(storageKey)||'null')}catch{}
+ let visitorDb=session?.access_key?keyedClient('x-vibe-chat-key',session.access_key):null;
+ async function loadMessages(){if(!session?.thread_id||!visitorDb)return;const {data,error}=await visitorDb.from('visitor_chat_messages').select('id,sender_role,body,created_at').eq('thread_id',session.thread_id).order('created_at',{ascending:true});if(error)return;const box=$('vibeChatMessages');box.innerHTML=(data||[]).map(m=>'<div class="vibe-chat-msg '+(m.sender_role==='admin'?'admin':'')+'">'+esc(m.body)+'<small style="display:block;opacity:.7;margin-top:4px">'+new Date(m.created_at).toLocaleTimeString('pt-PT',{hour:'2-digit',minute:'2-digit'})+'</small></div>').join('');box.scrollTop=box.scrollHeight;}
  if(session?.thread_id){$('vibeChatName').value=session.name||'';$('vibeChatEmail').value=session.email||'';loadMessages();window.setInterval(loadMessages,5000)}
  $('vibeChatForm').addEventListener('submit',async e=>{e.preventDefault();const body=safe($('vibeChatBody').value);if(!body)return;const button=e.currentTarget.querySelector('button');button.disabled=true;try{
-  if(!session){const {data,error}=await db.rpc('visitor_chat_start',{p_name:safe($('vibeChatName').value),p_email:safe($('vibeChatEmail').value),p_body:body});if(error)throw error;session={...data,name:safe($('vibeChatName').value),email:safe($('vibeChatEmail').value)};localStorage.setItem(key,JSON.stringify(session));if(channel)await db.removeChannel(channel);window.setInterval(loadMessages,5000)}
-  else{const {error}=await db.rpc('visitor_chat_send',{p_thread:session.thread_id,p_key:session.access_key,p_body:body});if(error)throw error}
-  $('vibeChatBody').value='';await loadMessages();
+  if(!session){const access_key=crypto.randomUUID();visitorDb=keyedClient('x-vibe-chat-key',access_key);const name=safe($('vibeChatName').value),email=safe($('vibeChatEmail').value);const {data:thread,error:threadError}=await visitorDb.from('visitor_chat_threads').insert({access_key,visitor_name:name,visitor_email:email}).select('id').single();if(threadError)throw threadError;session={thread_id:thread.id,access_key,name,email};localStorage.setItem(storageKey,JSON.stringify(session));}
+  const {error}=await visitorDb.from('visitor_chat_messages').insert({thread_id:session.thread_id,sender_role:'visitor',body});if(error)throw error;
+  if(!session.notified){notifyEmail('Nova conversa no chat — Vibe Digital',session.name,session.email,body);session.notified=true;localStorage.setItem(storageKey,JSON.stringify(session))}else notifyEmail('Nova mensagem no chat — Vibe Digital',session.name,session.email,body);
+  $('vibeChatBody').value='';await loadMessages();if(!window.vibeVisitorPoll){window.vibeVisitorPoll=window.setInterval(loadMessages,5000)}
  }catch(err){alert(err.message||'Não foi possível enviar a mensagem.')}finally{button.disabled=false}});
 }
-
 async function installAdminTools(){
  if(!location.pathname.endsWith('portal.html')||$('publicRequestsAdminPanel'))return;
  const {data:isAdmin,error}=await db.rpc('is_vibe_admin');if(error||!isAdmin)return;
