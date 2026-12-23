@@ -211,7 +211,7 @@ async function installAdminTools(){
  window.setInterval(load,7000);
 }
 const bootAdminTools=()=>{const app=$('appView');if(app&&!app.classList.contains('hidden'))installAdminTools()};
-const boot=()=>{if(!location.pathname.endsWith('portal.html')){installQuoteForm();installVisitorChat()}bootAdminTools()};
+const boot=()=>{installEmailOptions();if(!location.pathname.endsWith('portal.html')){installQuoteForm();installVisitorChat()}bootAdminTools()};
 function installEmailOptions(){
  const link=$('vibeEmailOptionsLink'),modal=$('vibeEmailOptionsModal');if(!link||!modal||link.dataset.bound)return;link.dataset.bound='1';
  const close=()=>{modal.hidden=true;link.focus()};
