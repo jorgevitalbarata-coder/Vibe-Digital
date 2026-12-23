@@ -639,7 +639,7 @@ function renderArchivedProjects(){
   const client=profiles.find(x=>x.id===p.client_id),parent=projects.find(x=>x.id===p.parent_project_id);
   const label=p.archived_at?(p.status==='Concluído'?'Terminado e arquivado':'Arquivado'):'Terminado';
   const date=p.archived_at||p.finished_at||p.created_at;
-  return '<tr><td><b>'+escapeHtml(client?.full_name||'Cliente')+'</b><small style="display:block;color:#91a0b0">'+escapeHtml(client?.email||'')+'</small></td><td><b>'+escapeHtml(p.title)+'</b></td><td>'+(parent?'Subprojeto de '+escapeHtml(parent.title):'Projeto principal')+'</td><td>'+statusTag(label)+'</td><td>'+new Date(date).toLocaleDateString('pt-PT')+'</td><td><div class="project-actions"><button class="action" type="button" data-project-materials="'+p.id+'">Ver materiais</button><button class="action" type="button" data-project-restore="'+p.id+'">Repor nos ativos</button></div></td></tr>';
+  return '<tr><td><b>'+escapeHtml(client?.full_name||'Cliente')+'</b><small style="display:block;color:#91a0b0">'+escapeHtml(client?.email||'')+'</small></td><td><b>'+escapeHtml(p.title)+'</b></td><td>'+(parent?'Subprojeto de '+escapeHtml(parent.title):'Projeto principal')+'</td><td>'+statusTag(label)+'</td><td>'+new Date(date).toLocaleDateString('pt-PT')+'</td><td><div class="project-actions"><button class="action" type="button" data-project-materials="'+p.id+'">Ver materiais</button><button class="action" type="button" data-project-timeline="'+p.id+'">Cronologia</button><button class="action" type="button" data-project-restore="'+p.id+'">Repor nos ativos</button></div></td></tr>';
  }).join('')+
  '</tbody></table></div>';
  box.querySelectorAll('[data-project-materials]').forEach(b=>b.onclick=()=>openProjectMaterials(b.dataset.projectMaterials));
