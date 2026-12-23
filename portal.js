@@ -1271,6 +1271,12 @@ $('monthlyPlanForm')?.addEventListener('submit',async e=>{
     .eq('id',form.dataset.requestId);
    if(requestUpdateError)console.warn('A proposta foi guardada, mas o estado do pedido não foi atualizado:',requestUpdateError);
   }
+  const clientMessage='Atualização do plano mensal «'+payload.plan_name+'».\nEstado: '+status+'.\nValor: '+(payload.monthly_price==null?'a negociar':new Intl.NumberFormat('pt-PT',{style:'currency',currency:'EUR'}).format(payload.monthly_price)+' / mês')+'.\nCondições: '+payload.price_terms+(status==='Proposta enviada'?'\nPodes consultar e responder na área Planos.':'');
+  const {error:chatError}=await supabase.from('chat_messages').insert({
+   client_id:clientId,sender_id:user.id,sender_role:'admin',body:clientMessage,
+   plan_request_id:form.dataset.requestId||null
+  });
+  if(chatError)console.warn('A proposta foi guardada, mas a mensagem não foi enviada para o chat:',chatError);
   $('monthlyPlanBack').classList.add('hidden');await loadData();
   const created=monthlyPlanSubscriptions.find(p=>p.id===result.data.id);
   if(created?.project_id)await dispatchLatestProjectNotification({id:created.project_id,client_id:created.client_id},savedAt);
