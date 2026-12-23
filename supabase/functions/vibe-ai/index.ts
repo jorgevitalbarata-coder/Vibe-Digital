@@ -79,7 +79,7 @@ Deno.serve(async (req: Request) => {
     error: "O motor Vibe IA está preparado, mas falta ligar o servidor do modelo de linguagem."
   }, 503, origin);
 
-  if (!/^https:\/\//i.test(MODEL_BASE_URL) && !/^http:\/\/(localhost|127\\.0\\.0\\.1)(:\\d+)?\//i.test(MODEL_BASE_URL)) {
+  if (!/^https:\/\//i.test(MODEL_BASE_URL)) {
     return json({ error: "O endereço do servidor de IA tem de usar HTTPS." }, 503, origin);
   }
 
