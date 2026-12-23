@@ -4,6 +4,19 @@ const BUCKET='vibe-client-files';
 const $=id=>document.getElementById(id);
 let supabase=null,user=null,isAdmin=false,projects=[],posts=[],portfolioItems=[],profiles=[],requests=[],projectRequests=[],activity=[],activityExpanded=false,files=[],projectNotifications=[],clientPlanRequests=[],chatMessages=[],chatFavorites=[],activeChatClientId=null,chatHoldTimer=null,mode='login';
 let realtimeChannel=null,refreshInterval=null,liveRefreshTimeout=null,dataRefreshInProgress=false,dataRefreshQueued=false,visibilityRefreshBound=false;
+const THEME_KEY='vibeDigitalTheme';
+function applyPortalTheme(theme){
+ const selected=theme==='dark'?'dark':'light';
+ document.documentElement.dataset.theme=selected;
+ document.querySelectorAll('[data-theme-choice]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.themeChoice===selected)));
+ return selected;
+}
+applyPortalTheme(localStorage.getItem(THEME_KEY)||'light');
+document.querySelectorAll('[data-theme-choice]').forEach(button=>button.addEventListener('click',()=>{
+ const selected=applyPortalTheme(button.dataset.themeChoice);
+ localStorage.setItem(THEME_KEY,selected);
+ const status=$('themeStatus');if(status)status.textContent=selected==='dark'?'Modo escuro ativado.':'Modo claro ativado.';
+}));
 const RETURN_KEY='vibeDigitalAfterLogin';
 function safeReturnTarget(raw){
  if(!raw)return '';
