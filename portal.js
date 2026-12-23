@@ -124,27 +124,38 @@ function renderGlobalSearchResults(){
  if(!query){box.hidden=true;box.innerHTML='';return}
  const includes=value=>String(value??'').toLocaleLowerCase('pt-PT').includes(query);
  const records=[];
- const add=(items,type,view,icon,titleOf,detailOf,idOf)=>{
+ const add=(items,type,view,icon,titleOf,detailOf,idOf,openAction)=>{
   for(const item of items||[]){
-   const title=titleOf(item)||type,detail=detailOf(item)||'';
+   const title=String(titleOf(item)||type),detail=String(detailOf(item)||'');
    const haystack=[title,detail,...Object.values(item||{}).filter(v=>typeof v==='string')].join(' ');
-   if(includes(haystack))records.push({type,view,icon,title,detail,id:idOf(item)});
+   if(includes(haystack))records.push({type,view,icon,title,detail,id:idOf(item),openAction});
   }
  };
- add(customerProfiles(),'Cliente','clients','users',x=>x.full_name||x.email,x=>x.email,x=>x.id);
- add(projects,'Projeto','projects','folder',x=>x.title,x=>[x.status,x.description].filter(Boolean).join(' · '),x=>x.id);
- add(projectRequests,'Pedido de projeto','project-requests','inbox',x=>x.title,x=>[x.service,x.decision_status,x.request_type].filter(Boolean).join(' · '),x=>x.id);
- add(requests,'Pedido de contacto','requests','clipboard-list',x=>x.name||x.full_name||x.subject||x.email,x=>[x.email,x.status||x.decision_status,x.message].filter(Boolean).join(' · '),x=>x.id);
- add(posts,'Conteúdo','content','file-text',x=>x.title,x=>[x.platform,x.status].filter(Boolean).join(' · '),x=>x.id);
- add(portfolioItems,'Publicação do Universo Vibe','universe-publications','camera',x=>x.title,x=>x.category||x.description,x=>x.id);
- add(chatMessages,'Mensagem de chat','chat','messages-square',x=>x.body||x.message,x=>x.sender_role||x.created_at,x=>x.client_id);
- const results=records.slice(0,14);
+ add(customerProfiles(),'Cliente','clients','users',x=>x.full_name||x.email,x=>x.email,x=>x.id,'client');
+ add(projects,'Projeto','projects','folder',x=>x.title,x=>[x.status,x.description,x.client_name].filter(Boolean).join(' · '),x=>x.id);
+ add(projectRequests,'Pedido de projeto / subprojeto','project-requests','inbox',x=>x.title,x=>[x.service,x.decision_status,x.request_type,x.description].filter(Boolean).join(' · '),x=>x.id,'project-request');
+ add(requests,'Pedido de contacto','requests','clipboard-list',x=>x.name||x.full_name||x.subject||x.email,x=>[x.email,x.status||x.decision_status,x.business,x.message].filter(Boolean).join(' · '),x=>x.id,'contact-request');
+ add(posts,'Conteúdo','content','file-text',x=>x.title,x=>[x.platform,x.status,x.caption].filter(Boolean).join(' · '),x=>x.id);
+ add(portfolioItems,'Publicação do Universo Vibe','universe-publications','camera',x=>x.title,x=>[x.category,x.description].filter(Boolean).join(' · '),x=>x.id);
+ add(clientPlanRequests,'Pedido de plano mensal','monthly-plans','credit-card',x=>x.plan_name||x.title,x=>[x.status,x.description].filter(Boolean).join(' · '),x=>x.id);
+ add(monthlyPlanSubscriptions,'Plano mensal','monthly-plans','credit-card',x=>x.plan_name,x=>[x.status,x.billing_status,x.monthly_price].filter(v=>v!==null&&v!==undefined).join(' · '),x=>x.id);
+ add(monthlyPlanResponses,'Resposta a proposta','monthly-plans','message-square',x=>x.message||x.response||x.status,x=>[x.status,x.created_at].filter(Boolean).join(' · '),x=>x.id);
+ add(monthlyPlanPayments,'Pagamento de plano','monthly-plans','receipt',x=>x.reference||x.notes||x.method,x=>[x.amount,x.status,x.paid_at].filter(Boolean).join(' · '),x=>x.id);
+ add(chatMessages,'Mensagem de chat','chat','messages-square',x=>x.body||x.message,x=>[x.sender_role,x.created_at].filter(Boolean).join(' · '),x=>x.client_id);
+ add(activity,'Atividade','overview','activity',x=>x.title||x.action||x.event_type,x=>[x.description,x.created_at].filter(Boolean).join(' · '),x=>x.id);
+ add(projectTimelineEvents,'Atualização de projeto','projects','clock',x=>x.title,x=>[x.description,x.created_at].filter(Boolean).join(' · '),x=>x.project_id);
+ add(projectNotifications,'Notificação','admin-notifications','bell',x=>x.title||x.message,x=>[x.body,x.created_at].filter(Boolean).join(' · '),x=>x.id);
+ add(notificationDeliveryLogs,'Registo de notificação','admin-notifications','send',x=>x.recipient_email||x.channel||x.status,x=>[x.event_type,x.error_message,x.attempted_at].filter(Boolean).join(' · '),x=>x.id);
+ add(files,'Ficheiro','files','file',x=>x.name,x=>x.path,x=>x.path);
+ const results=records.sort((a,b)=>Number(b.title.toLocaleLowerCase('pt-PT').startsWith(query))-Number(a.title.toLocaleLowerCase('pt-PT').startsWith(query))).slice(0,20);
  box.innerHTML=results.length?results.map((r,i)=>'<button type="button" class="global-search-result" role="option" data-global-search-index="'+i+'"><span class="global-search-result-icon"><i data-lucide="'+r.icon+'"></i></span><span class="global-search-result-copy"><b>'+escapeHtml(r.title)+'</b><small>'+escapeHtml(r.type+' · '+r.detail)+'</small></span></button>').join(''):'<div class="global-search-empty">Não foram encontrados resultados.</div>';
  box._results=results;box.hidden=false;window.lucide?.createIcons();
  box.querySelectorAll('[data-global-search-index]').forEach(button=>button.addEventListener('click',()=>{
   const result=box._results?.[Number(button.dataset.globalSearchIndex)];if(!result)return;
   box.hidden=true;input.blur();openView(result.view);
-  if(result.type==='Cliente')openClientDetails(result.id);
+  if(result.openAction==='client')openClientDetails(result.id);
+  if(result.openAction==='project-request')openProjectRequestDetails(result.id);
+  if(result.openAction==='contact-request')openRequestDetails(result.id);
  }));
 }
 function projectParent(project){return projects.find(p=>p.id===project.parent_project_id)||null}
@@ -1021,6 +1032,7 @@ function openView(id){
  if(id==='monthly-plans'&&adminActionsAllowed())renderMonthlyPlanAdmin();
  if(id==='admin-notifications'&&adminActionsAllowed())refreshAdminNotificationStatus();
  if(id==='universe-publications'&&adminActionsAllowed())renderPortfolioAdmin();
+ window.scrollTo({top:0,behavior:'smooth'});
 }
 async function loadFiles(){
  files=[];
