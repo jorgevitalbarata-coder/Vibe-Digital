@@ -124,6 +124,8 @@ Para ativar os canais externos, configura nos **Supabase → Edge Functions → 
 - `EMAIL_FROM` (remetente num domínio verificado no Resend)
 - `APP_URL` (opcional; URL público do portal)
 
-A chave VAPID pública usada pelo navegador fica em `portal-config.js`; a chave privada permanece apenas nos secrets do Supabase. Depois de guardar os secrets, publica novamente a Edge Function. O ecrã Administração → Notificações mostra se Push e Email estão configurados e o histórico de tentativas.
+A chave VAPID pública usada pelo navegador fica em `portal-config.js`; a chave privada permanece apenas nos secrets do Supabase. Depois de guardar os secrets, publica novamente a Edge Function.
+**Rotação VAPID:** se a chave privada VAPID anterior já foi partilhada fora do gestor de secrets, gera um novo par. Atualiza a chave pública em `portal-config.js` e nos secrets `VAPID_PUBLIC_KEY`, e guarda a chave privada apenas em `VAPID_PRIVATE_KEY` no Supabase. Nunca coloques a chave privada no GitHub nem a envies por chat.
+ O ecrã Administração → Notificações mostra se Push e Email estão configurados e o histórico de tentativas.
 
 A migração `20261223132244_remove_legacy_agenda_schema.sql` remove as tabelas exclusivas da Agenda e os seus campos antigos de perfil. A tabela `push_subscriptions` é mantida porque é usada pelos alertas da Vibe Digital.
