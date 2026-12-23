@@ -206,6 +206,10 @@ button,.side-link,.action{transition:background-color .18s,border-color .18s,col
 
 
 .global-client-search{position:relative}.global-search-results{position:absolute;top:calc(100% + 9px);left:0;right:0;z-index:30;background:#fff;border:1px solid var(--line);border-radius:13px;box-shadow:0 18px 45px #092d5020;max-height:min(65vh,520px);overflow:auto;padding:7px}.global-search-results[hidden]{display:none}.global-search-result{display:flex;align-items:flex-start;gap:10px;width:100%;border:0;background:#fff;text-align:left;padding:10px;border-radius:9px;color:var(--ink)}.global-search-result:hover,.global-search-result:focus{background:#f1f7ff;outline:0}.global-search-result-icon{width:30px;height:30px;flex:none;border-radius:9px;background:#edf6ff;color:var(--blue);display:grid;place-items:center}.global-search-result-copy{min-width:0;display:grid;gap:3px}.global-search-result-copy b{font-size:11px;color:var(--navy);overflow-wrap:anywhere}.global-search-result-copy small{font-size:10px;color:var(--muted);overflow-wrap:anywhere}.global-search-empty{padding:14px;color:var(--muted);font-size:11px;text-align:center}
+
+/* Corrige o alinhamento vertical: o main não deve ficar centrado na altura do ecrã */
+.layout>.main{align-self:start;margin:0 auto!important}
+#appView.view-without-welcome .layout>.main{padding-top:8px!important}
 /* Separadores: esconder a apresentação geral e encostar o conteúdo ao cabeçalho */
 #appView.view-without-welcome .welcome{display:none!important}
 #appView.view-without-welcome .main{padding-top:8px!important}
