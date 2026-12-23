@@ -726,9 +726,9 @@ renderData=function(){
 
 
 const VIBE_PLANS=[
- {code:'essencial',name:'Essencial',tag:'',description:'Para começar a construir uma presença consistente.',price:'Sob consulta',features:['Planeamento mensal','Criação de publicações','Gestão de uma plataforma','Resumo de atividade']},
- {code:'crescimento',name:'Crescimento',tag:'Mais completo',description:'Para marcas que querem comunicar com regularidade.',price:'Sob consulta',features:['Estratégia de conteúdo','Posts, stories e reels','Gestão até duas plataformas','Calendário de publicações','Análise de desempenho']},
- {code:'medida',name:'À tua medida',tag:'Personalizado',description:'Uma solução desenhada para os objetivos do teu negócio.',price:'Personalizado',features:['Estratégia personalizada','Conteúdo à tua medida','Plataformas a combinar','Acompanhamento dedicado']}
+ {code:'essencial',name:'Essencial',tag:'',description:'Para começar a construir uma presença consistente.',price:'Preço negociável',features:['Planeamento mensal','Criação de publicações','Gestão de uma plataforma','Resumo de atividade']},
+ {code:'crescimento',name:'Crescimento',tag:'Mais completo',description:'Para marcas que querem comunicar com regularidade.',price:'Preço negociável',features:['Estratégia de conteúdo','Posts, stories e reels','Gestão até duas plataformas','Calendário de publicações','Análise de desempenho']},
+ {code:'medida',name:'À tua medida',tag:'Personalizado',description:'Uma solução desenhada para os objetivos do teu negócio.',price:'Preço negociável',features:['Estratégia personalizada','Conteúdo à tua medida','Plataformas a combinar','Acompanhamento dedicado']}
 ];
 function renderClientPlans(){
  const box=$('clientPlansGrid'),history=$('clientPlanRequests');if(!box||isAdmin)return;
@@ -1246,7 +1246,7 @@ $('monthlyPlanForm')?.addEventListener('submit',async e=>{
  const form=e.currentTarget,subscriptionId=form.dataset.subscriptionId,clientId=$('monthlyPlanClient').value;
  const status=$('monthlyPlanStatus').value,price=$('monthlyPlanPrice').value.trim();
  if(!clientId){say('monthlyPlanStatusMessage','Seleciona o cliente.');return}
- if(status==='Proposta enviada'&&(!price||Number(price)<=0)){say('monthlyPlanStatusMessage','Define o valor mensal negociado antes de enviar a proposta.');return}
+ if(['Proposta enviada','Ativo'].includes(status)&&(!price||Number(price)<=0)){say('monthlyPlanStatusMessage','Define o valor mensal negociado antes de enviar ou ativar o plano.');return}
  const savedAt=new Date().toISOString();
  const payload={
   client_id:clientId,project_id:$('monthlyPlanProject').value||null,
@@ -1287,6 +1287,11 @@ async function setMonthlyPlanStatus(id,status){
  const since=new Date().toISOString();
  const {error}=await supabase.from('monthly_plan_subscriptions').update({status}).eq('id',id);
  if(error){alert('Não foi possível atualizar o plano: '+error.message);return}
+ if(before.plan_request_id){
+  const requestStatus=status==='Ativo'?'Aceite':status==='Em negociação'?'Em negociação':status==='Recusado'?'Recusado':status;
+  const {error:requestError}=await supabase.from('client_plan_requests').update({status:requestStatus}).eq('id',before.plan_request_id);
+  if(requestError)console.warn('O estado do pedido de plano não foi sincronizado:',requestError);
+ }
  if((status==='Cancelado'||status==='Terminado')&&before.project_id){
   const project=projects.find(p=>p.id===before.project_id);
   if(project&&project.status!=='Concluído'){
