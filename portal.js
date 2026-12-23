@@ -2,7 +2,7 @@
 'use strict';
 const ADMIN_EMAIL='jorge.vital.barata@gmail.com', BUCKET='vibe-client-files';
 const $=id=>document.getElementById(id);
-let supabase=null,user=null,isAdmin=false,projects=[],posts=[],profiles=[],requests=[],projectRequests=[],activity=[],files=[],projectNotifications=[],mode='login';
+let supabase=null,user=null,isAdmin=false,projects=[],posts=[],profiles=[],requests=[],projectRequests=[],activity=[],files=[],projectNotifications=[],clientPlanRequests=[],chatMessages=[],activeChatClientId=null,mode='login';
 let realtimeChannel=null,refreshInterval=null,liveRefreshTimeout=null,dataRefreshInProgress=false,dataRefreshQueued=false,visibilityRefreshBound=false;
 const RETURN_KEY='vibeDigitalAfterLogin';
 function safeReturnTarget(raw){
@@ -18,7 +18,7 @@ function redirectAfterLogin(){
  window.location.replace(target);
  return true;
 }
-const navItems=()=>isAdmin?[['overview','⌂','Visão geral'],['projects','▦','Projetos'],['archived','▣','Arquivados / Terminados'],['project-requests','◉','Pedidos de projetos'],['deliveries','⇧','Entregas'],['content','▤','Conteúdos'],['clients','♙','Clientes'],['requests','✉','Pedidos'],['rejected','⊘','Recusados'],['files','▧','Ficheiros'],['settings','⚙','Definições']]:[['overview','⌂','Visão geral'],['projects','▦','Projetos'],['notifications','♧','Notificações'],['content','▤','Conteúdos'],['approvals','✓','Aprovações'],['files','▧','Materiais'],['settings','⚙','Definições']];
+const navItems=()=>isAdmin?[['overview','⌂','Visão geral'],['projects','▦','Projetos'],['archived','▣','Arquivados / Terminados'],['project-requests','◉','Pedidos de projetos'],['deliveries','⇧','Entregas'],['content','▤','Conteúdos'],['clients','♙','Clientes'],['chat','✉','Chat'],['requests','✉','Pedidos'],['rejected','⊘','Recusados'],['files','▧','Ficheiros'],['settings','⚙','Definições']]:[['overview','⌂','Visão geral'],['projects','▦','Projetos'],['plans','◇','Planos'],['chat','✉','Chat'],['notifications','♧','Notificações'],['content','▤','Conteúdos'],['approvals','✓','Aprovações'],['files','▧','Materiais'],['settings','⚙','Definições']];
 function say(id,msg){if($(id))$(id).textContent=msg}
 function escapeHtml(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function switchAuth(next){mode=next;$('loginTab').classList.toggle('active',mode==='login');$('signupTab').classList.toggle('active',mode==='signup');$('nameField').classList.toggle('hidden',mode!=='signup');$('authSubmit').textContent=mode==='login'?'Entrar na minha área ↗':'Criar a minha conta ↗';$('authPassword').autocomplete=mode==='login'?'current-password':'new-password';say('authStatus','')}
@@ -35,7 +35,7 @@ function showApp(){
  $('welcomeTitle').textContent=isAdmin?'Olá, Jorge.':'Olá, '+(user.user_metadata?.full_name||'vamos a isso')+'.';
  $('welcomeText').textContent=isAdmin?'Aqui está a visão geral da Vibe Digital.':'Aqui tens tudo o que precisas para acompanhar o teu projeto.';
  $('today').textContent=new Intl.DateTimeFormat('pt-PT',{dateStyle:'full'}).format(new Date());
- renderNav();const requestedPanel=new URLSearchParams(window.location.search).get('view');if(!isAdmin&&requestedPanel==='notifications')openView('notifications');const globalSearch=$('globalClientSearch');if(globalSearch&&!globalSearch.dataset.bound){globalSearch.dataset.bound='1';globalSearch.addEventListener('input',()=>{openView('clients');renderClients()})}loadData();startLiveUpdates();
+ renderNav();const requestedPanel=new URLSearchParams(window.location.search).get('view');if(requestedPanel&&['notifications','plans','chat'].includes(requestedPanel)&&(!isAdmin||requestedPanel==='chat'))openView(requestedPanel);const globalSearch=$('globalClientSearch');if(globalSearch&&!globalSearch.dataset.bound){globalSearch.dataset.bound='1';globalSearch.addEventListener('input',()=>{openView('clients');renderClients()})}loadData();startLiveUpdates();
 }
 function renderNav(){const nav=navItems(),html=nav.map(([id,ico,label],i)=>'<button class="side-link '+(i===0?'active':'')+'" data-view="'+id+'"><span>'+ico+'</span>'+label+'</button>').join('');$('sideNav').innerHTML=html;$('mobileNav').innerHTML=html;document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>openView(b.dataset.view))}
 function openView(id){document.querySelectorAll('.section-view').forEach(v=>v.classList.remove('active'));$('view-'+id)?.classList.add('active');document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===id));if(id==='deliveries'&&typeof renderDeliveryClients==='function')renderDeliveryClients();if(id==='notifications'&&!isAdmin)refreshPushButton();}
@@ -45,17 +45,19 @@ async function loadData(){
  if(dataRefreshInProgress){dataRefreshQueued=true;return}
  dataRefreshInProgress=true;
  try{
-  const [p,q,cl,req,pr,act,pn]=await Promise.all([
+  const [p,q,cl,req,pr,act,pn,planReq,chats]=await Promise.all([
    supabase.from('projects').select('*').order('created_at',{ascending:false}),
    supabase.from('content_posts').select('*').order('created_at',{ascending:false}),
    isAdmin?supabase.from('profiles').select('*').order('created_at',{ascending:false}):Promise.resolve({data:[]}),
    isAdmin?supabase.from('contact_requests').select('*').order('created_at',{ascending:false}):Promise.resolve({data:[]}),
    supabase.from('project_requests').select('*').order('created_at',{ascending:false}),
    supabase.from('activity_logs').select('*').order('created_at',{ascending:false}).limit(12),
-   !isAdmin?supabase.from('project_notifications').select('*').order('created_at',{ascending:false}).limit(50):Promise.resolve({data:[]})
+   !isAdmin?supabase.from('project_notifications').select('*').order('created_at',{ascending:false}).limit(50):Promise.resolve({data:[]}),
+   supabase.from('client_plan_requests').select('*').order('created_at',{ascending:false}),
+   supabase.from('chat_messages').select('*').order('created_at',{ascending:true}).limit(1000)
   ]);
   for(const [label,result] of [['projetos',p],['conteúdos',q],['clientes',cl],['pedidos de contacto',req],['pedidos de projetos',pr],['atividade',act],['notificações',pn]])if(result.error&&label!=='clientes'&&label!=='pedidos de contacto')console.warn('Erro ao carregar '+label,result.error);
-  projects=p.data||[];posts=q.data||[];profiles=cl.data||[];requests=req.data||[];projectRequests=pr.data||[];activity=act.data||[];projectNotifications=pn.data||[];
+  projects=p.data||[];posts=q.data||[];profiles=cl.data||[];requests=req.data||[];projectRequests=pr.data||[];activity=act.data||[];projectNotifications=pn.data||[];clientPlanRequests=planReq.data||[];chatMessages=chats.data||[];
   await loadFiles();
   renderData();
  }catch(error){
@@ -465,7 +467,9 @@ function startLiveUpdates(){
   .on('postgres_changes',{event:'*',schema:'public',table:'project_requests',...(isAdmin?{}:{filter:'client_id=eq.'+user.id})},queueLiveRefresh)
   .on('postgres_changes',{event:'*',schema:'public',table:'content_posts',...(isAdmin?{}:{filter:'client_id=eq.'+user.id})},queueLiveRefresh)
   .on('postgres_changes',{event:'*',schema:'public',table:'activity_logs',...(isAdmin?{}:{filter:'client_id=eq.'+user.id})},queueLiveRefresh)
-  .on('postgres_changes',{event:'*',schema:'public',table:'project_notifications',...(isAdmin?{}:{filter:'client_id=eq.'+user.id})},queueLiveRefresh);
+  .on('postgres_changes',{event:'*',schema:'public',table:'project_notifications',...(isAdmin?{}:{filter:'client_id=eq.'+user.id})},queueLiveRefresh)
+  .on('postgres_changes',{event:'*',schema:'public',table:'chat_messages',...(isAdmin?{}:{filter:'client_id=eq.'+user.id})},queueLiveRefresh)
+  .on('postgres_changes',{event:'*',schema:'public',table:'client_plan_requests',...(isAdmin?{}:{filter:'client_id=eq.'+user.id})},queueLiveRefresh);
  if(isAdmin){
   channel=channel
    .on('postgres_changes',{event:'*',schema:'public',table:'profiles'},queueLiveRefresh)
@@ -660,8 +664,84 @@ renderData=function(){
  renderDataBeforeNotifications();
  renderArchivedProjects();
  renderClientNotifications();
+ renderClientPlans();
+ renderChat();
  document.querySelectorAll('[data-project-finish]').forEach(b=>b.onclick=()=>finishProject(b.dataset.projectFinish));
  document.querySelectorAll('[data-project-archive]').forEach(b=>b.onclick=()=>archiveProject(b.dataset.projectArchive));
 };
+
+
+const VIBE_PLANS=[
+ {code:'essencial',name:'Essencial',tag:'',description:'Para começar a construir uma presença consistente.',price:'Sob consulta',features:['Planeamento mensal','Criação de publicações','Gestão de uma plataforma','Resumo de atividade']},
+ {code:'crescimento',name:'Crescimento',tag:'Mais completo',description:'Para marcas que querem comunicar com regularidade.',price:'Sob consulta',features:['Estratégia de conteúdo','Posts, stories e reels','Gestão até duas plataformas','Calendário de publicações','Análise de desempenho']},
+ {code:'medida',name:'À tua medida',tag:'Personalizado',description:'Uma solução desenhada para os objetivos do teu negócio.',price:'Personalizado',features:['Estratégia personalizada','Conteúdo à tua medida','Plataformas a combinar','Acompanhamento dedicado']}
+];
+function renderClientPlans(){
+ const box=$('clientPlansGrid'),history=$('clientPlanRequests');if(!box||isAdmin)return;
+ box.innerHTML=VIBE_PLANS.map(p=>'<article class="client-plan-card '+(p.code==='crescimento'?'featured':'')+'">'+(p.tag?'<span class="tag blue">'+escapeHtml(p.tag)+'</span>':'')+'<h3>'+escapeHtml(p.name)+'</h3><p>'+escapeHtml(p.description)+'</p><strong>'+escapeHtml(p.price)+'</strong><ul>'+p.features.map(f=>'<li>'+escapeHtml(f)+'</li>').join('')+'</ul><button class="primary small" type="button" data-plan-request="'+p.code+'">'+(p.code==='medida'?'Falar connosco ↗':'Pedir proposta ↗')+'</button></article>').join('');
+ box.querySelectorAll('[data-plan-request]').forEach(b=>b.onclick=()=>requestClientPlan(b.dataset.planRequest,b));
+ if(history){
+  const mine=clientPlanRequests.filter(r=>r.client_id===user.id);
+  history.className=mine.length?'':'empty';
+  history.innerHTML=mine.length?mine.map(r=>'<div class="item"><div><b>'+escapeHtml(r.plan_name)+'</b><small>'+new Date(r.created_at).toLocaleString('pt-PT')+'</small></div>'+statusTag(r.status)+'</div>').join(''):'Ainda não pediste nenhuma proposta.';
+ }
+}
+async function requestClientPlan(code,button){
+ const plan=VIBE_PLANS.find(p=>p.code===code);if(!plan||!user||isAdmin)return;
+ if(button?.disabled)return;
+ if(button){button.disabled=true;button.textContent='A enviar…';}
+ try{
+  const {data:request,error:requestError}=await supabase.from('client_plan_requests').insert({client_id:user.id,plan_code:plan.code,plan_name:plan.name,status:'Pendente'}).select('*').single();
+  if(requestError)throw requestError;
+  const body=plan.code==='medida'
+   ?'Olá! Tenho interesse num plano personalizado («À tua medida»). Gostaria de conversar sobre os meus objetivos e receber uma proposta adaptada ao meu projeto.'
+   :'Olá! Gostaria de pedir uma proposta para o plano «'+plan.name+'».\n\n'+plan.description+'\nInclui: '+plan.features.join('; ')+'.\n\nPodem enviar-me mais informações e uma proposta?';
+  const {error:messageError}=await supabase.from('chat_messages').insert({client_id:user.id,sender_id:user.id,sender_role:'client',body,plan_request_id:request.id});
+  if(messageError)throw new Error('O pedido foi registado, mas não foi possível abrir a conversa: '+messageError.message);
+  await loadData();openView('chat');say('chatStatus','Pedido enviado. A Vibe Digital já recebeu a tua mensagem.');
+ }catch(error){alert(error.message||'Não foi possível pedir a proposta.');}
+ finally{if(button){button.disabled=false;button.textContent=plan.code==='medida'?'Falar connosco ↗':'Pedir proposta ↗';}}
+}
+function renderChat(){
+ const list=$('chatClientList'),thread=$('chatThread'),title=$('chatThreadTitle'),form=$('chatSendForm');
+ if(!thread||!form)return;
+ if(isAdmin){
+  if(list){
+   const clients=customerProfiles();
+   list.innerHTML=clients.length?clients.map(c=>{
+    const msgs=chatMessages.filter(m=>m.client_id===c.id),last=msgs[msgs.length-1];
+    const pending=clientPlanRequests.filter(r=>r.client_id===c.id&&r.status==='Pendente').length;
+    return '<button class="chat-client '+(activeChatClientId===c.id?'active':'')+'" type="button" data-chat-client="'+c.id+'"><b>'+escapeHtml(c.full_name||c.email)+'</b><small>'+escapeHtml(c.email)+'</small><span>'+escapeHtml(last?.body||'Sem mensagens ainda')+'</span>'+(pending?'<em>'+pending+' pedido(s) de plano</em>':'')+'</button>';
+   }).join(''):'<div class="empty">Ainda não existem clientes.</div>';
+   list.querySelectorAll('[data-chat-client]').forEach(b=>b.onclick=()=>{activeChatClientId=b.dataset.chatClient;renderChat()});
+  }
+  const client=profiles.find(p=>p.id===activeChatClientId);
+  if(!client){title.textContent='Seleciona um cliente';thread.className='empty';thread.textContent='Cada cliente tem uma conversa privada. Escolhe um cliente na lista.';form.classList.add('hidden');return}
+  title.textContent='Conversa com '+(client.full_name||client.email);
+  form.classList.remove('hidden');
+  const messages=chatMessages.filter(m=>m.client_id===client.id);
+  thread.className='chat-thread';
+  thread.innerHTML=messages.length?messages.map(m=>'<div class="chat-message '+(m.sender_role==='admin'?'mine':'theirs')+'"><div>'+escapeHtml(m.body).replace(/\n/g,'<br>')+'</div><small>'+(m.sender_role==='admin'?'Vibe Digital':escapeHtml(client.full_name||'Cliente'))+' · '+new Date(m.created_at).toLocaleString('pt-PT')+'</small></div>').join(''):'<div class="empty">Ainda não existem mensagens. Podes iniciar a conversa aqui.</div>';
+ }else{
+  if(list)list.classList.add('hidden');
+  title.textContent='Conversa com a Vibe Digital';
+  form.classList.remove('hidden');
+  const messages=chatMessages.filter(m=>m.client_id===user.id);
+  thread.className='chat-thread';
+  thread.innerHTML=messages.length?messages.map(m=>'<div class="chat-message '+(m.sender_role==='client'?'mine':'theirs')+'"><div>'+escapeHtml(m.body).replace(/\n/g,'<br>')+'</div><small>'+(m.sender_role==='client'?'Tu':'Vibe Digital')+' · '+new Date(m.created_at).toLocaleString('pt-PT')+'</small></div>').join(''):'<div class="empty">Ainda não existem mensagens. Escolhe um plano ou envia uma mensagem para começar.</div>';
+ }
+ thread.scrollTop=thread.scrollHeight;
+}
+$('chatSendForm')?.addEventListener('submit',async e=>{
+ e.preventDefault();const input=$('chatMessageInput'),button=$('chatSendButton'),body=input.value.trim(),clientId=isAdmin?activeChatClientId:user?.id;
+ if(!body||!clientId||button.disabled)return;
+ button.disabled=true;
+ try{
+  const {error}=await supabase.from('chat_messages').insert({client_id:clientId,sender_id:user.id,sender_role:isAdmin?'admin':'client',body});
+  if(error)throw error;
+  input.value='';await loadData();
+ }catch(error){say('chatStatus','Não foi possível enviar: '+error.message);}
+ finally{button.disabled=false;input.focus();}
+});
 
 })();
