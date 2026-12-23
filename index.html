@@ -144,16 +144,10 @@ const contactAccessReady=(async()=>{
  }else{contactGate.hidden=false;contactForm.hidden=true;}
  return contactSession;
 })().catch(error=>{console.warn('Não foi possível verificar a sessão:',error);contactGate.hidden=false;contactForm.hidden=true;return null;});
-document.querySelectorAll('a[href="#contacto"]').forEach(link=>link.addEventListener('click',async event=>{
- event.preventDefault();
- const session=await contactAccessReady;
- if(!session){window.location.assign(signInUrl);return;}
- if(window.location.hash==='#contacto')document.getElementById('contacto').scrollIntoView({behavior:'smooth'});
- else window.location.hash='contacto';
-}));
-if(window.location.hash==='#contacto')contactAccessReady.then(session=>{if(!session)window.location.replace(signInUrl);});
+document.querySelectorAll('a[href="#contacto"]').forEach(link=>link.addEventListener('click',()=>{}));
 contactForm.addEventListener('submit',async e=>{
  e.preventDefault();
+ if(contactForm.dataset.publicBound==='1')return;
  const form=e.currentTarget,status=document.getElementById('formStatus'),button=form.querySelector('button[type="submit"]');
  button.disabled=true;button.innerHTML='A enviar… <i data-lucide="loader-circle"></i>';window.lucide?.createIcons();status.textContent='A validar a sessão e a enviar o pedido…';
  try{
@@ -184,6 +178,6 @@ contactForm.addEventListener('submit',async e=>{
  finally{button.disabled=false;button.innerHTML='Enviar mensagem <i data-lucide="send"></i>';window.lucide?.createIcons();}
 });
 </script>
-<script src="/pwa.js"></script>
+<script src="/public-features.js?v=1"></script><script src="/pwa.js"></script>
 </body>
 </html>
