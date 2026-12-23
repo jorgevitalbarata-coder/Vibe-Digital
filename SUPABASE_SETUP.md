@@ -91,7 +91,10 @@ A antiga Edge Function `send-reminders`, herdada da Agenda, foi desativada. O pr
 
 ## Histórico de migrações
 
-A migração `20261223131019_vibe_security_performance_hardening.sql` documenta a última revisão de permissões e índices. As versões antigas da base foram aplicadas antes de o histórico completo ser versionado neste repositório. Não uses `supabase db push` nem `supabase migration repair` até reconciliar todos os ficheiros antigos com as versões remotas; a base ativa já contém estas alterações.
+Os **26 ficheiros de migração** em `supabase/migrations/` foram recuperados do histórico real `supabase_migrations.schema_migrations` do projeto Supabase. Os nomes e as versões correspondem aos registos remotos. As primeiras migrações são históricas da antiga Agenda; mantêm-se no GitHub para preservar a sequência original, mas a estrutura atual da Vibe Digital já não contém as tabelas da Agenda.
 
+Para trabalhar na base de dados já ligada, confirma primeiro a ligação com `supabase link` e consulta `supabase migration list`. Não uses `supabase migration repair` para esconder diferenças. Só executa `supabase db push` quando a lista local e remota estiver sincronizada e souberes que há uma migração nova por aplicar.
+
+Para criar uma instalação limpa da Vibe Digital, usa `supabase/vibe-schema.sql` como fotografia do esquema final, em vez de executar manualmente as antigas migrações da Agenda. Depois, publica as Edge Functions e configura os secrets necessários.
 
 As novas tabelas criadas pelas migrações através do role `postgres` deixam de atribuir permissões por defeito a `anon` e `authenticated`. Continua a ser necessário definir RLS e conceder explicitamente as permissões mínimas de cada tabela.
