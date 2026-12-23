@@ -15,7 +15,7 @@ O projeto Supabase **Vibe-Digital** já está criado e ligado ao portal.
 - `content_posts`: conteúdos e publicações
 - `content_approvals`: decisões de aprovação
 
-A conta `jorge.vital.barata@gmail.com` é reconhecida como administradora através do email autenticado no servidor. Os restantes utilizadores usam a área de cliente.
+A conta de administração é validada pelo identificador interno da conta autenticada, através da função `public.is_vibe_admin()` no Supabase. A autorização não depende de um email ou nome editável no perfil. Os restantes utilizadores usam a área de cliente.
 
 ## Segurança
 
@@ -80,3 +80,10 @@ O envio de emails usa a API de email transacional Resend, através da Edge Funct
 Sem `RESEND_API_KEY` e `EMAIL_FROM`, os emails automáticos aos clientes ficam inativos; as notificações internas continuam a funcionar e os push funcionam separadamente. A chave Resend deve ficar apenas nos secrets do Supabase. Nunca a coloques em `portal-config.js`, no HTML ou no GitHub.
 
 A Edge Function usa as variáveis de API disponibilizadas pelo próprio Supabase e não exige colocar a chave `service_role` no frontend.
+
+
+## Permissões e rotina antiga da Agenda
+
+As tabelas públicas da aplicação têm RLS ativo. A função `anon` não tem permissões de tabela; os utilizadores autenticados recebem apenas as operações necessárias a cada área. Ao criares tabelas novas, ativa RLS e concede explicitamente apenas as permissões necessárias.
+
+A antiga Edge Function `send-reminders`, herdada da Agenda, foi desativada. O projeto Vibe Digital não utiliza as tabelas `agenda_items` nem o sistema de lembretes da Agenda.
