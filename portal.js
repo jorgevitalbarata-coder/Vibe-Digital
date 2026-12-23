@@ -1269,7 +1269,7 @@ $('monthlyPlanForm')?.addEventListener('submit',async e=>{
   const created=monthlyPlanSubscriptions.find(p=>p.id===result.data.id);
   if(created?.project_id)await dispatchLatestProjectNotification({id:created.project_id,client_id:created.client_id});
   else{
-   const {data:n}=await supabase.from('project_notifications').select('id').eq('client_id',clientId).eq('file_path','__plan__/'+result.data.id).order('created_at',{ascending:false}).limit(1).maybeSingle();
+   const {data:n}=await supabase.from('project_notifications').select('id').eq('client_id',clientId).like('file_path','__plan__/'+result.data.id+'/%').order('created_at',{ascending:false}).limit(1).maybeSingle();
    if(n?.id)await sendNotificationById(n.id);
   }
  }catch(error){say('monthlyPlanStatusMessage','Não foi possível guardar a proposta: '+error.message)}
@@ -1318,7 +1318,7 @@ $('monthlyPaymentForm')?.addEventListener('submit',async e=>{
   const plan=monthlyPlanSubscriptions.find(p=>p.id===activeMonthlyPlanId);
   if(plan?.project_id)await dispatchLatestProjectNotification({id:plan.project_id,client_id:plan.client_id});
   else{
-   const {data:n}=await supabase.from('project_notifications').select('id').eq('client_id',plan?.client_id).eq('file_path','__plan__/'+activeMonthlyPlanId).order('created_at',{ascending:false}).limit(1).maybeSingle();
+   const {data:n}=await supabase.from('project_notifications').select('id').eq('client_id',plan?.client_id).like('file_path','__plan__/'+activeMonthlyPlanId+'/%').order('created_at',{ascending:false}).limit(1).maybeSingle();
    if(n?.id)await sendNotificationById(n.id);
   }
  }catch(error){say('monthlyPaymentStatus','Não foi possível registar o pagamento: '+error.message)}
@@ -1461,7 +1461,7 @@ async function refreshOverdueMonthlyPlans(){
  if(error){console.warn('Não foi possível atualizar os planos em atraso:',error);return}
  for(const plan of updated||[]){
   let query=supabase.from('project_notifications').select('id').eq('client_id',plan.client_id).gte('created_at',now);
-  query=plan.project_id?query.eq('project_id',plan.project_id):query.eq('file_path','__plan__/'+plan.id);
+  query=plan.project_id?query.eq('project_id',plan.project_id):query.like('file_path','__plan__/'+plan.id+'/%');
   const {data:notifications}=await query.order('created_at',{ascending:false}).limit(1);
   if(notifications?.[0]?.id)await sendNotificationById(notifications[0].id);
  }
