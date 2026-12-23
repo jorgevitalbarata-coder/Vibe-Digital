@@ -91,7 +91,7 @@ A antiga Edge Function `send-reminders`, herdada da Agenda, foi desativada. O pr
 
 ## Histórico de migrações
 
-Os **37 ficheiros de migração** em `supabase/migrations/` foram recuperados do histórico real `supabase_migrations.schema_migrations` do projeto Supabase. Os nomes e as versões correspondem aos registos remotos. As primeiras migrações são históricas da antiga Agenda; mantêm-se no GitHub para preservar a sequência original, mas a estrutura atual da Vibe Digital já não contém as tabelas da Agenda.
+Os **38 ficheiros de migração** em `supabase/migrations/` foram recuperados do histórico real `supabase_migrations.schema_migrations` do projeto Supabase. Os nomes e as versões correspondem aos registos remotos. As primeiras migrações são históricas da antiga Agenda; mantêm-se no GitHub para preservar a sequência original, mas a estrutura atual da Vibe Digital já não contém as tabelas da Agenda.
 
 Para trabalhar na base de dados já ligada, confirma primeiro a ligação com `supabase link` e consulta `supabase migration list`. Não uses `supabase migration repair` para esconder diferenças. Só executa `supabase db push` quando a lista local e remota estiver sincronizada e souberes que há uma migração nova por aplicar.
 
@@ -129,3 +129,12 @@ A chave VAPID pública usada pelo navegador fica em `portal-config.js`; a chave 
  O ecrã Administração → Notificações mostra se Push e Email estão configurados e o histórico de tentativas.
 
 A migração `20261223132244_remove_legacy_agenda_schema.sql` remove as tabelas exclusivas da Agenda e os seus campos antigos de perfil. A tabela `push_subscriptions` é mantida porque é usada pelos alertas da Vibe Digital.
+
+
+## Pré-visualização interativa da própria conta de administração
+
+- O botão **Ver área cliente** abre a interface de cliente associada exclusivamente ao ID da própria conta de administração; não existe seletor de clientes nesta pré-visualização.
+- A sessão continua autenticada como administração. O botão **Administração** fica no cabeçalho, junto às notificações, para regressar ao painel.
+- As ações de cliente em pré-visualização (pedidos de projeto, pedidos de plano, respostas a propostas e mensagens) só podem gravar registos cujo `client_id` seja igual a `auth.uid()`. As políticas RLS continuam a impedir ações em nome de outros clientes.
+- A migração `20261223144000_allow_admin_self_client_preview_actions.sql` aplica estas regras de forma restrita.
+- A fotografia Google é obtida dos metadados/identidade Google; contas sem imagem mostram a inicial.
