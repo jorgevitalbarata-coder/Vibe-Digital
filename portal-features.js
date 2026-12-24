@@ -202,7 +202,7 @@ function applyGoalFilters(){
   card.hidden=!(matchState&&matchText);if(!card.hidden)visible++;
  });
  const count=$('vGoalCount');if(count)count.textContent=visible+' de '+data.goals.length+' objetivo(s)';
- const empty=$('vGoalNoResults');if(empty)empty.hidden=visible!==0;
+ const empty=$('vGoalNoResults');if(empty)empty.hidden=visible!==0||data.goals.length===0;
 }
 function renderGoals(){
  if(!isAdmin())return;
@@ -210,7 +210,7 @@ function renderGoals(){
  const editing=editingGoal?data.goals.find(g=>g.id===editingGoal):null;
  const states=['all','Em curso','Planeado','Atrasado','Concluído','Pausado'];
  const stateOptions=states.map(x=>'<option value="'+esc(x)+'" '+(goalFilter===x?'selected':'')+'>'+(x==='all'?'Todos os estados':esc(x))+'</option>').join('');
- const active=data.goals.filter(g=>g.is_active!==false),completed=data.goals.filter(g=>goalStatus(g)==='Concluído').length,late=data.goals.filter(g=>goalStatus(g)==='Atrasado').length;
+ const active=data.goals.filter(g=>g.is_active!==false&&goalStatus(g)!=='Concluído'),completed=data.goals.filter(g=>goalStatus(g)==='Concluído').length,late=data.goals.filter(g=>goalStatus(g)==='Atrasado').length;
  const average=active.length?Math.round(active.reduce((sum,g)=>sum+Math.min(100,Math.max(0,(Number(g.current_value)||0)/(Number(g.target_value)||1)*100)),0)/active.length):0;
  const summary='<div class="vibe-goal-summary"><div class="vibe-goal-stat"><small>Objetivos ativos</small><b>'+active.length+'</b></div><div class="vibe-goal-stat"><small>Concluídos</small><b>'+completed+'</b></div><div class="vibe-goal-stat"><small>Atrasados</small><b>'+late+'</b></div><div class="vibe-goal-stat"><small>Progresso médio</small><b>'+average+'%</b></div></div>';
  const list=data.goals.map(g=>{
