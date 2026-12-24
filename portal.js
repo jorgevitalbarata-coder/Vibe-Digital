@@ -2361,28 +2361,6 @@ function fileCustomerProfiles(){
  return (Array.isArray(rows)?rows:[]).filter(profile=>profile&&profile.id&&String(profile.id)!=='bafc9688-be59-40ef-984f-59bedc9757aa'&&String(profile.email||'').toLowerCase()!=='vibedigital.suport@gmail.com');
 }
 
-/* Atualiza o seletor apenas com perfis válidos; nenhuma exceção de renderização chega ao ecrã. */
-function renderFileClientPicker(){
- const picker=$('fileClientPicker'),select=$('fileClientSelect'),status=$('fileClientPickerStatus');
- if(!picker||!select||!status)return;
- if(!adminActionsAllowed()){picker.hidden=true;picker.classList.add('hidden');return}
- picker.hidden=false;picker.classList.remove('hidden');
- const previous=String(select.value||'');
- const clients=fileCustomerProfiles();
- const options=['<option value="">Seleciona um cliente</option>'];
- for(const profile of clients){
-  const id=escapeHtml(profile.id||'');
-  const name=escapeHtml(profile.full_name||profile.email||'Cliente');
-  const email=escapeHtml(profile.email||'');
-  if(id)options.push('<option value="'+id+'">'+name+' — '+email+'</option>');
- }
- select.innerHTML=options.join('');
- const selected=clients.find(profile=>String(profile.id)===previous)||clients[0]||null;
- select.value=selected?String(selected.id):'';
- select.disabled=clients.length===0;
- status.textContent=clients.length?clients.length+' cliente(s) disponível(is).':'';
-}
-
 /* A lista é sempre reconstruída a partir da tabela profiles no Supabase.
    Assim inclui contas existentes e novas contas sem depender de um array antigo. */
 function renderFileClientPicker(){
