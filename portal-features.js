@@ -73,7 +73,7 @@ function renderTasks(){
  const clientOptions=customerRows().map(p=>'<option value="'+esc(p.id)+'">'+esc(p.full_name||p.email)+'</option>').join('');
  const projectOptions=(B()?.getProjects?.()||[]).map(p=>'<option value="'+esc(p.id)+'" data-client="'+esc(p.client_id)+'">'+esc(p.title)+'</option>').join('');
  const form='<form id="vTaskForm" class="vibe-extra-form"><div class="field"><label for="vTaskTitle">Tarefa</label><input id="vTaskTitle" required maxlength="180" placeholder="Ex.: Rever calendário editorial"></div><div class="field"><label for="vTaskClient">Cliente (opcional)</label><select id="vTaskClient"><option value="">Interna / sem cliente</option>'+clientOptions+'</select></div><div class="field"><label for="vTaskProject">Projeto (opcional)</label><select id="vTaskProject"><option value="">Sem projeto</option>'+projectOptions+'</select></div><div class="field"><label for="vTaskAssignee">Responsável</label><input id="vTaskAssignee" maxlength="120"></div><div class="field"><label for="vTaskPriority">Prioridade</label><select id="vTaskPriority"><option>Normal</option><option>Baixa</option><option>Alta</option><option>Urgente</option></select></div><div class="field"><label for="vTaskDue">Prazo</label><input id="vTaskDue" type="date"></div><div class="field full"><label for="vTaskDescription">Descrição</label><textarea id="vTaskDescription" maxlength="3000"></textarea></div><button class="primary small" type="submit">Criar tarefa</button><span class="vibe-extra-status" id="vTaskStatus"></span></form>';
- panel('view-overview','vibeTasksHomePanel','Tarefas internas','APENAS ADMINISTRAÇÃO',taskItems.slice(0,5).join('')||'<div class="vibe-extra-empty">Sem tarefas recentes.</div>'+'<button type="button" class="action" data-open-view="projects">Abrir gestão de tarefas</button>',true);
+ panel('view-overview','vibeTasksHomePanel','Tarefas internas','APENAS ADMINISTRAÇÃO',(taskItems.length?taskItems.slice(0,5).join(''):'<div class="vibe-extra-empty">Sem tarefas recentes.</div>')+'<button type="button" class="action" data-open-view="projects">Abrir gestão de tarefas</button>',true);
  panel('view-projects','vibeTasksProjectPanel','Gestão de tarefas internas','ORGANIZAÇÃO DA EQUIPA',form+'<div class="vibe-extra-list">'+taskRows+'</div>',true);
 }
 async function createTask(e){
@@ -173,6 +173,7 @@ document.addEventListener('submit',e=>{
 document.addEventListener('change',e=>{
  const t=e.target;
  if(t.matches('[data-task-state]'))updateTask(t.dataset.taskState,t.value);
+ if(t.id==='vTaskClient'){const client=t.value,project=$('vTaskProject');project?.querySelectorAll('option[data-client]').forEach(o=>o.hidden=Boolean(client)&&o.dataset.client!==client);if(project?.selectedOptions[0]?.hidden)project.value=''}
  if(t.matches('[data-onboard]'))toggleOnboard(t.dataset.onboard,t.checked);
  if(t.matches('[data-rule-toggle]'))setRule(t.dataset.ruleToggle,{is_enabled:t.checked});
  if(t.matches('[data-ref-status]'))updateReferral(t.dataset.refStatus,t.value);
@@ -211,7 +212,11 @@ async function deleteGoal(id){if(!isAdmin()||!confirm('Eliminar este objetivo?')
 async function makeCodeAndRender(){await makeCode();await load()}
 window.addEventListener('vibe:portal-ready',()=>{
  if(started||!db()||!me())return;started=true;ensureViews();addStyles();load();
- const ch=db().channel('vibe-extra-'+me().id).on('postgres_changes',{event:'*',schema:'public',table:'client_notifications',filter:'client_id=eq.'+(clientId()||'')},()=>load()).subscribe();
+ let ch=db().channel('vibe-extra-'+me().id);
+ ['onboarding_steps','content_templates','referral_codes','referral_leads','help_articles'].forEach(table=>{ch=ch.on('postgres_changes',{event:'*',schema:'public',table},()=>load())});
+ if(isAdmin())['internal_tasks','business_goals','automation_rules'].forEach(table=>{ch=ch.on('postgres_changes',{event:'*',schema:'public',table},()=>load())});
+ else ch=ch.on('postgres_changes',{event:'*',schema:'public',table:'client_notifications',filter:'client_id=eq.'+(clientId()||'')},()=>load());
+ ch.subscribe();
 });
 window.addEventListener('vibe:portal-data-updated',()=>{if(started){clearTimeout(window.__vibeExtraRefresh);window.__vibeExtraRefresh=setTimeout(load,350)}});
 if(me()&&$('appView')&&!$('appView').classList.contains('hidden')){started=true;ensureViews();addStyles();load()}
