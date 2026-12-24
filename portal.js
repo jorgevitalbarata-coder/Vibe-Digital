@@ -2122,7 +2122,7 @@ $('portfolioUploadForm')?.addEventListener('submit',async event=>{
 let fileCenterLoading=false;
 let fileCenterError='';
 function fileFolderRoot(){
- if(isClientPreview())return activeClientId()||'';
+ if(clientPreviewId)return clientPreviewId;
  if(isAdmin)return $('fileClientSelect')?.value||'';
  return user?.id||'';
 }
