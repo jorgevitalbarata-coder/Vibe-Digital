@@ -1,0 +1,217 @@
+(() => {
+'use strict';
+const B=()=>window.vibePortalBridge, db=()=>B()?.getSupabase?.(), me=()=>B()?.getUser?.();
+const isAdmin=()=>B()?.getIsAdmin?.()===true && B()?.getIsClientUI?.()!==true;
+const preview=()=>B()?.getIsClientUI?.()===true && B()?.getIsAdmin?.()===true;
+const clientId=()=>B()?.getActiveClientId?.()||me()?.id||null;
+const $=id=>document.getElementById(id);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const date=v=>v?new Date(String(v).length===10?v+'T12:00:00':v).toLocaleDateString('pt-PT'):'—';
+const defaults=[['perfil','Confirma os teus dados','Revê o nome, o email e os contactos associados à tua conta.',10],['marca','Partilha a identidade da marca','Disponibiliza o logótipo, as cores e algumas referências da marca.',20],['briefing','Define os objetivos','Explica o público, os serviços e os resultados que pretendes alcançar.',30],['materiais','Disponibiliza materiais','Coloca os ficheiros essenciais no Centro de Ficheiros.',40],['arranque','Confirma o plano de trabalho','Revê o âmbito do projeto e os próximos passos com a Vibe Digital.',50]];
+let started=false,loading=false,queued=false,historyTerm='',helpTerm='',historyClient='',editingHelp=null;
+const data={tasks:[],onboard:[],templates:[],goals:[],rules:[],codes:[],referrals:[],articles:[],notifications:[],history:[]};
+function addStyles(){
+ if($('vibeNewFeaturesCSS'))return;
+ const s=document.createElement('style');s.id='vibeNewFeaturesCSS';
+ s.textContent='.vibe-extra{margin-top:16px}.vibe-extra-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.vibe-extra-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0}.vibe-extra-form .field{margin:0;min-width:0}.vibe-extra-form .full{grid-column:1/-1}.vibe-extra-form label{display:block;color:var(--muted);font-size:11px;font-weight:800;margin-bottom:5px}.vibe-extra-form input,.vibe-extra-form select,.vibe-extra-form textarea,.vibe-extra-toolbar input,.vibe-extra-toolbar select{width:100%;min-width:0;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink);padding:10px 12px;font:inherit;font-size:12px}.vibe-extra-form textarea{min-height:84px;resize:vertical}.vibe-extra-form button{justify-self:start}.vibe-extra-toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:10px 0}.vibe-extra-toolbar>*{flex:1;min-width:150px}.vibe-extra-list{display:grid;gap:8px;margin-top:12px}.vibe-extra-row{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:12px 0;border-top:1px solid var(--line)}.vibe-extra-row:first-child{border-top:0}.vibe-extra-main{min-width:0;flex:1}.vibe-extra-main b{display:block;font-size:12px;color:var(--deep)}.vibe-extra-main small{display:block;color:var(--muted);font-size:10px;margin-top:4px;line-height:1.55}.vibe-extra-main p{white-space:pre-wrap;overflow-wrap:anywhere;font-size:11px;line-height:1.6;margin:7px 0 0;color:var(--ink)}.vibe-extra-actions{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.vibe-extra-empty{padding:16px;border:1px dashed var(--line);border-radius:11px;text-align:center;color:var(--muted);font-size:11px}.vibe-extra-progress{height:8px;background:var(--pale);border-radius:99px;overflow:hidden;margin:8px 0}.vibe-extra-progress span{display:block;height:100%;background:var(--blue);border-radius:inherit}.vibe-extra-body{white-space:pre-wrap;background:var(--pale);border-radius:10px;padding:12px;margin-top:8px;font-size:11px;line-height:1.65;overflow-wrap:anywhere}.vibe-extra-code{font:800 21px Manrope;letter-spacing:3px;color:var(--blue);padding:10px 14px;border:1px dashed var(--blue);border-radius:10px;display:inline-block;background:var(--pale)}.vibe-extra-article{border:1px solid var(--line);border-radius:12px;padding:14px;background:#fff}.vibe-extra-article h4{margin:0 0 5px;color:var(--deep);font:800 14px Manrope}.vibe-extra-article p{margin:0;color:var(--muted);font-size:11px;line-height:1.6}.vibe-extra-check{display:flex;align-items:flex-start;gap:10px;padding:12px 0;border-top:1px solid var(--line)}.vibe-extra-check input{width:17px;height:17px;margin-top:2px;accent-color:var(--blue)}.vibe-extra-check label{flex:1;font-size:12px;font-weight:800}.vibe-extra-check small{display:block;font-size:10px;font-weight:400;color:var(--muted);margin-top:4px;line-height:1.5}.vibe-extra-note,.vibe-extra-status{font-size:10px;color:var(--muted);line-height:1.6}.vibe-extra-status{min-height:16px;margin-top:8px}@media(max-width:700px){.vibe-extra-grid,.vibe-extra-form{grid-template-columns:1fr}.vibe-extra-form .full{grid-column:1}.vibe-extra-row{flex-direction:column}.vibe-extra-actions{width:100%}}';
+ document.head.appendChild(s);
+}
+function ensureViews(){
+ const main=document.querySelector('#appView .main');if(!main)return;
+ ['referrals','help'].forEach(id=>{if(!$('view-'+id)){const n=document.createElement('div');n.className='section-view';n.id='view-'+id;main.appendChild(n)}});
+}
+function panel(parent,id,title,sub,body,prepend){
+ const p=$(parent);if(!p)return;
+ let box=$(id);if(!box){box=document.createElement('section');box.id=id;box.className='panel vibe-extra';if(prepend)p.prepend(box);else p.appendChild(box)}
+ box.innerHTML='<div class="panel-head"><div><h3>'+esc(title)+'</h3><small>'+esc(sub)+'</small></div></div>'+body;
+}
+function say(id,t){if($(id))$(id).textContent=t}
+function customerRows(){return (B()?.getProfiles?.()||[]).filter(p=>p&&p.id&&p.id!==me()?.id&&p.id!=='bafc9688-be59-40ef-984f-59bedc9757aa'&&String(p.email||'').toLowerCase()!=='vibedigital.suport@gmail.com')}
+async function query(table,setup){let q=db().from(table).select('*');if(setup)q=setup(q);const {data:result,error}=await q;if(error){console.warn(table,error.message);return []}return result||[]}
+async function activity(client,message,type){
+ const {error}=await db().from('activity_logs').insert({actor_id:me().id,client_id:client||null,event:'Funcionalidade Vibe Digital',details:message,event_type:type||'vibe_feature',description:message});
+ if(error)console.warn('Histórico:',error.message);
+}
+async function load(){
+ if(!db()||!me())return;if(loading){queued=true;return}loading=true;
+ try{
+  const a=isAdmin();
+  const result=await Promise.all([
+   a?query('internal_tasks',q=>q.order('due_date',{ascending:true,nullsFirst:false})):Promise.resolve([]),
+   query('onboarding_steps',q=>q.order('sort_order')),
+   query('content_templates',q=>q.order('category').order('title')),
+   a?query('business_goals',q=>q.order('created_at',{ascending:false})):Promise.resolve([]),
+   a?query('automation_rules',q=>q.order('event_type')):Promise.resolve([]),
+   query('referral_codes'),
+   query('referral_leads',q=>q.order('created_at',{ascending:false})),
+   query('help_articles',q=>q.order('sort_order').order('title')),
+   a?Promise.resolve([]):query('client_notifications',q=>q.order('created_at',{ascending:false}).limit(100)),
+   query('activity_logs',q=>q.order('created_at',{ascending:false}).limit(300))
+  ]);
+  [data.tasks,data.onboard,data.templates,data.goals,data.rules,data.codes,data.referrals,data.articles,data.notifications,data.history]=result;
+  if(a){
+   const have=new Set(data.onboard.map(x=>x.client_id+'|'+x.step_key)),missing=[];
+   customerRows().forEach(p=>defaults.forEach(([key,title,description,order])=>{if(!have.has(p.id+'|'+key))missing.push({client_id:p.id,step_key:key,title,description,sort_order:order})}));
+   if(missing.length){const {error}=await db().from('onboarding_steps').insert(missing);if(!error)data.onboard=await query('onboarding_steps',q=>q.order('sort_order'));else console.warn('Onboarding:',error.message)}
+  }else if(clientId()&&!preview()){
+   const have=new Set(data.onboard.filter(x=>x.client_id===clientId()).map(x=>x.step_key));
+   const missing=defaults.filter(x=>!have.has(x[0])).map(([step_key,title,description,sort_order])=>({client_id:clientId(),step_key,title,description,sort_order}));
+   if(missing.length){const {error}=await db().from('onboarding_steps').insert(missing);if(!error)data.onboard=await query('onboarding_steps',q=>q.order('sort_order'));else console.warn('Onboarding:',error.message)}
+  }
+  if(!a&&!preview()&&clientId()&&!data.codes.some(x=>x.client_id===clientId()))await makeCode(false);
+  render(); 
+ }finally{loading=false;if(queued){queued=false;setTimeout(load,300)}}
+}
+function pill(v){return '<span class="tag blue">'+esc(v)+'</span>'}
+function renderTasks(){
+ if(!isAdmin())return;
+ const taskRows=data.tasks.map(t=>{
+  const c=customerRows().find(p=>p.id===t.client_id);
+  return '<div class="vibe-extra-row"><div class="vibe-extra-main"><b>'+esc(t.title)+'</b><small>'+esc(c?.full_name||'Interna')+' · '+esc(t.assignee_name||'Sem responsável')+' · '+date(t.due_date)+' · '+esc(t.priority)+'</small></div><div class="vibe-extra-actions">'+pill(t.status)+'<select class="action" data-task-state="'+esc(t.id)+'"><option '+(t.status==='Por fazer'?'selected':'')+'>Por fazer</option><option '+(t.status==='Em curso'?'selected':'')+'>Em curso</option><option '+(t.status==='Concluída'?'selected':'')+'>Concluída</option></select><button class="action" data-task-delete="'+esc(t.id)+'">Eliminar</button></div></div>';
+ }).join('')||'<div class="vibe-extra-empty">Ainda não existem tarefas internas.</div>';
+ const clientOptions=customerRows().map(p=>'<option value="'+esc(p.id)+'">'+esc(p.full_name||p.email)+'</option>').join('');
+ const projectOptions=(B()?.getProjects?.()||[]).map(p=>'<option value="'+esc(p.id)+'" data-client="'+esc(p.client_id)+'">'+esc(p.title)+'</option>').join('');
+ const form='<form id="vTaskForm" class="vibe-extra-form"><div class="field"><label for="vTaskTitle">Tarefa</label><input id="vTaskTitle" required maxlength="180" placeholder="Ex.: Rever calendário editorial"></div><div class="field"><label for="vTaskClient">Cliente (opcional)</label><select id="vTaskClient"><option value="">Interna / sem cliente</option>'+clientOptions+'</select></div><div class="field"><label for="vTaskProject">Projeto (opcional)</label><select id="vTaskProject"><option value="">Sem projeto</option>'+projectOptions+'</select></div><div class="field"><label for="vTaskAssignee">Responsável</label><input id="vTaskAssignee" maxlength="120"></div><div class="field"><label for="vTaskPriority">Prioridade</label><select id="vTaskPriority"><option>Normal</option><option>Baixa</option><option>Alta</option><option>Urgente</option></select></div><div class="field"><label for="vTaskDue">Prazo</label><input id="vTaskDue" type="date"></div><div class="field full"><label for="vTaskDescription">Descrição</label><textarea id="vTaskDescription" maxlength="3000"></textarea></div><button class="primary small" type="submit">Criar tarefa</button><span class="vibe-extra-status" id="vTaskStatus"></span></form>';
+ panel('view-overview','vibeTasksHomePanel','Tarefas internas','APENAS ADMINISTRAÇÃO',taskRows.slice(0,5).join('')+'<button type="button" class="action" data-open-view="projects">Abrir gestão de tarefas</button>',true);
+ panel('view-projects','vibeTasksProjectPanel','Gestão de tarefas internas','ORGANIZAÇÃO DA EQUIPA',form+'<div class="vibe-extra-list">'+taskRows+'</div>',true);
+}
+async function createTask(e){
+ e.preventDefault();if(!isAdmin())return;
+ const c=$('vTaskClient').value||null,p=$('vTaskProject').value||null,project=(B()?.getProjects?.()||[]).find(x=>x.id===p);
+ if(p&&(!project||project.client_id!==c)){say('vTaskStatus','O projeto não pertence ao cliente selecionado.');return}
+ const payload={title:$('vTaskTitle').value.trim(),description:$('vTaskDescription').value.trim(),client_id:c,project_id:p,assignee_name:$('vTaskAssignee').value.trim(),priority:$('vTaskPriority').value,due_date:$('vTaskDue').value||null,created_by:me().id};
+ const {error}=await db().from('internal_tasks').insert(payload);if(error){say('vTaskStatus',error.message);return}
+ e.currentTarget.reset();await activity(c,'Tarefa interna criada: '+payload.title,'task_created');await load();say('vTaskStatus','Tarefa criada.');
+}
+async function updateTask(id,status){if(!isAdmin())return;const t=data.tasks.find(x=>x.id===id);const {error}=await db().from('internal_tasks').update({status,updated_at:new Date().toISOString()}).eq('id',id);if(error){alert(error.message);return}if(status==='Concluída'&&t)await activity(t.client_id,'Tarefa concluída: '+t.title,'task_completed');await load()}
+async function deleteTask(id){if(!isAdmin()||!confirm('Eliminar esta tarefa interna?'))return;const {error}=await db().from('internal_tasks').delete().eq('id',id);if(error)alert(error.message);else await load()}
+function renderOnboarding(){
+ if(!isAdmin()){
+  const items=data.onboard.filter(x=>x.client_id===clientId()).sort((a,b)=>a.sort_order-b.sort_order),done=items.filter(x=>x.is_completed).length,pc=items.length?Math.round(done/items.length*100):0;
+  panel('view-overview','vibeOnboardPanel','Primeiros passos','ONBOARDING DA TUA CONTA','<b>'+done+' de '+items.length+' etapas concluídas</b><div class="vibe-extra-progress"><span style="width:'+pc+'%"></span></div><small class="vibe-extra-note">'+pc+'% do processo concluído.</small><div class="vibe-extra-list">'+items.map(x=>'<div class="vibe-extra-check"><input type="checkbox" data-onboard="'+esc(x.id)+'" '+(x.is_completed?'checked':'')+' '+(preview()?'disabled':'')+'><label>'+esc(x.title)+'<small>'+esc(x.description)+'</small></label></div>').join('')+'</div>',true);
+ }else{
+  const list=customerRows().map(p=>{const steps=data.onboard.filter(x=>x.client_id===p.id),done=steps.filter(x=>x.is_completed).length,pc=steps.length?Math.round(done/steps.length*100):0;return '<div class="vibe-extra-row"><div class="vibe-extra-main"><b>'+esc(p.full_name||p.email)+'</b><small>'+done+'/'+steps.length+' etapas concluídas</small><div class="vibe-extra-progress"><span style="width:'+pc+'%"></span></div></div></div>'}).join('');
+  panel('view-clients','vibeOnboardAdminPanel','Acompanhamento de onboarding','PROGRESSO DOS NOVOS CLIENTES',list||'<div class="vibe-extra-empty">Ainda não existem clientes.</div>',true);
+ }
+}
+async function toggleOnboard(id,checked){if(preview())return;const row=data.onboard.find(x=>x.id===id);if(!row||row.client_id!==clientId())return;const {error}=await db().from('onboarding_steps').update({is_completed:checked,completed_at:checked?new Date().toISOString():null,updated_at:new Date().toISOString()}).eq('id',id).eq('client_id',clientId());if(error)alert(error.message);else{await activity(clientId(),(checked?'Etapa concluída: ':'Etapa reaberta: ')+row.title,'onboarding');await load()}}
+function renderHistory(){
+ const list=data.history.filter(x=>isAdmin()?(!historyClient||x.client_id===historyClient):x.client_id===clientId()).filter(x=>!historyTerm||[x.description,x.event,x.details].join(' ').toLowerCase().includes(historyTerm.toLowerCase()));
+ const options=customerRows().map(p=>'<option value="'+esc(p.id)+'" '+(historyClient===p.id?'selected':'')+'>'+esc(p.full_name||p.email)+'</option>').join('');
+ const body='<div class="vibe-extra-toolbar"><input id="vHistorySearch" type="search" value="'+esc(historyTerm)+'" placeholder="Pesquisar atividade…">'+(isAdmin()?'<select id="vHistoryClient"><option value="">Todos os clientes</option>'+options+'</select>':'')+'<span class="vibe-extra-note">'+list.length+' registo(s)</span></div><div class="vibe-extra-list">'+(list.map(x=>'<div class="vibe-extra-row"><div class="vibe-extra-main"><b>'+esc(x.description||x.event||'Atividade')+'</b><small>'+date(x.created_at)+' · '+new Date(x.created_at).toLocaleTimeString('pt-PT',{hour:'2-digit',minute:'2-digit'})+(isAdmin()?' · '+esc(customerRows().find(p=>p.id===x.client_id)?.full_name||'Administração'):'')+'</small></div></div>').join('')||'<div class="vibe-extra-empty">Não existem registos para este filtro.</div>')+'</div>';
+ panel('view-overview','vibeHistoryPanel','Histórico de atividade','REGISTOS DA CONTA E DO PORTAL',body);
+}
+function renderTemplates(){
+ const a=isAdmin(),list=data.templates.filter(x=>a||x.is_published);
+ let body=a?'<form id="vTemplateForm" class="vibe-extra-form"><div class="field"><label for="vTemplateTitle">Nome do modelo</label><input id="vTemplateTitle" required maxlength="160"></div><div class="field"><label for="vTemplateCategory">Categoria</label><input id="vTemplateCategory" required maxlength="60" value="Geral"></div><div class="field full"><label for="vTemplateDescription">Descrição</label><input id="vTemplateDescription" maxlength="500"></div><div class="field full"><label for="vTemplateBody">Conteúdo</label><textarea id="vTemplateBody" maxlength="30000"></textarea></div><label class="vibe-extra-note"><input id="vTemplatePublish" type="checkbox" checked> Disponibilizar aos clientes</label><button class="primary small" type="submit">Guardar modelo</button><span id="vTemplateStatus" class="vibe-extra-status"></span></form>':'<p class="vibe-extra-note">Modelos disponibilizados pela Vibe Digital para consultar, copiar ou descarregar.</p>';
+ body+='<div class="vibe-extra-grid">'+(list.map(t=>'<article class="vibe-extra-article"><h4>'+esc(t.title)+'</h4><p>'+esc(t.category)+' · '+esc(t.description)+'</p><div class="vibe-extra-body">'+esc(t.body)+'</div><div class="vibe-extra-actions"><button class="action" data-tcopy="'+esc(t.id)+'">Copiar</button><button class="action" data-tdownload="'+esc(t.id)+'">Descarregar</button>'+(a?'<button class="action" data-ttoggle="'+esc(t.id)+'">'+(t.is_published?'Ocultar':'Publicar')+'</button><button class="action" data-tdelete="'+esc(t.id)+'">Eliminar</button>':'')+'</div></article>').join('')||'<div class="vibe-extra-empty">Ainda não existem modelos publicados.</div>')+'</div>';
+ panel('view-files','vibeTemplatesPanel','Biblioteca de modelos','MODELOS REUTILIZÁVEIS',body,true);
+}
+async function saveTemplate(e){e.preventDefault();if(!isAdmin())return;const p={title:$('vTemplateTitle').value.trim(),category:$('vTemplateCategory').value.trim(),description:$('vTemplateDescription').value.trim(),body:$('vTemplateBody').value,is_published:$('vTemplatePublish').checked,created_by:me().id};const {error}=await db().from('content_templates').insert(p);if(error){say('vTemplateStatus',error.message);return}e.currentTarget.reset();await activity(null,'Modelo criado: '+p.title,'template');await load();say('vTemplateStatus','Modelo guardado.')}
+async function changeTemplate(id){if(!isAdmin())return;const t=data.templates.find(x=>x.id===id);const {error}=await db().from('content_templates').update({is_published:!t.is_published,updated_at:new Date().toISOString()}).eq('id',id);if(error)alert(error.message);else await load()}
+async function removeTemplate(id){if(!isAdmin()||!confirm('Eliminar este modelo?'))return;const {error}=await db().from('content_templates').delete().eq('id',id);if(error)alert(error.message);else await load()}
+function download(name,content){const u=URL.createObjectURL(new Blob([content],{type:'text/plain;charset=utf-8'})),a=document.createElement('a');a.href=u;a.download=name.replace(/[\\/:*?"<>|]+/g,'-');document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(u)}
+function renderGoals(){
+ if(!isAdmin())return;
+ const items=data.goals.map(g=>{const pc=Math.min(100,Math.round(Number(g.current_value)/Number(g.target_value)*100));return '<div class="vibe-extra-row"><div class="vibe-extra-main"><b>'+esc(g.title)+'</b><small>'+esc(g.description)+' · '+esc(g.current_value)+' / '+esc(g.target_value)+' '+esc(g.unit)+' · '+(g.period_end?'Até '+date(g.period_end):'Sem data limite')+'</small><div class="vibe-extra-progress"><span style="width:'+pc+'%"></span></div></div><div class="vibe-extra-actions"><button class="action" data-goal-add="'+esc(g.id)+'">+1</button><button class="action" data-goal-edit="'+esc(g.id)+'">Editar valores</button><button class="action" data-goal-delete="'+esc(g.id)+'">Eliminar</button></div></div>'}).join('');
+ const body='<form id="vGoalForm" class="vibe-extra-form"><div class="field"><label for="vGoalTitle">Objetivo</label><input id="vGoalTitle" required maxlength="160"></div><div class="field"><label for="vGoalTarget">Meta</label><input id="vGoalTarget" type="number" step="0.01" min="0.01" required></div><div class="field"><label for="vGoalCurrent">Valor atual</label><input id="vGoalCurrent" type="number" step="0.01" min="0" value="0" required></div><div class="field"><label for="vGoalUnit">Unidade</label><input id="vGoalUnit" maxlength="30" value="unidades"></div><div class="field"><label for="vGoalStart">Início</label><input id="vGoalStart" type="date"></div><div class="field"><label for="vGoalEnd">Fim</label><input id="vGoalEnd" type="date"></div><div class="field full"><label for="vGoalDescription">Descrição</label><textarea id="vGoalDescription" maxlength="1000"></textarea></div><button class="primary small" type="submit">Criar objetivo</button><span id="vGoalStatus" class="vibe-extra-status"></span></form><div class="vibe-extra-list">'+(items||'<div class="vibe-extra-empty">Ainda não existem objetivos definidos.</div>')+'</div>';
+ panel('view-statistics','vibeGoalsPanel','Objetivos e metas','ACOMPANHAMENTO INTERNO DA VIBE DIGITAL',body);
+}
+async function saveGoal(e){e.preventDefault();if(!isAdmin())return;const p={title:$('vGoalTitle').value.trim(),target_value:Number($('vGoalTarget').value),current_value:Number($('vGoalCurrent').value),unit:$('vGoalUnit').value.trim()||'unidades',period_start:$('vGoalStart').value||null,period_end:$('vGoalEnd').value||null,description:$('vGoalDescription').value.trim(),created_by:me().id};const {error}=await db().from('business_goals').insert(p);if(error){say('vGoalStatus',error.message);return}e.currentTarget.reset();await load();say('vGoalStatus','Objetivo criado.')}
+async function updateGoal(id,patch){if(!isAdmin())return;const {error}=await db().from('business_goals').update({...patch,updated_at:new Date().toISOString()}).eq('id',id);if(error)alert(error.message);else await load()}
+async function editGoal(id){const g=data.goals.find(x=>x.id===id),v=prompt('Valor atual:',String(g.current_value));if(v===null)return;const t=prompt('Meta:',String(g.target_value));if(t===null)return;const n=Number(v),m=Number(t);if(!Number.isFinite(n)||n<0||!Number.isFinite(m)||m<=0){alert('Valores inválidos.');return}await updateGoal(id,{current_value:n,target_value:m})}
+async function deleteGoal(id){if(!isAdmin()||!confirm('Eliminar este objetivo?'))return;const {error}=await db().from('business_goals').delete().eq('id',id);if(error)alert(error.message);else await load()}
+function renderRules(){
+ if(!isAdmin())return;
+ const body='<p class="vibe-extra-note">As regras são executadas na base de dados, sem APIs externas. Os clientes recebem avisos quando um projeto muda de estado, um conteúdo é publicado ou uma tarefa associada ao cliente é concluída.</p><div class="vibe-extra-list">'+data.rules.map(r=>'<div class="vibe-extra-row"><div class="vibe-extra-main"><b>'+esc(r.title)+'</b><small>'+esc(r.event_type)+'</small><p>'+esc(r.message_template)+'</p></div><div class="vibe-extra-actions"><label class="vibe-extra-note"><input type="checkbox" data-rule-toggle="'+esc(r.id)+'" '+(r.is_enabled?'checked':'')+'> Ativa</label><button class="action" data-rule-edit="'+esc(r.id)+'">Editar</button></div></div>').join('')+'</div>';
+ panel('view-settings','vibeRulesPanel','Automatizações','REGRAS E NOTIFICAÇÕES AUTOMÁTICAS',body,true);
+}
+async function setRule(id,patch){if(!isAdmin())return;const {error}=await db().from('automation_rules').update({...patch,updated_at:new Date().toISOString()}).eq('id',id);if(error)alert(error.message);else await load()}
+async function editRule(id){const r=data.rules.find(x=>x.id===id),t=prompt('Nome da regra:',r.title);if(t===null)return;const m=prompt('Mensagem (podes usar {title} e {status}):',r.message_template);if(m===null)return;if(t.trim().length<2||m.trim().length<3){alert('Texto inválido.');return}await setRule(id,{title:t.trim(),message_template:m.trim()})}
+function newCode(){const chars='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',a=new Uint8Array(8);crypto.getRandomValues(a);return Array.from(a,x=>chars[x%chars.length]).join('')}
+async function makeCode(renderNow=true){if(!clientId()||preview())return null;const {data:row,error}=await db().from('referral_codes').insert({client_id:clientId(),code:newCode()}).select().single();if(error){console.warn('Código:',error.message);return null}data.codes.push(row);if(renderNow)renderReferrals();return row}
+function renderReferrals(){
+ const a=isAdmin(),leads=a?data.referrals:data.referrals.filter(x=>x.referrer_id===clientId());
+ let body='';
+ if(a){
+  body='<p class="vibe-extra-note">'+leads.length+' recomendações recebidas.</p><div class="table-wrap"><table><thead><tr><th>Recomendado por</th><th>Novo contacto</th><th>Código</th><th>Estado</th><th>Data</th></tr></thead><tbody>'+(leads.map(r=>'<tr><td>'+esc(customerRows().find(p=>p.id===r.referrer_id)?.full_name||'Cliente')+'</td><td><b>'+esc(r.referred_name)+'</b><small style="display:block">'+esc(r.referred_email)+'</small></td><td>'+esc(r.referral_code)+'</td><td><select data-ref-status="'+esc(r.id)+'">'+['Pendente','Contactado','Convertido','Não avançou'].map(v=>'<option '+(r.status===v?'selected':'')+'>'+v+'</option>').join('')+'</select></td><td>'+date(r.created_at)+'</td></tr>').join('')||'<tr><td colspan="5">Ainda não existem recomendações.</td></tr>')+'</tbody></table></div>';
+ }else{
+  const code=data.codes.find(x=>x.client_id===clientId()),link=code?location.origin+'/?ref='+encodeURIComponent(code.code)+'#servicos':'';
+  body='<div class="vibe-extra-row"><div class="vibe-extra-main"><b>O teu código de recomendação</b><small>Partilha-o com alguém que possa precisar dos serviços da Vibe Digital.</small>'+(code?'<div class="vibe-extra-code">'+esc(code.code)+'</div><p class="vibe-extra-note">'+esc(link)+'</p>':'<p class="vibe-extra-note">Código ainda não criado.</p>')+'</div></div>'+(code?'<button class="primary small" id="vCopyCode">Copiar ligação</button>':'<button class="primary small" id="vCreateCode">Gerar código</button>')+'<form id="vReferralForm" class="vibe-extra-form"><div class="field"><label for="vReferralName">Nome da pessoa</label><input id="vReferralName" required maxlength="120"></div><div class="field"><label for="vReferralEmail">Email da pessoa</label><input id="vReferralEmail" type="email" required maxlength="254"></div><div class="field full"><label for="vReferralDetails">Contexto (opcional)</label><textarea id="vReferralDetails" maxlength="2000"></textarea></div><button class="primary small" type="submit" '+(!code||preview()?'disabled':'')+'>Enviar recomendação</button><span id="vReferralStatus" class="vibe-extra-status"></span></form><h4>As tuas recomendações</h4><div class="vibe-extra-list">'+(leads.map(r=>'<div class="vibe-extra-row"><div class="vibe-extra-main"><b>'+esc(r.referred_name)+'</b><small>'+date(r.created_at)+'</small></div>'+pill(r.status)+'</div>').join('')||'<div class="vibe-extra-empty">Ainda não recomendaste ninguém.</div>')+'</div><p class="vibe-extra-note">Indica apenas contactos que aceitaram ser contactados pela Vibe Digital.</p>';
+ }
+ const v=$('view-referrals');if(v)v.innerHTML='<section class="panel"><div class="panel-head"><h3>Recomendações</h3><small>PROGRAMA DE RECOMENDAÇÃO</small></div>'+body+'</section>';
+}
+async function submitReferral(e){e.preventDefault();if(preview())return;const c=data.codes.find(x=>x.client_id===clientId());if(!c)return;const p={referrer_id:clientId(),referral_code:c.code,referred_name:$('vReferralName').value.trim(),referred_email:$('vReferralEmail').value.trim(),details:$('vReferralDetails').value.trim()};const {error}=await db().from('referral_leads').insert(p);if(error){say('vReferralStatus',error.message);return}e.currentTarget.reset();await activity(clientId(),'Recomendação enviada para '+p.referred_name,'referral');await load();say('vReferralStatus','Recomendação enviada.')}
+async function updateReferral(id,status){if(!isAdmin())return;const {error}=await db().from('referral_leads').update({status,updated_at:new Date().toISOString()}).eq('id',id);if(error)alert(error.message);else await load()}
+function renderHelp(){
+ const a=isAdmin(),list=data.articles.filter(x=>a||x.is_published).filter(x=>!helpTerm||[x.title,x.category,x.summary,x.body].join(' ').toLowerCase().includes(helpTerm.toLowerCase()));
+ const form=a?'<form id="vHelpForm" class="vibe-extra-form"><div class="field"><label for="vHelpTitle">Título</label><input id="vHelpTitle" required maxlength="160"></div><div class="field"><label for="vHelpSlug">Endereço (slug)</label><input id="vHelpSlug" required pattern="[a-z0-9]+(?:-[a-z0-9]+)*" maxlength="100"></div><div class="field"><label for="vHelpCategory">Categoria</label><input id="vHelpCategory" required maxlength="60" value="Geral"></div><div class="field"><label for="vHelpSummary">Resumo</label><input id="vHelpSummary" maxlength="500"></div><div class="field full"><label for="vHelpBody">Conteúdo</label><textarea id="vHelpBody" required maxlength="20000"></textarea></div><label class="vibe-extra-note"><input id="vHelpPublish" type="checkbox" checked> Publicar artigo</label><button class="primary small" type="submit">Guardar artigo</button><button class="secondary small" id="vHelpCancel" type="button" hidden>Cancelar edição</button><span class="vibe-extra-status" id="vHelpStatus"></span></form>':'';
+ const html='<div class="vibe-extra-toolbar"><input id="vHelpSearch" type="search" value="'+esc(helpTerm)+'" placeholder="Pesquisar artigos e tutoriais…"><span class="vibe-extra-note">'+list.length+' artigo(s)</span></div><div class="vibe-extra-grid">'+(list.map(x=>'<article class="vibe-extra-article"><h4>'+esc(x.title)+'</h4><p>'+esc(x.category)+' · '+esc(x.summary)+'</p><div class="vibe-extra-body">'+esc(x.body)+'</div>'+(a?'<div class="vibe-extra-actions"><button class="action" data-help-edit="'+esc(x.id)+'">Editar</button><button class="action" data-help-toggle="'+esc(x.id)+'">'+(x.is_published?'Ocultar':'Publicar')+'</button><button class="action" data-help-delete="'+esc(x.id)+'">Eliminar</button></div>':'')+'</article>').join('')||'<div class="vibe-extra-empty">Não foram encontrados artigos.</div>')+'</div><p class="vibe-extra-note">Consulta também <a href="ajuda.html">o Centro de Ajuda público</a>.</p>';
+ const v=$('view-help');if(v)v.innerHTML='<section class="panel"><div class="panel-head"><h3>Centro de ajuda</h3><small>ARTIGOS, TUTORIAIS E RESPOSTAS</small></div>'+form+html+'</section>';
+}
+async function saveHelp(e){e.preventDefault();if(!isAdmin())return;const p={title:$('vHelpTitle').value.trim(),slug:$('vHelpSlug').value.trim().toLowerCase(),category:$('vHelpCategory').value.trim(),summary:$('vHelpSummary').value.trim(),body:$('vHelpBody').value,is_published:$('vHelpPublish').checked,created_by:me().id};const q=editingHelp?db().from('help_articles').update({...p,updated_at:new Date().toISOString()}).eq('id',editingHelp):db().from('help_articles').insert(p);const {error}=await q;if(error){say('vHelpStatus',error.message);return}editingHelp=null;e.currentTarget.reset();await activity(null,'Artigo do Centro de Ajuda guardado: '+p.title,'help_article');await load();say('vHelpStatus','Artigo guardado.')}
+function editHelp(id){const a=data.articles.find(x=>x.id===id);if(!a)return;editingHelp=id;$('vHelpTitle').value=a.title;$('vHelpSlug').value=a.slug;$('vHelpCategory').value=a.category;$('vHelpSummary').value=a.summary;$('vHelpBody').value=a.body;$('vHelpPublish').checked=a.is_published;$('vHelpCancel').hidden=false}
+async function toggleHelp(id){if(!isAdmin())return;const a=data.articles.find(x=>x.id===id);const {error}=await db().from('help_articles').update({is_published:!a.is_published,updated_at:new Date().toISOString()}).eq('id',id);if(error)alert(error.message);else await load()}
+async function deleteHelp(id){if(!isAdmin()||!confirm('Eliminar este artigo?'))return;const {error}=await db().from('help_articles').delete().eq('id',id);if(error)alert(error.message);else await load()}
+function renderNotifications(){
+ if(isAdmin())return;
+ const body='<div class="vibe-extra-list">'+(data.notifications.map(n=>'<div class="vibe-extra-row"><div class="vibe-extra-main"><b>'+esc(n.title)+'</b><small>'+date(n.created_at)+' · '+(n.is_read?'Lida':'Por ler')+'</small><p>'+esc(n.message)+'</p></div>'+(n.is_read?'':'<button class="action" data-notification-read="'+esc(n.id)+'">Marcar como lida</button>')+'</div>').join('')||'<div class="vibe-extra-empty">Ainda não existem notificações automáticas.</div>')+'</div>';
+ panel('view-notifications','vibeAutoNotices','Atualizações automáticas','AVISOS DOS TEUS PROJETOS E CONTEÚDOS',body,true);
+}
+function render(){
+ ensureViews();addStyles();
+ renderTasks();renderOnboarding();renderHistory();renderTemplates();renderGoals();renderRules();renderReferrals();renderHelp();renderNotifications();window.lucide?.createIcons();
+}
+document.addEventListener('submit',e=>{
+ if(e.target.id==='vTaskForm')createTask(e);
+ if(e.target.id==='vTemplateForm')saveTemplate(e);
+ if(e.target.id==='vGoalForm')saveGoal(e);
+ if(e.target.id==='vReferralForm')submitReferral(e);
+ if(e.target.id==='vHelpForm')saveHelp(e);
+});
+document.addEventListener('change',e=>{
+ const t=e.target;
+ if(t.matches('[data-task-state]'))updateTask(t.dataset.taskState,t.value);
+ if(t.matches('[data-onboard]'))toggleOnboard(t.dataset.onboard,t.checked);
+ if(t.matches('[data-rule-toggle]'))setRule(t.dataset.ruleToggle,{is_enabled:t.checked});
+ if(t.matches('[data-ref-status]'))updateReferral(t.dataset.refStatus,t.value);
+ if(t.matches('[data-notification-read]'))markNotification(t.dataset.notificationRead);
+ if(t.id==='vHistoryClient'){historyClient=t.value;renderHistory()}
+ if(t.id==='vHelpSearch'){helpTerm=t.value;renderHelp()}
+ if(t.id==='vHistorySearch'){historyTerm=t.value;renderHistory()}
+});
+document.addEventListener('click',async e=>{
+ const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.openView){document.querySelectorAll('.section-view').forEach(x=>x.classList.remove('active'));$('view-'+b.dataset.openView)?.classList.add('active');document.querySelectorAll('[data-view]').forEach(x=>x.classList.toggle('active',x.dataset.view===b.dataset.openView))}
+ if(b.dataset.taskDelete)deleteTask(b.dataset.taskDelete);
+ if(b.dataset.tcopy){const t=data.templates.find(x=>x.id===b.dataset.tcopy);try{await navigator.clipboard.writeText(t?.body||'');b.textContent='Copiado'}catch{alert('Não foi possível copiar. Podes selecionar o texto do modelo.')}}
+ if(b.dataset.tdownload){const t=data.templates.find(x=>x.id===b.dataset.tdownload);if(t)download(t.title+'.txt',t.body)}
+ if(b.dataset.ttoggle)changeTemplate(b.dataset.ttoggle);
+ if(b.dataset.tdelete)removeTemplate(b.dataset.tdelete);
+ if(b.dataset.goalAdd){const g=data.goals.find(x=>x.id===b.dataset.goalAdd);updateGoal(g.id,{current_value:Number(g.current_value)+1})}
+ if(b.dataset.goalEdit)editGoal(b.dataset.goalEdit);
+ if(b.dataset.goalDelete)deleteGoal(b.dataset.goalDelete);
+ if(b.dataset.ruleEdit){const r=data.rules.find(x=>x.id===b.dataset.ruleEdit),title=prompt('Nome da regra:',r.title);if(title!==null){const message=prompt('Mensagem (podes usar {title} e {status}):',r.message_template);if(message!==null)setRule(r.id,{title:title.trim(),message_template:message.trim()})}}
+ if(b.dataset.refCopy){const c=data.codes.find(x=>x.client_id===clientId());try{await navigator.clipboard.writeText(location.origin+'/?ref='+encodeURIComponent(c.code));b.textContent='Ligação copiada'}catch{alert('Não foi possível copiar a ligação.')}}
+ if(b.id==='vCreateCode'){await makeCode();await load()}
+ if(b.dataset.helpEdit)editHelp(b.dataset.helpEdit);
+ if(b.dataset.helpToggle)toggleHelp(b.dataset.helpToggle);
+ if(b.dataset.helpDelete)deleteHelp(b.dataset.helpDelete);
+ if(b.id==='vHelpCancel'){editingHelp=null;$('vHelpForm')?.reset();b.hidden=true}
+});
+async function setRule(id,patch){if(!isAdmin())return;const {error}=await db().from('automation_rules').update({...patch,updated_at:new Date().toISOString()}).eq('id',id);if(error)alert(error.message);else await load()}
+async function markNotification(id){if(isAdmin())return;const {error}=await db().from('client_notifications').update({is_read:true}).eq('id',id).eq('client_id',clientId());if(error)alert(error.message);else await load()}
+async function removeTemplate(id){if(!isAdmin()||!confirm('Eliminar este modelo?'))return;const {error}=await db().from('content_templates').delete().eq('id',id);if(error)alert(error.message);else await load()}
+async function changeTemplate(id){if(!isAdmin())return;const t=data.templates.find(x=>x.id===id);const {error}=await db().from('content_templates').update({is_published:!t.is_published,updated_at:new Date().toISOString()}).eq('id',id);if(error)alert(error.message);else await load()}
+async function saveGoal(e){e.preventDefault();if(!isAdmin())return;const p={title:$('vGoalTitle').value.trim(),target_value:Number($('vGoalTarget').value),current_value:Number($('vGoalCurrent').value),unit:$('vGoalUnit').value.trim()||'unidades',period_start:$('vGoalStart').value||null,period_end:$('vGoalEnd').value||null,description:$('vGoalDescription').value.trim(),created_by:me().id};const {error}=await db().from('business_goals').insert(p);if(error){say('vGoalStatus',error.message);return}e.currentTarget.reset();await load();say('vGoalStatus','Objetivo criado.')}
+async function updateGoal(id,patch){if(!isAdmin())return;const {error}=await db().from('business_goals').update({...patch,updated_at:new Date().toISOString()}).eq('id',id);if(error)alert(error.message);else await load()}
+async function editGoal(id){const g=data.goals.find(x=>x.id===id),value=prompt('Valor atual:',String(g.current_value));if(value===null)return;const target=prompt('Meta:',String(g.target_value));if(target===null)return;const v=Number(value),t=Number(target);if(!Number.isFinite(v)||v<0||!Number.isFinite(t)||t<=0){alert('Valores inválidos.');return}await updateGoal(id,{current_value:v,target_value:t})}
+async function deleteGoal(id){if(!isAdmin()||!confirm('Eliminar este objetivo?'))return;const {error}=await db().from('business_goals').delete().eq('id',id);if(error)alert(error.message);else await load()}
+async function makeCodeAndRender(){await makeCode();await load()}
+window.addEventListener('vibe:portal-ready',()=>{
+ if(started||!db()||!me())return;started=true;ensureViews();addStyles();load();
+ const ch=db().channel('vibe-extra-'+me().id).on('postgres_changes',{event:'*',schema:'public',table:'client_notifications',filter:'client_id=eq.'+(clientId()||'')},()=>load()).subscribe();
+});
+window.addEventListener('vibe:portal-data-updated',()=>{if(started){clearTimeout(window.__vibeExtraRefresh);window.__vibeExtraRefresh=setTimeout(load,350)}});
+if(me()&&$('appView')&&!$('appView').classList.contains('hidden')){started=true;ensureViews();addStyles();load()}
+})();
