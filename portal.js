@@ -118,7 +118,7 @@ async function loadFiles(){
    if(!item.name)continue;
    const fullPath=path+'/'+item.name;
    if(item.id){
-    if(item.name!=='.vibe-folder')files.push({name:item.name,path:fullPath,created_at:item.created_at,metadata:item.metadata,size:item.metadata?.size||0,client_id:clientId});
+    files.push({name:item.name,path:fullPath,created_at:item.created_at,metadata:item.metadata,size:item.metadata?.size||0,client_id:clientId,hidden:item.name==='.vibe-folder'});
    }else{
     fileFolders.push({name:item.name,path:fullPath,client_id:clientId});
     await walk(fullPath,clientId,depth+1);
@@ -431,7 +431,8 @@ function renderFileCenter(){
  const clientFilter=isAdmin?root:'';
  const folders=fileFolders.filter(folder=>folder.client_id===root&&folder.path.slice(0,folder.path.lastIndexOf('/'))===current)
   .sort((a,b)=>a.name.localeCompare(b.name,'pt-PT'));
- let visible=files.filter(file=>{
+ const displayFiles=files.filter(file=>!file.hidden);
+ let visible=displayFiles.filter(file=>{
   const parent=file.path.slice(0,file.path.lastIndexOf('/'));
   const client=profiles.find(p=>String(p.id)===String(file.client_id));
   const label=(file.name+' '+(client?.full_name||'')+' '+(client?.email||'')).toLocaleLowerCase('pt-PT');
@@ -439,8 +440,8 @@ function renderFileCenter(){
  });
  const sort=$('fileSort')?.value||'newest';
  visible.sort((a,b)=>sort==='oldest'?new Date(a.created_at||0)-new Date(b.created_at||0):sort==='name'?a.name.localeCompare(b.name,'pt-PT'):sort==='largest'?(b.size||0)-(a.size||0):new Date(b.created_at||0)-new Date(a.created_at||0));
- const totalSize=files.reduce((sum,file)=>sum+(file.size||0),0);
- const stats=$('fileCenterStats');if(stats)stats.innerHTML=[['Ficheiros',files.length,'files'],['Pastas',fileFolders.filter(f=>!isAdmin||f.client_id===root).length,'folder'],['Imagens',files.filter(f=>fileKind(f)==='image').length,'image'],['Espaço listado',fileSizeLabel(totalSize),'hard-drive']].map(x=>'<article class="stat"><div class="stat-top"><span>'+x[0]+'</span><span class="stat-icon"><i data-lucide="'+x[2]+'"></i></span></div><strong>'+x[1]+'</strong></article>').join('');
+ const totalSize=displayFiles.reduce((sum,file)=>sum+(file.size||0),0);
+ const stats=$('fileCenterStats');if(stats)stats.innerHTML=[['Ficheiros',displayFiles.length,'files'],['Pastas',fileFolders.filter(f=>!isAdmin||f.client_id===root).length,'folder'],['Imagens',files.filter(f=>fileKind(f)==='image').length,'image'],['Espaço listado',fileSizeLabel(totalSize),'hard-drive']].map(x=>'<article class="stat"><div class="stat-top"><span>'+x[0]+'</span><span class="stat-icon"><i data-lucide="'+x[2]+'"></i></span></div><strong>'+x[1]+'</strong></article>').join('');
  const count=$('fileCountLabel');if(count)count.textContent=visible.length+' ficheiro(s) · '+folders.length+' pasta(s)';
  const cards=[];
  for(const folder of folders){
@@ -470,10 +471,7 @@ function renderFileCenter(){
     const {error}=await supabase.storage.from(BUCKET).move(file.path,target);
     if(error)throw error;
    }
-   if(!moving.length){
-    const {error}=await supabase.storage.from(BUCKET).move(oldPath+'/.vibe-folder',newPath+'/.vibe-folder');
-    if(error)throw error;
-   }
+   if(!moving.length)throw new Error('Esta pasta está vazia e não foi possível localizar o marcador interno.');
    if(currentFileFolder===oldPath||currentFileFolder.startsWith(oldPath+'/'))currentFileFolder=newPath+currentFileFolder.slice(oldPath.length);
    say('fileCenterStatus','Nome da pasta atualizado.');await loadData();
   }catch(error){say('fileCenterStatus','Não foi possível mudar o nome: '+error.message);await loadFiles();renderFileCenter()}
