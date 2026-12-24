@@ -575,7 +575,8 @@ $('fileFolderCreate')?.addEventListener('click',async()=>{
   currentFileFolder=parent;
   // Recarrega diretamente o Storage: loadData pode estar ocupado e apenas enfileirar a atualização.
   await loadFiles();renderFileCenter();
-  say('fileCenterStatus','Pasta criada e apresentada na lista.');
+  if(!fileFolders.some(folder=>folder.path===path))throw new Error('O Storage não confirmou a pasta na listagem. A pasta não foi apresentada.');
+  say('fileCenterStatus','Pasta criada e confirmada na lista.');
  }catch(error){say('fileCenterStatus','Não foi possível criar a pasta: '+error.message)}
  finally{button.disabled=false}
 });
@@ -745,18 +746,21 @@ $('uploadFileBtn').onclick=async()=>{
  if(chosen.some(file=>file.size>50*1024*1024)){say('fileCenterStatus','Cada ficheiro pode ter no máximo 50 MB.');return}
  const clientId=isClientPreview()?activeClientId():(isAdmin?$('fileClientSelect').value:user.id);
  if(!clientId){say('fileCenterStatus','Seleciona o cliente a quem pertencem os ficheiros.');return}
- const button=$('uploadFileBtn');button.disabled=true;button.textContent='A enviar…';let uploaded=0;
+ const button=$('uploadFileBtn');button.disabled=true;button.textContent='A enviar…';let uploaded=0;const uploadedPaths=[];
  try{
   for(const file of chosen){
    const safeName=file.name.normalize('NFKD').replace(/[^\w.-]+/g,'_');
    const path=(currentFileFolder&&currentFileFolder.startsWith(clientId)?currentFileFolder:clientId)+'/'+Date.now()+'-'+crypto.randomUUID()+'-'+safeName;
    const {error}=await supabase.storage.from(BUCKET).upload(path,file,{upsert:false,contentType:file.type||'application/octet-stream'});
    if(error)throw new Error('Não foi possível enviar '+file.name+': '+error.message);
-   uploaded++;
+   uploaded++;uploadedPaths.push(path);
    const activityResult=await supabase.rpc('log_vibe_file_upload',{p_client_id:clientId,p_file_path:path});
    if(activityResult.error)console.warn('Ficheiro enviado, mas sem registo de atividade:',activityResult.error);
   }
-  input.value='';await loadFiles();renderFileCenter();say('fileCenterStatus',uploaded+' ficheiro(s) enviado(s) com sucesso.');
+  input.value='';await loadFiles();renderFileCenter();
+  const missing=uploadedPaths.filter(path=>!files.some(file=>file.path===path));
+  if(missing.length)throw new Error('O envio terminou, mas '+missing.length+' ficheiro(s) não apareceram na listagem. Atualiza a página e verifica as permissões do Storage.');
+  say('fileCenterStatus',uploaded+' ficheiro(s) enviado(s) e confirmado(s) na lista.');
  }catch(error){say('fileCenterStatus',uploaded+' ficheiro(s) enviados. '+error.message);await loadFiles();renderFileCenter()}
  finally{button.disabled=false;button.innerHTML='<i data-lucide="upload"></i> Enviar ficheiros';window.lucide?.createIcons()}
 };
