@@ -8,7 +8,7 @@ const $=id=>document.getElementById(id);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const date=v=>v?new Date(String(v).length===10?v+'T12:00:00':v).toLocaleDateString('pt-PT'):'—';
 const defaults=[['perfil','Confirma os teus dados','Revê o nome, o email e os contactos associados à tua conta.',10],['marca','Partilha a identidade da marca','Disponibiliza o logótipo, as cores e algumas referências da marca.',20],['briefing','Define os objetivos','Explica o público, os serviços e os resultados que pretendes alcançar.',30],['materiais','Disponibiliza materiais','Coloca os ficheiros essenciais no Centro de Ficheiros.',40],['arranque','Confirma o plano de trabalho','Revê o âmbito do projeto e os próximos passos com a Vibe Digital.',50]];
-let started=false,loading=false,queued=false,historyTerm='',helpTerm='',historyClient='',editingHelp=null,editingTemplate=null;
+let started=false,loading=false,queued=false,historyTerm='',historyType='',templateTerm='',templateCategory='',helpTerm='',historyClient='',editingHelp=null,editingTemplate=null;
 const data={tasks:[],onboard:[],templates:[],goals:[],rules:[],codes:[],referrals:[],articles:[],notifications:[],history:[],errors:{}};
 function addStyles(){
  if($('vibeNewFeaturesCSS'))return;
@@ -55,7 +55,7 @@ async function load(){
    query('referral_leads',q=>q.order('created_at',{ascending:false})),
    query('help_articles',q=>q.order('sort_order').order('title')),
    a?Promise.resolve([]):query('client_notifications',q=>q.order('created_at',{ascending:false}).limit(100)),
-   query('activity_logs',q=>q.order('created_at',{ascending:false}).limit(300))
+   query('activity_logs',q=>q.order('created_at',{ascending:false}).limit(500))
   ]);
   [data.tasks,data.onboard,data.templates,data.goals,data.rules,data.codes,data.referrals,data.articles,data.notifications,data.history]=result;
   if(!a)data.notifications=data.notifications.filter(n=>n.client_id===clientId());
@@ -123,23 +123,61 @@ function renderOnboarding(){
  }
 }
 async function toggleOnboard(id,checked){if(preview())return;const row=data.onboard.find(x=>x.id===id);if(!row||row.client_id!==clientId())return;const {error}=await db().from('onboarding_steps').update({is_completed:checked,completed_at:checked?new Date().toISOString():null,updated_at:new Date().toISOString()}).eq('id',id).eq('client_id',clientId());if(error)alert(error.message);else{await activity(clientId(),(checked?'Etapa concluída: ':'Etapa reaberta: ')+row.title,'onboarding');await load()}}
+function historyKey(row){return String(row.event_type||row.event||'activity').trim().toLowerCase()||'activity'}
+function historyLabel(row){
+ const key=historyKey(row),labels={project:'Projeto',project_request:'Pedido de projeto',file:'Ficheiro',onboarding:'Integração',template:'Modelo de conteúdo',template_copy:'Modelo copiado',template_download:'Modelo descarregado',help_article:'Centro de ajuda',task_created:'Tarefa criada',task_completed:'Tarefa concluída',referral:'Recomendação',project_status_changed:'Estado do projeto',content_published:'Conteúdo publicado'};
+ return labels[key]||row.event||'Atividade';
+}
+function applyHistoryFilters(){
+ const search=historyTerm.toLocaleLowerCase('pt-PT');let visible=0;
+ document.querySelectorAll('#vHistoryEntries [data-history-row]').forEach(row=>{
+  const text=(row.dataset.historyText||'').toLocaleLowerCase('pt-PT');
+  const matches=(!search||text.includes(search))&&(!historyType||row.dataset.historyKind===historyType);
+  row.hidden=!matches;if(matches)visible++;
+ });
+ say('vHistoryCount',visible+' registo(s)');
+ const empty=$('vHistoryNoResults'),hasRows=Boolean(document.querySelector('#vHistoryEntries [data-history-row]'));if(empty)empty.hidden=visible!==0||!hasRows;
+}
 function renderHistory(){
- const list=data.history.filter(x=>isAdmin()?(!historyClient||x.client_id===historyClient):x.client_id===clientId()).filter(x=>!historyTerm||[x.description,x.event,x.details].join(' ').toLowerCase().includes(historyTerm.toLowerCase()));
- const options=customerRows().map(p=>'<option value="'+esc(p.id)+'" '+(historyClient===p.id?'selected':'')+'>'+esc(p.full_name||p.email)+'</option>').join('');
- const body=featureError('activity_logs')+'<div class="vibe-extra-toolbar"><input id="vHistorySearch" type="search" value="'+esc(historyTerm)+'" placeholder="Pesquisar atividade…">'+(isAdmin()?'<select id="vHistoryClient"><option value="">Todos os clientes</option>'+options+'</select>':'')+'<span class="vibe-extra-note">'+list.length+' registo(s)</span></div><div class="vibe-extra-list">'+(list.map(x=>'<div class="vibe-extra-row" data-history-text="'+esc([x.description,x.event,x.details,x.event_type].join(' '))+'"><div class="vibe-extra-main"><b>'+esc(x.description||x.event||'Atividade')+'</b><small>'+date(x.created_at)+' · '+new Date(x.created_at).toLocaleTimeString('pt-PT',{hour:'2-digit',minute:'2-digit'})+(isAdmin()?' · '+esc(customerRows().find(p=>p.id===x.client_id)?.full_name||'Administração'):'')+'</small></div></div>').join('')||'<div class="vibe-extra-empty">Não existem registos para este filtro.</div>')+'</div>';
+ const list=data.history.filter(x=>isAdmin()?(!historyClient||x.client_id===historyClient):x.client_id===clientId());
+ const types=[...new Map(list.map(x=>[historyKey(x),historyLabel(x)])).entries()].sort((a,b)=>a[1].localeCompare(b[1],'pt-PT'));
+ const clientOptions=customerRows().map(p=>'<option value="'+esc(p.id)+'" '+(historyClient===p.id?'selected':'')+'>'+esc(p.full_name||p.email)+'</option>').join('');
+ const typeOptions=types.map(([key,label])=>'<option value="'+esc(key)+'" '+(historyType===key?'selected':'')+'>'+esc(label)+'</option>').join('');
+ const rows=list.map(x=>{
+  const title=x.description||x.details||historyLabel(x),detail=x.description&&x.details&&x.description!==x.details?x.details:'';
+  const clientName=isAdmin()?customerRows().find(p=>p.id===x.client_id)?.full_name||'Administração':'A tua conta';
+  const stamp=x.created_at?new Date(x.created_at):null;
+  const time=stamp&&!Number.isNaN(stamp.getTime())?stamp.toLocaleString('pt-PT',{dateStyle:'short',timeStyle:'short'}):'Data indisponível';
+  return '<article class="vibe-extra-row" data-history-row data-history-kind="'+esc(historyKey(x))+'" data-history-text="'+esc([title,detail,x.event,x.event_type,clientName].join(' '))+'"><div class="vibe-extra-main"><b>'+esc(title)+'</b><small>'+esc(historyLabel(x))+' · '+time+(isAdmin()?' · '+esc(clientName):'')+'</small>'+(detail?'<p>'+esc(detail)+'</p>':'')+'</div></article>';
+ }).join('');
+ const body=featureError('activity_logs')+'<div class="vibe-extra-grid"><article class="vibe-extra-article"><h4>'+list.length+'</h4><p>Registos disponíveis</p></article><article class="vibe-extra-article"><h4>'+types.length+'</h4><p>Tipos de atividade</p></article></div><div class="vibe-extra-toolbar"><input id="vHistorySearch" type="search" value="'+esc(historyTerm)+'" placeholder="Pesquisar no histórico…"><select id="vHistoryType"><option value="">Todos os tipos</option>'+typeOptions+'</select>'+(isAdmin()?'<select id="vHistoryClient"><option value="">Todos os clientes</option>'+clientOptions+'</select>':'')+'<button type="button" class="action" id="vHistoryRefresh">Atualizar</button><span class="vibe-extra-note" id="vHistoryCount">'+list.length+' registo(s)</span></div><div id="vHistoryEntries" class="vibe-extra-list">'+(rows||'<div class="vibe-extra-empty">Ainda não existem atividades registadas.</div>')+'</div><div id="vHistoryNoResults" class="vibe-extra-empty" hidden>Não existem atividades para os filtros selecionados.</div>';
  panel('view-overview','vibeHistoryPanel','Histórico de atividade','REGISTOS DA CONTA E DO PORTAL',body);
+ applyHistoryFilters();
+}
+function applyTemplateFilters(){
+ const search=templateTerm.toLocaleLowerCase('pt-PT');let visible=0;
+ document.querySelectorAll('#vTemplateCards [data-template-card]').forEach(card=>{
+  const text=(card.dataset.templateSearch||'').toLocaleLowerCase('pt-PT'),category=card.dataset.templateCategory||'';
+  const matches=(!search||text.includes(search))&&(!templateCategory||category===templateCategory);
+  card.hidden=!matches;if(matches)visible++;
+ });
+ say('vTemplateCount',visible+' modelo(s)');
+ const empty=$('vTemplateNoResults'),hasCards=Boolean(document.querySelector('#vTemplateCards [data-template-card]'));if(empty)empty.hidden=visible!==0||!hasCards;
 }
 function renderTemplates(){
  const a=isAdmin(),list=data.templates.filter(x=>a||x.is_published);
- let body=a?'<form id="vTemplateForm" class="vibe-extra-form"><div class="field"><label for="vTemplateTitle">Nome do modelo</label><input id="vTemplateTitle" required maxlength="160"></div><div class="field"><label for="vTemplateCategory">Categoria</label><input id="vTemplateCategory" required maxlength="60" value="Geral"></div><div class="field full"><label for="vTemplateDescription">Descrição</label><input id="vTemplateDescription" maxlength="500"></div><div class="field full"><label for="vTemplateBody">Conteúdo</label><textarea id="vTemplateBody" maxlength="30000"></textarea></div><label class="vibe-extra-note"><input id="vTemplatePublish" type="checkbox" checked> Disponibilizar aos clientes</label><button class="primary small" type="submit">Guardar modelo</button><button class="secondary small" id="vTemplateCancel" type="button" hidden>Cancelar edição</button><span id="vTemplateStatus" class="vibe-extra-status"></span></form>':'<p class="vibe-extra-note">Modelos disponibilizados pela Vibe Digital para consultar, copiar ou descarregar.</p>';
+ const categories=[...new Set(list.map(x=>x.category||'Geral'))].sort((x,y)=>x.localeCompare(y,'pt-PT'));
+ const categoryOptions=categories.map(x=>'<option value="'+esc(x)+'" '+(templateCategory===x?'selected':'')+'>'+esc(x)+'</option>').join('');
+ let body=a?'<form id="vTemplateForm" class="vibe-extra-form"><div class="field"><label for="vTemplateTitle">Nome do modelo</label><input id="vTemplateTitle" required maxlength="160"></div><div class="field"><label for="vTemplateCategory">Categoria</label><input id="vTemplateCategory" required maxlength="60" value="Geral"></div><div class="field full"><label for="vTemplateDescription">Descrição</label><input id="vTemplateDescription" maxlength="500"></div><div class="field full"><label for="vTemplateBody">Conteúdo</label><textarea id="vTemplateBody" required maxlength="30000"></textarea></div><label class="vibe-extra-note"><input id="vTemplatePublish" type="checkbox" checked> Disponibilizar aos clientes</label><button class="primary small" type="submit">Guardar modelo</button><button class="secondary small" id="vTemplateCancel" type="button" hidden>Cancelar edição</button><span id="vTemplateStatus" class="vibe-extra-status"></span></form>':'<p class="vibe-extra-note">Modelos disponibilizados pela Vibe Digital para consultar, copiar ou descarregar.</p>';
  body=featureError('content_templates')+body;
- body+='<div class="vibe-extra-grid">'+(list.map(t=>'<article class="vibe-extra-article"><h4>'+esc(t.title)+'</h4><p>'+esc(t.category)+' · '+esc(t.description)+'</p><div class="vibe-extra-body">'+esc(t.body)+'</div><div class="vibe-extra-actions"><button class="action" data-tcopy="'+esc(t.id)+'">Copiar</button><button class="action" data-tdownload="'+esc(t.id)+'">Descarregar</button>'+(a?'<button class="action" data-tedit="'+esc(t.id)+'">Editar</button><button class="action" data-ttoggle="'+esc(t.id)+'">'+(t.is_published?'Ocultar':'Publicar')+'</button><button class="action" data-tdelete="'+esc(t.id)+'">Eliminar</button>':'')+'</div></article>').join('')||'<div class="vibe-extra-empty">Ainda não existem modelos publicados.</div>')+'</div>';
+ body+='<div class="vibe-extra-toolbar"><input id="vTemplateSearch" type="search" value="'+esc(templateTerm)+'" placeholder="Pesquisar modelos…"><select id="vTemplateCategoryFilter"><option value="">Todas as categorias</option>'+categoryOptions+'</select><span class="vibe-extra-note" id="vTemplateCount">'+list.length+' modelo(s)</span></div><div class="vibe-extra-grid" id="vTemplateCards">'+(list.map(t=>'<article class="vibe-extra-article" data-template-card data-template-category="'+esc(t.category||'Geral')+'" data-template-search="'+esc([t.title,t.category,t.description,t.body].join(' '))+'"><h4>'+esc(t.title)+'</h4><p>'+esc(t.category)+' · '+esc(t.description)+'</p><div class="vibe-extra-body">'+esc(t.body)+'</div><div class="vibe-extra-actions"><button class="action" data-tcopy="'+esc(t.id)+'">Copiar</button><button class="action" data-tdownload="'+esc(t.id)+'">Descarregar</button>'+(a?'<button class="action" data-tedit="'+esc(t.id)+'">Editar</button><button class="action" data-ttoggle="'+esc(t.id)+'">'+(t.is_published?'Ocultar':'Publicar')+'</button><button class="action" data-tdelete="'+esc(t.id)+'">Eliminar</button>':'')+'</div></article>').join('')||'<div class="vibe-extra-empty">Ainda não existem modelos '+(a?'criados':'publicados')+'.</div>')+'</div><div id="vTemplateNoResults" class="vibe-extra-empty" hidden>Não existem modelos para os filtros selecionados.</div>';
  panel('view-files','vibeTemplatesPanel','Biblioteca de modelos','MODELOS REUTILIZÁVEIS',body,true);
+ applyTemplateFilters();
 }
 async function saveTemplate(e){e.preventDefault();if(!isAdmin())return;const p={title:$('vTemplateTitle').value.trim(),category:$('vTemplateCategory').value.trim(),description:$('vTemplateDescription').value.trim(),body:$('vTemplateBody').value,is_published:$('vTemplatePublish').checked,created_by:me().id};const q=editingTemplate?db().from('content_templates').update({...p,updated_at:new Date().toISOString()}).eq('id',editingTemplate):db().from('content_templates').insert(p);const {error}=await q;if(error){say('vTemplateStatus',error.message);return}editingTemplate=null;e.currentTarget.reset();if($('vTemplateCancel'))$('vTemplateCancel').hidden=true;await activity(null,'Modelo guardado: '+p.title,'template');await load();say('vTemplateStatus','Modelo guardado.')}
 function editTemplate(id){if(!isAdmin())return;const t=data.templates.find(x=>x.id===id);if(!t)return;editingTemplate=id;$('vTemplateTitle').value=t.title;$('vTemplateCategory').value=t.category;$('vTemplateDescription').value=t.description||'';$('vTemplateBody').value=t.body||'';$('vTemplatePublish').checked=t.is_published;$('vTemplateCancel').hidden=false;$('vTemplateTitle').focus()}
-async function changeTemplate(id){if(!isAdmin())return;const t=data.templates.find(x=>x.id===id);const {error}=await db().from('content_templates').update({is_published:!t.is_published,updated_at:new Date().toISOString()}).eq('id',id);if(error)alert(error.message);else await load()}
-async function removeTemplate(id){if(!isAdmin()||!confirm('Eliminar este modelo?'))return;const {error}=await db().from('content_templates').delete().eq('id',id);if(error)alert(error.message);else await load()}
+async function changeTemplate(id){if(!isAdmin())return;const t=data.templates.find(x=>x.id===id);if(!t)return;const next=!t.is_published;const {error}=await db().from('content_templates').update({is_published:next,updated_at:new Date().toISOString()}).eq('id',id);if(error){alert(error.message);return}await activity(null,(next?'Modelo publicado: ':'Modelo ocultado: ')+t.title,'template');await load()}
+async function removeTemplate(id){if(!isAdmin()||!confirm('Eliminar este modelo?'))return;const t=data.templates.find(x=>x.id===id);const {error}=await db().from('content_templates').delete().eq('id',id);if(error){alert(error.message);return}await activity(null,'Modelo eliminado: '+(t?.title||'Modelo'),'template');await load()}
 function download(name,content){const u=URL.createObjectURL(new Blob([content],{type:'text/plain;charset=utf-8'})),a=document.createElement('a');a.href=u;a.download=name.replace(/[\\/:*?"<>|]+/g,'-');document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(u)}
 function renderGoals(){
  if(!isAdmin())return;
@@ -214,7 +252,8 @@ document.addEventListener('submit',e=>{
 });
 document.addEventListener('input',e=>{
  const t=e.target;
- if(t.id==='vHistorySearch'){historyTerm=t.value;document.querySelectorAll('[data-history-text]').forEach(n=>n.hidden=!n.dataset.historyText.toLowerCase().includes(historyTerm.toLowerCase()))}
+ if(t.id==='vHistorySearch'){historyTerm=t.value;applyHistoryFilters()}
+ if(t.id==='vTemplateSearch'){templateTerm=t.value;applyTemplateFilters()}
  if(t.id==='vHelpSearch'){helpTerm=t.value;document.querySelectorAll('#vHelpArticles .vibe-extra-article').forEach(n=>n.hidden=!n.textContent.toLowerCase().includes(helpTerm.toLowerCase()))}
 });
 document.addEventListener('change',e=>{
@@ -225,14 +264,17 @@ document.addEventListener('change',e=>{
  if(t.matches('[data-rule-toggle]'))setRule(t.dataset.ruleToggle,{is_enabled:t.checked});
  if(t.matches('[data-ref-status]'))updateReferral(t.dataset.refStatus,t.value);
  if(t.id==='vHistoryClient'){historyClient=t.value;renderHistory()}
+ if(t.id==='vHistoryType'){historyType=t.value;applyHistoryFilters()}
+ if(t.id==='vTemplateCategoryFilter'){templateCategory=t.value;applyTemplateFilters()}
 });
 document.addEventListener('click',async e=>{
  const b=e.target.closest('button');if(!b)return;
  if(b.dataset.openView){document.querySelectorAll('.section-view').forEach(x=>x.classList.remove('active'));$('view-'+b.dataset.openView)?.classList.add('active');document.querySelectorAll('[data-view]').forEach(x=>x.classList.toggle('active',x.dataset.view===b.dataset.openView))}
  if(b.dataset.taskDelete)deleteTask(b.dataset.taskDelete);
+ if(b.id==='vHistoryRefresh')load();
  if(b.dataset.notificationRead)markNotification(b.dataset.notificationRead);
- if(b.dataset.tcopy){const t=data.templates.find(x=>x.id===b.dataset.tcopy);try{await navigator.clipboard.writeText(t?.body||'');b.textContent='Copiado'}catch{alert('Não foi possível copiar. Podes selecionar o texto do modelo.')}}
- if(b.dataset.tdownload){const t=data.templates.find(x=>x.id===b.dataset.tdownload);if(t)download(t.title+'.txt',t.body)}
+ if(b.dataset.tcopy){const t=data.templates.find(x=>x.id===b.dataset.tcopy);try{await navigator.clipboard.writeText(t?.body||'');b.textContent='Copiado';if(t&&!preview())await activity(isAdmin()?null:clientId(),'Modelo copiado: '+t.title,'template_copy')}catch{alert('Não foi possível copiar. Podes selecionar o texto do modelo.')}}
+ if(b.dataset.tdownload){const t=data.templates.find(x=>x.id===b.dataset.tdownload);if(t){download(t.title+'.txt',t.body);if(!preview())await activity(isAdmin()?null:clientId(),'Modelo descarregado: '+t.title,'template_download')}}
  if(b.dataset.tedit)editTemplate(b.dataset.tedit);
  if(b.id==='vTemplateCancel'){editingTemplate=null;$('vTemplateForm')?.reset();b.hidden=true}
  if(b.dataset.ttoggle)changeTemplate(b.dataset.ttoggle);
@@ -265,8 +307,8 @@ function startVibeFeatures(){
   started=true;
   let channel=db().channel('vibe-extra-'+me().id);
   ['onboarding_steps','content_templates','referral_codes','referral_leads','help_articles'].forEach(table=>{channel=channel.on('postgres_changes',{event:'*',schema:'public',table},()=>load())});
-  if(isAdmin())['internal_tasks','business_goals','automation_rules'].forEach(table=>{channel=channel.on('postgres_changes',{event:'*',schema:'public',table},()=>load())});
-  else channel=channel.on('postgres_changes',{event:'*',schema:'public',table:'client_notifications',filter:'client_id=eq.'+(clientId()||'')},()=>load());
+  if(isAdmin())['internal_tasks','business_goals','automation_rules','activity_logs'].forEach(table=>{channel=channel.on('postgres_changes',{event:'*',schema:'public',table},()=>load())});
+  else {channel=channel.on('postgres_changes',{event:'*',schema:'public',table:'activity_logs',filter:'client_id=eq.'+(clientId()||'')},()=>load());channel=channel.on('postgres_changes',{event:'*',schema:'public',table:'client_notifications',filter:'client_id=eq.'+(clientId()||'')},()=>load())}
   channel.subscribe();
  }
  load();
