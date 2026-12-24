@@ -106,10 +106,30 @@ async function loadData(){
   if(dataRefreshQueued){dataRefreshQueued=false;window.setTimeout(loadData,250)}
  }
 }
+let fileFolders=[],currentFileFolder='';
 async function loadFiles(){
- files=[];
- const folders=isAdmin?customerProfiles().map(x=>x.id):[user.id];
- for(const folder of folders){const {data,error}=await supabase.storage.from(BUCKET).list(folder,{limit:100,sortBy:{column:'created_at',order:'desc'}});if(!error&&data)for(const f of data){if(f.name&&f.id)files.push({name:f.name,path:folder+'/'+f.name,created_at:f.created_at,metadata:f.metadata,client_id:folder})}}
+ files=[];fileFolders=[];
+ const roots=isAdmin?customerProfiles().map(x=>x.id):[user.id];
+ async function walk(path,clientId,depth=0){
+  if(depth>5)return;
+  const {data,error}=await supabase.storage.from(BUCKET).list(path,{limit:1000,sortBy:{column:'created_at',order:'desc'}});
+  if(error){console.warn('Não foi possível listar a pasta '+path,error);return}
+  for(const item of data||[]){
+   if(!item.name)continue;
+   const fullPath=path+'/'+item.name;
+   if(item.id){
+    if(item.name!=='.vibe-folder')files.push({name:item.name,path:fullPath,created_at:item.created_at,metadata:item.metadata,size:item.metadata?.size||0,client_id:clientId});
+   }else{
+    fileFolders.push({name:item.name,path:fullPath,client_id:clientId});
+    await walk(fullPath,clientId,depth+1);
+   }
+  }
+ }
+ for(const root of roots)await walk(root,root);
+ if(currentFileFolder&&!fileFolders.some(folder=>folder.path===currentFileFolder)){
+  const clientId=isAdmin?($('fileClientSelect')?.value||''):user.id;
+  currentFileFolder=clientId||'';
+ }
 }
 function customerProfiles(){return profiles.filter(p=>String(p.id)!==String(user?.id))}
 function findClientProjectRequests(profile){
@@ -374,6 +394,7 @@ function renderData(){
  document.querySelectorAll('[data-project-request-detail]').forEach(b=>b.onclick=()=>openProjectRequestDetails(b.dataset.projectRequestDetail));
  document.querySelectorAll('[data-request-client]').forEach(cell=>cell.ondblclick=()=>openRequestDetails(cell.dataset.requestClient));
  const clientSelect=$('fileClientSelect');if(clientSelect){const previous=clientSelect.value;clientSelect.innerHTML='<option value="">Seleciona um cliente</option>'+customerProfiles().map(p=>'<option value="'+p.id+'">'+escapeHtml(p.full_name||p.email)+' — '+escapeHtml(p.email)+'</option>').join('');clientSelect.classList.toggle('hidden',!isAdmin);if(customerProfiles().some(p=>p.id===previous))clientSelect.value=previous}
+ if(!currentFileFolder)currentFileFolder=fileFolderRoot();
  renderFileCenter();
 }
 function fileKind(file){
@@ -386,28 +407,77 @@ function fileKind(file){
 }
 function fileKindLabel(kind){return ({image:'Imagem',video:'Vídeo',archive:'Arquivo ZIP',document:'Documento',other:'Outro'})[kind]||'Ficheiro'}
 function fileSizeLabel(bytes){if(!bytes)return 'Tamanho indisponível';const units=['B','KB','MB','GB'];let n=bytes,i=0;while(n>=1024&&i<units.length-1){n/=1024;i++}return n.toLocaleString('pt-PT',{maximumFractionDigits:1})+' '+units[i]}
+function fileFolderRoot(){
+ return isAdmin?($('fileClientSelect')?.value||''):user?.id||'';
+}
+function fileFolderNameValid(name){
+ return !!name&&name.length<=50&&!/[\\/\\\\]/.test(name)&&!/^\\.+$/.test(name)&&!/[<>:"|?*]/.test(name);
+}
 function renderFileCenter(){
  const box=$('filesList');if(!box)return;
+ const root=fileFolderRoot();
+ if(!root&&isAdmin){
+  box.className='file-center-grid empty';box.textContent='Seleciona um cliente para veres e organizares as respetivas pastas e ficheiros.';
+  $('fileFolderBreadcrumb').textContent='Seleciona um cliente';$('fileFolderBack').disabled=true;$('fileFolderCreate').disabled=true;
+  return;
+ }
+ $('fileFolderCreate').disabled=false;
+ const current=currentFileFolder||root;
+ const relative=current===root?'':current.slice(root.length+1);
+ $('fileFolderBreadcrumb').textContent=relative?relative.split('/').join(' / '):'Raiz';
+ $('fileFolderBack').disabled=current===root;
  const query=($('fileSearch')?.value||'').trim().toLocaleLowerCase('pt-PT');
  const kind=$('fileTypeFilter')?.value||'';
- const clientFilter=isAdmin?($('fileClientSelect')?.value||''):'';
+ const clientFilter=isAdmin?root:'';
+ const folders=fileFolders.filter(folder=>folder.client_id===root&&folder.path.slice(0,folder.path.lastIndexOf('/'))===current)
+  .sort((a,b)=>a.name.localeCompare(b.name,'pt-PT'));
  let visible=files.filter(file=>{
+  const parent=file.path.slice(0,file.path.lastIndexOf('/'));
   const client=profiles.find(p=>String(p.id)===String(file.client_id));
   const label=(file.name+' '+(client?.full_name||'')+' '+(client?.email||'')).toLocaleLowerCase('pt-PT');
-  return (!query||label.includes(query))&&(!kind||fileKind(file)===kind)&&(!clientFilter||String(file.client_id)===clientFilter);
+  return parent===current&&(!query||label.includes(query))&&(!kind||fileKind(file)===kind)&&(!clientFilter||String(file.client_id)===clientFilter);
  });
  const sort=$('fileSort')?.value||'newest';
  visible.sort((a,b)=>sort==='oldest'?new Date(a.created_at||0)-new Date(b.created_at||0):sort==='name'?a.name.localeCompare(b.name,'pt-PT'):sort==='largest'?(b.size||0)-(a.size||0):new Date(b.created_at||0)-new Date(a.created_at||0));
  const totalSize=files.reduce((sum,file)=>sum+(file.size||0),0);
- const stats=$('fileCenterStats');if(stats)stats.innerHTML=[['Ficheiros',files.length,'files'],['Imagens',files.filter(f=>fileKind(f)==='image').length,'image'],['Documentos',files.filter(f=>fileKind(f)==='document').length,'file-text'],['Espaço listado',fileSizeLabel(totalSize),'hard-drive']].map(x=>'<article class="stat"><div class="stat-top"><span>'+x[0]+'</span><span class="stat-icon"><i data-lucide="'+x[2]+'"></i></span></div><strong>'+x[1]+'</strong></article>').join('');
- const count=$('fileCountLabel');if(count)count.textContent=visible.length+' de '+files.length+' ficheiro(s)';
- box.className=visible.length?'file-center-grid':'file-center-grid empty';
- if(!visible.length){box.textContent=files.length?'Não foram encontrados ficheiros com estes filtros.':'Ainda não existem ficheiros. Envia o primeiro acima.';window.lucide?.createIcons();return}
- box.innerHTML=visible.map(file=>{
+ const stats=$('fileCenterStats');if(stats)stats.innerHTML=[['Ficheiros',files.length,'files'],['Pastas',fileFolders.filter(f=>!isAdmin||f.client_id===root).length,'folder'],['Imagens',files.filter(f=>fileKind(f)==='image').length,'image'],['Espaço listado',fileSizeLabel(totalSize),'hard-drive']].map(x=>'<article class="stat"><div class="stat-top"><span>'+x[0]+'</span><span class="stat-icon"><i data-lucide="'+x[2]+'"></i></span></div><strong>'+x[1]+'</strong></article>').join('');
+ const count=$('fileCountLabel');if(count)count.textContent=visible.length+' ficheiro(s) · '+folders.length+' pasta(s)';
+ const cards=[];
+ for(const folder of folders){
+  cards.push('<article class="file-card file-folder-card"><div class="file-card-top"><span class="file-type-icon"><i data-lucide="folder"></i></span></div><button class="file-card-name file-folder-open" type="button" data-folder-open="'+escapeHtml(folder.path)+'">'+escapeHtml(folder.name)+'</button><div class="file-card-meta">Pasta</div><div class="file-card-actions"><button class="action" type="button" data-folder-open="'+escapeHtml(folder.path)+'">Abrir pasta</button><button class="action" type="button" data-folder-rename="'+escapeHtml(folder.path)+'">Editar nome</button></div></article>');
+ }
+ for(const file of visible){
   const kind=fileKind(file),client=profiles.find(p=>String(p.id)===String(file.client_id)),date=file.created_at?new Date(file.created_at).toLocaleDateString('pt-PT'):'Data indisponível';
   const clientLabel=isAdmin?'<span class="file-client-tag">'+escapeHtml(client?.full_name||client?.email||'Cliente')+'</span>':'';
-  return '<article class="file-card"><div class="file-card-top"><span class="file-type-icon"><i data-lucide="'+({image:'image',video:'video',archive:'archive',document:'file-text',other:'file'}[kind])+'"></i></span>'+clientLabel+'</div><div class="file-card-name" title="'+escapeHtml(file.name)+'">'+escapeHtml(file.name)+'</div><div class="file-card-meta">'+fileKindLabel(kind)+' · '+fileSizeLabel(file.size)+'<br>'+date+(file.path.split('/').length>2?' · Material de projeto':'')+'</div><div class="file-card-actions"><button class="action" type="button" data-file-open="'+escapeHtml(file.path)+'">Abrir / transferir</button>'+(isAdmin?'<button class="action danger" type="button" data-file-delete="'+escapeHtml(file.path)+'">Eliminar</button>':'')+'</div></article>';
- }).join('');
+  cards.push('<article class="file-card"><div class="file-card-top"><span class="file-type-icon"><i data-lucide="'+({image:'image',video:'video',archive:'archive',document:'file-text',other:'file'}[kind])+'"></i></span>'+clientLabel+'</div><div class="file-card-name" title="'+escapeHtml(file.name)+'">'+escapeHtml(file.name)+'</div><div class="file-card-meta">'+fileKindLabel(kind)+' · '+fileSizeLabel(file.size)+'<br>'+date+'</div><div class="file-card-actions"><button class="action" type="button" data-file-open="'+escapeHtml(file.path)+'">Abrir / transferir</button>'+(isAdmin?'<button class="action danger" type="button" data-file-delete="'+escapeHtml(file.path)+'">Eliminar</button>':'')+'</div></article>');
+ }
+ box.className=cards.length?'file-center-grid':'file-center-grid empty';
+ box.innerHTML=cards.length?cards.join(''):(files.length||fileFolders.length?'Esta pasta ainda não tem conteúdo.':'Ainda não existem ficheiros. Cria uma pasta ou envia o primeiro ficheiro.');
+ box.querySelectorAll('[data-folder-open]').forEach(button=>button.onclick=()=>{currentFileFolder=button.dataset.folderOpen;renderFileCenter()});
+ box.querySelectorAll('[data-folder-rename]').forEach(button=>button.onclick=async()=>{
+  const oldPath=button.dataset.folderRename,oldName=oldPath.split('/').pop(),newName=prompt('Novo nome da pasta:',oldName);
+  if(newName===null)return;
+  const clean=newName.trim();
+  if(!fileFolderNameValid(clean)){alert('Nome inválido. Usa até 50 caracteres e não incluas / \\ : * ? " < > |.');return}
+  if(clean===oldName)return;
+  const parent=oldPath.slice(0,oldPath.lastIndexOf('/')),newPath=parent+'/'+clean;
+  if(fileFolders.some(f=>f.path===newPath)){alert('Já existe uma pasta com esse nome.');return}
+  button.disabled=true;
+  const moving=files.filter(f=>f.path.startsWith(oldPath+'/')).sort((a,b)=>a.path.split('/').length-b.path.split('/').length);
+  try{
+   for(const file of moving){
+    const target=newPath+file.path.slice(oldPath.length);
+    const {error}=await supabase.storage.from(BUCKET).move(file.path,target);
+    if(error)throw error;
+   }
+   if(!moving.length){
+    const {error}=await supabase.storage.from(BUCKET).move(oldPath+'/.vibe-folder',newPath+'/.vibe-folder');
+    if(error)throw error;
+   }
+   if(currentFileFolder===oldPath||currentFileFolder.startsWith(oldPath+'/'))currentFileFolder=newPath+currentFileFolder.slice(oldPath.length);
+   say('fileCenterStatus','Nome da pasta atualizado.');await loadData();
+  }catch(error){say('fileCenterStatus','Não foi possível mudar o nome: '+error.message);await loadFiles();renderFileCenter()}
+ });
  box.querySelectorAll('[data-file-open]').forEach(button=>button.onclick=async()=>{
   const {data,error}=await supabase.storage.from(BUCKET).createSignedUrl(button.dataset.fileOpen,120,{download:true});
   if(error){say('fileCenterStatus','Não foi possível abrir o ficheiro: '+error.message);return}
@@ -421,7 +491,29 @@ function renderFileCenter(){
  });
  window.lucide?.createIcons();
 }
-['fileSearch','fileTypeFilter','fileSort','fileClientSelect'].forEach(id=>$(id)?.addEventListener(id==='fileSearch'?'input':'change',renderFileCenter));
+$('fileFolderBack')?.addEventListener('click',()=>{
+ const root=fileFolderRoot();if(!root||currentFileFolder===root)return;
+ const parent=currentFileFolder.slice(0,currentFileFolder.lastIndexOf('/'));
+ currentFileFolder=parent.length>=root.length?parent:root;renderFileCenter();
+});
+$('fileFolderCreate')?.addEventListener('click',async()=>{
+ const root=fileFolderRoot();if(!root){say('fileCenterStatus','Seleciona primeiro um cliente.');return}
+ const name=prompt('Nome da nova pasta:');if(name===null)return;
+ const clean=name.trim();
+ if(!fileFolderNameValid(clean)){alert('Nome inválido. Usa até 50 caracteres e não incluas / \\ : * ? " < > |.');return}
+ const parent=currentFileFolder||root,path=parent+'/'+clean;
+ if(fileFolders.some(f=>f.path===path)){alert('Já existe uma pasta com esse nome.');return}
+ const button=$('fileFolderCreate');button.disabled=true;
+ try{
+  const marker=new Blob(['Vibe Digital folder'],{type:'text/plain'});
+  const {error}=await supabase.storage.from(BUCKET).upload(path+'/.vibe-folder',marker,{upsert:false,contentType:'text/plain'});
+  if(error)throw error;
+  currentFileFolder=parent; say('fileCenterStatus','Pasta criada com sucesso.');await loadData();
+ }catch(error){say('fileCenterStatus','Não foi possível criar a pasta: '+error.message)}
+ finally{button.disabled=false}
+});
+['fileSearch','fileTypeFilter','fileSort'].forEach(id=>$(id)?.addEventListener(id==='fileSearch'?'input':'change',renderFileCenter));
+$('fileClientSelect')?.addEventListener('change',()=>{currentFileFolder=fileFolderRoot();renderFileCenter()});
 function openProjectRequestModal(requestType='Projeto novo'){
  const form=$('projectRequestForm');if(!form)return;
  form.reset();
@@ -590,7 +682,7 @@ $('uploadFileBtn').onclick=async()=>{
  try{
   for(const file of chosen){
    const safeName=file.name.normalize('NFKD').replace(/[^\w.-]+/g,'_');
-   const path=clientId+'/'+Date.now()+'-'+crypto.randomUUID()+'-'+safeName;
+   const path=(currentFileFolder&&currentFileFolder.startsWith(clientId)?currentFileFolder:clientId)+'/'+Date.now()+'-'+crypto.randomUUID()+'-'+safeName;
    const {error}=await supabase.storage.from(BUCKET).upload(path,file,{upsert:false,contentType:file.type||'application/octet-stream'});
    if(error)throw new Error('Não foi possível enviar '+file.name+': '+error.message);
    uploaded++;
