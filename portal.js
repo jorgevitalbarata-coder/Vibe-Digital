@@ -2277,7 +2277,7 @@ function renderFileCenter(){
  foldersBox.innerHTML=directFolders.length?directFolders.map(folder=>{
   const childFolders=fileFolders.filter(child=>child.parent_id===folder.id).length;
   const childFiles=files.filter(file=>file.folder_id===folder.id).length;
-  return '<article class="file-card file-folder-card" data-folder-id="'+escapeHtml(folder.id)+'"><div class="file-card-top"><span class="file-type-icon"><i data-lucide="folder"></i></span><span class="file-folder-count">'+(childFolders+childFiles)+' item(ns)</span></div><button class="file-card-name file-folder-open" type="button" data-folder-open="'+escapeHtml(folder.id)+'">'+escapeHtml(folder.name)+'</button><div class="file-card-meta">'+childFolders+' subpasta(s) · '+childFiles+' ficheiro(s)</div><div class="file-card-actions"><button class="action" type="button" data-folder-open="'+escapeHtml(folder.id)+'">Abrir pasta</button></div></article>';
+  return '<article class="file-card file-folder-card" draggable="true" data-folder-id="'+escapeHtml(folder.id)+'"><div class="file-card-top"><span class="file-type-icon"><i data-lucide="folder"></i></span><span class="file-folder-count">'+(childFolders+childFiles)+' item(ns)</span></div><button class="file-card-name file-folder-open" type="button" data-folder-open="'+escapeHtml(folder.id)+'">'+escapeHtml(folder.name)+'</button><div class="file-card-meta">'+childFolders+' subpasta(s) · '+childFiles+' ficheiro(s)</div><div class="file-card-actions"><button class="action" type="button" data-folder-open="'+escapeHtml(folder.id)+'">Abrir pasta</button></div></article>';
  }).join(''):'Não existem pastas nesta localização.';
  documentsBox.className=directFiles.length?'file-center-grid':'file-center-grid empty';
  documentsBox.innerHTML=directFiles.length?directFiles.map(file=>{
@@ -2297,19 +2297,34 @@ function renderFileCenter(){
   });
   card.addEventListener('dragend',()=>card.classList.remove('file-card-dragging'));
  });
+ // As pastas também podem ser arrastadas para outra pasta.
+ foldersBox.querySelectorAll('[data-folder-id][draggable="true"]').forEach(card=>{
+  card.addEventListener('dragstart',event=>{
+   const folder=fileFolders.find(item=>String(item.id)===String(card.dataset.folderId));
+   if(!folder||!event.dataTransfer)return;
+   event.dataTransfer.effectAllowed='move';
+   event.dataTransfer.setData('application/x-vibe-folder-id',folder.id);
+   event.dataTransfer.setData('text/plain',folder.id);
+   card.classList.add('file-card-dragging');
+  });
+  card.addEventListener('dragend',()=>card.classList.remove('file-card-dragging'));
+ });
  foldersBox.querySelectorAll('[data-folder-id]').forEach(card=>{
   card.addEventListener('dragover',event=>{
-   if(!event.dataTransfer?.types?.includes('application/x-vibe-file-id'))return;
+   const types=event.dataTransfer?.types;
+   if(!types?.includes('application/x-vibe-file-id')&&!types?.includes('application/x-vibe-folder-id'))return;
    event.preventDefault();event.dataTransfer.dropEffect='move';card.classList.add('file-folder-drop-target');
   });
   card.addEventListener('dragleave',event=>{
    if(!card.contains(event.relatedTarget))card.classList.remove('file-folder-drop-target');
   });
   card.addEventListener('drop',async event=>{
-   const fileId=event.dataTransfer?.getData('application/x-vibe-file-id')||event.dataTransfer?.getData('text/plain');
-   if(!fileId)return;
+   const fileId=event.dataTransfer?.getData('application/x-vibe-file-id');
+   const folderId=event.dataTransfer?.getData('application/x-vibe-folder-id');
+   if(!fileId&&!folderId)return;
    event.preventDefault();event.stopPropagation();card.classList.remove('file-folder-drop-target');
-   await moveClientFileToFolder(fileId,card.dataset.folderId);
+   if(fileId)await moveClientFileToFolder(fileId,card.dataset.folderId);
+   else await moveClientFolderIntoFolder(folderId,card.dataset.folderId);
   });
  });
 
@@ -2318,6 +2333,49 @@ function renderFileCenter(){
  documentsBox.querySelectorAll('[data-file-delete]').forEach(button=>button.onclick=()=>deleteClientFile(button.dataset.fileDelete));
  [foldersBox,documentsBox].forEach(box=>box.querySelectorAll('[data-file-retry]').forEach(button=>button.onclick=()=>loadFiles()));
  window.lucide?.createIcons();
+}
+async function moveClientFolderIntoFolder(sourceFolderId,targetFolderId){
+ const source=fileFolders.find(item=>String(item.id)===String(sourceFolderId));
+ const target=fileFolders.find(item=>String(item.id)===String(targetFolderId));
+ const clientId=fileFolderRoot();
+ if(!source||!target||!clientId||String(source.client_id)!==String(clientId)||String(target.client_id)!==String(clientId)){
+  say('fileCenterStatus','Não foi possível mover: as duas pastas têm de pertencer ao mesmo cliente.');return;
+ }
+ if(String(source.id)===String(target.id)){
+  say('fileCenterStatus','Não podes colocar uma pasta dentro dela própria.');return;
+ }
+ // Percorre os pais do destino para impedir ciclos (ex.: A dentro de B e B dentro de A).
+ let ancestor=target,visited=new Set();
+ while(ancestor&&!visited.has(String(ancestor.id))){
+  if(String(ancestor.id)===String(source.id)){
+   say('fileCenterStatus','Não podes mover uma pasta para dentro de uma das suas subpastas.');return;
+  }
+  visited.add(String(ancestor.id));
+  ancestor=fileFolders.find(item=>String(item.id)===String(ancestor.parent_id));
+ }
+ if(String(source.parent_id||'')===String(target.id)){
+  say('fileCenterStatus','Esta pasta já está dentro da pasta selecionada.');return;
+ }
+ if(fileFolders.some(item=>String(item.client_id)===String(clientId)&&String(item.parent_id||'')===String(target.id)&&String(item.id)!==String(source.id)&&item.name.toLocaleLowerCase('pt-PT')===source.name.toLocaleLowerCase('pt-PT'))){
+  say('fileCenterStatus','Já existe uma pasta com esse nome no destino.');return;
+ }
+ const previousParent=source.parent_id||null;
+ say('fileCenterStatus','A mover a pasta “'+source.name+'”…');
+ try{
+  const {data,error}=await supabase.from('client_file_folders')
+   .update({parent_id:target.id,updated_at:new Date().toISOString()})
+   .eq('id',source.id).eq('client_id',clientId).is('deleted_at',null)
+   .select('id,parent_id').maybeSingle();
+  if(error||!data?.id)throw new Error(error?.message||'A base de dados não confirmou a alteração.');
+  source.parent_id=data.parent_id;
+  writeFileCenterCache(clientId);
+  renderFileCenter();
+  say('fileCenterStatus','A pasta “'+source.name+'” foi movida para “'+target.name+'”.');
+ }catch(error){
+  source.parent_id=previousParent;
+  renderFileCenter();
+  say('fileCenterStatus','Não foi possível mover a pasta: '+(error?.message||'erro desconhecido'));
+ }
 }
 async function moveClientFileToFolder(fileId,folderId){
  const file=files.find(item=>String(item.id)===String(fileId));
