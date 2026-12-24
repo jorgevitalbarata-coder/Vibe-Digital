@@ -2150,8 +2150,6 @@ $('portfolioUploadForm')?.addEventListener('submit',async event=>{
 });
 
 window.vibePortalState={getProfiles:()=>profiles,canManageFiles:()=>adminActionsAllowed(),reloadClients:()=>loadData()};
-})();
-
 // Centro de Ficheiros v2 — pastas e documentos são registos reais, sempre isolados por client_id.
 let fileCenterLoading=false;
 let fileCenterError='';
@@ -2438,3 +2436,4 @@ function renderFileClientPicker(){
  if(fileClientLoadError&&!retry){retry=document.createElement('button');retry.type='button';retry.dataset.retryClientList='true';retry.className='secondary small';retry.textContent='Tentar novamente';retry.style.marginTop='8px';retry.addEventListener('click',()=>{retry.disabled=true;retry.textContent='A tentar…';window.vibePortalState?.reloadClients?.().finally(()=>{retry.disabled=false;retry.textContent='Tentar novamente'})});status.parentElement.appendChild(retry)}
  if(!fileClientLoadError&&retry)retry.remove();
 }
+})();
