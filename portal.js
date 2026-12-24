@@ -109,39 +109,44 @@ async function loadData(){
 let fileFolders=[],currentFileFolder='';
 async function loadFiles(){
  files=[];fileFolders=[];
- const roots=isAdmin?customerProfiles().map(x=>x.id):[user.id];
+ if(!supabase||!user)return;
+ const roots=isAdmin?customerProfiles().map(profile=>profile.id):[user.id];
+ const visited=new Set();
  async function walk(path,clientId,depth=0){
-  if(depth>5)return;
+  if(depth>8||visited.has(path))return;
+  visited.add(path);
   const {data,error}=await supabase.storage.from(BUCKET).list(path,{limit:1000,sortBy:{column:'created_at',order:'desc'}});
-  if(error){console.warn('Não foi possível listar a pasta '+path,error);return}
+  if(error)throw new Error('Não foi possível listar "'+path+'": '+error.message);
   for(const item of data||[]){
-   if(!item.name)continue;
+   if(!item?.name)continue;
    const fullPath=path+'/'+item.name;
    if(item.name==='.vibe-folder'){
-    // O objeto marcador representa a pasta atual; nunca deve aparecer como ficheiro.
-    const folderPath=path;
-    fileFolders.push({name:folderPath.split('/').pop(),path:folderPath,client_id:clientId});
-    files.push({name:item.name,path:fullPath,created_at:item.created_at,metadata:item.metadata,size:item.metadata?.size||0,client_id:clientId,hidden:true});
+    fileFolders.push({name:path.split('/').pop(),path,client_id:clientId});
     continue;
    }
-   // No Storage, as entradas de pastas têm metadata null; os objetos reais têm metadata.
-   // Não usar apenas item.id: a resposta pode incluir esse campo em entradas de diretório.
-   const isStoredObject=item.metadata!==null&&item.metadata!==undefined;
+   // Entradas de diretório no Storage têm id e metadata nulos.
+   // Ficheiros reais têm um id e/ou metadata; não confundir pastas com ficheiros.
+   const isStoredObject=item.id!==null&&item.id!==undefined || (item.metadata!==null&&item.metadata!==undefined);
    if(isStoredObject){
-    files.push({name:item.name,path:fullPath,created_at:item.created_at||item.updated_at,metadata:item.metadata,size:Number(item.metadata?.size)||0,client_id:clientId});
+    files.push({name:item.name,path:fullPath,created_at:item.created_at||item.updated_at||item.metadata?.lastModified,metadata:item.metadata||{},size:Number(item.metadata?.size||item.metadata?.contentLength)||0,client_id:clientId});
    }else{
     fileFolders.push({name:item.name,path:fullPath,client_id:clientId});
     await walk(fullPath,clientId,depth+1);
    }
   }
  }
- for(const root of roots)await walk(root,root);
+ for(const root of roots){
+  try{await walk(root,root)}catch(error){console.error(error);say('fileCenterStatus',error.message)}
+ }
  fileFolders=[...new Map(fileFolders.map(folder=>[folder.path,folder])).values()];
- if(currentFileFolder&&!fileFolders.some(folder=>folder.path===currentFileFolder)){
-  const clientId=isAdmin?($('fileClientSelect')?.value||''):user.id;
-  currentFileFolder=clientId||'';
+ files=[...new Map(files.map(file=>[file.path,file])).values()];
+ const selectedRoot=fileFolderRoot();
+ if(!selectedRoot){currentFileFolder='';return}
+ if(!currentFileFolder||!(currentFileFolder===selectedRoot||currentFileFolder.startsWith(selectedRoot+'/'))){
+  currentFileFolder=selectedRoot;
  }
 }
+
 function customerProfiles(){return profiles.filter(p=>String(p.id)!==String(user?.id))}
 function findClientProjectRequests(profile){
  return projectRequests
@@ -442,17 +447,17 @@ function renderFileCenter(){
  const clientFilter=isAdmin?root:'';
  const folders=fileFolders.filter(folder=>folder.client_id===root&&folder.path.slice(0,folder.path.lastIndexOf('/'))===current)
   .sort((a,b)=>a.name.localeCompare(b.name,'pt-PT'));
- const displayFiles=files.filter(file=>!file.hidden);
- let visible=displayFiles.filter(file=>{
+ const clientFiles=files.filter(file=>String(file.client_id)===String(root));
+ const clientFolders=fileFolders.filter(folder=>String(folder.client_id)===String(root));
+ let visible=clientFiles.filter(file=>{
   const parent=file.path.slice(0,file.path.lastIndexOf('/'));
-  const client=profiles.find(p=>String(p.id)===String(file.client_id));
-  const label=(file.name+' '+(client?.full_name||'')+' '+(client?.email||'')).toLocaleLowerCase('pt-PT');
-  return parent===current&&(!query||label.includes(query))&&(!kind||fileKind(file)===kind)&&(!clientFilter||String(file.client_id)===clientFilter);
+  const label=file.name.toLocaleLowerCase('pt-PT');
+  return parent===current&&(!query||label.includes(query))&&(!kind||fileKind(file)===kind);
  });
  const sort=$('fileSort')?.value||'newest';
  visible.sort((a,b)=>sort==='oldest'?new Date(a.created_at||0)-new Date(b.created_at||0):sort==='name'?a.name.localeCompare(b.name,'pt-PT'):sort==='largest'?(b.size||0)-(a.size||0):new Date(b.created_at||0)-new Date(a.created_at||0));
- const totalSize=displayFiles.reduce((sum,file)=>sum+(file.size||0),0);
- const stats=$('fileCenterStats');if(stats)stats.innerHTML=[['Ficheiros',displayFiles.length,'files'],['Pastas',fileFolders.filter(f=>!isAdmin||f.client_id===root).length,'folder'],['Imagens',files.filter(f=>fileKind(f)==='image').length,'image'],['Espaço listado',fileSizeLabel(totalSize),'hard-drive']].map(x=>'<article class="stat"><div class="stat-top"><span>'+x[0]+'</span><span class="stat-icon"><i data-lucide="'+x[2]+'"></i></span></div><strong>'+x[1]+'</strong></article>').join('');
+ const totalSize=clientFiles.reduce((sum,file)=>sum+(file.size||0),0);
+ const stats=$('fileCenterStats');if(stats)stats.innerHTML=[['Ficheiros',clientFiles.length,'files'],['Pastas',clientFolders.length,'folder'],['Imagens',clientFiles.filter(f=>fileKind(f)==='image').length,'image'],['Espaço listado',fileSizeLabel(totalSize),'hard-drive']].map(x=>'<article class="stat"><div class="stat-top"><span>'+x[0]+'</span><span class="stat-icon"><i data-lucide="'+x[2]+'"></i></span></div><strong>'+x[1]+'</strong></article>').join('');
  const count=$('fileCountLabel');if(count)count.textContent=visible.length+' ficheiro(s) · '+folders.length+' pasta(s)';
  const cards=[];
  for(const folder of folders){
@@ -464,7 +469,7 @@ function renderFileCenter(){
   cards.push('<article class="file-card" data-file-path="'+escapeHtml(file.path)+'"><div class="file-card-top"><span class="file-type-icon"><i data-lucide="'+({image:'image',video:'video',archive:'archive',document:'file-text',other:'file'}[kind])+'"></i></span>'+clientLabel+'</div><div class="file-card-name" title="'+escapeHtml(file.name)+'">'+escapeHtml(file.name)+'</div><div class="file-card-meta">'+fileKindLabel(kind)+' · '+fileSizeLabel(file.size)+'<br>'+date+'</div><div class="file-card-actions"><button class="action" type="button" data-file-open="'+escapeHtml(file.path)+'">Abrir / transferir</button>'+(isAdmin?'<button class="action danger" type="button" data-file-delete="'+escapeHtml(file.path)+'">Eliminar</button>':'')+'</div></article>');
  }
  box.className=cards.length?'file-center-grid':'file-center-grid empty';
- box.innerHTML=cards.length?cards.join(''):(files.length||fileFolders.length?'Esta pasta ainda não tem conteúdo.':'Ainda não existem ficheiros. Cria uma pasta ou envia o primeiro ficheiro.');
+ box.innerHTML=cards.length?cards.join(''):(clientFiles.length||clientFolders.length?'Esta pasta ainda não tem conteúdo.':'Este cliente ainda não tem ficheiros. Cria uma pasta ou envia o primeiro ficheiro.');
  box.querySelectorAll('[data-folder-open]').forEach(button=>button.onclick=()=>{currentFileFolder=button.dataset.folderOpen;renderFileCenter()});
  box.querySelectorAll('[data-folder-rename]').forEach(button=>button.onclick=async()=>{
   const oldPath=button.dataset.folderRename,oldName=oldPath.split('/').pop(),newName=prompt('Novo nome da pasta:',oldName);
@@ -575,7 +580,7 @@ $('fileFolderCreate')?.addEventListener('click',async()=>{
  finally{button.disabled=false}
 });
 ['fileSearch','fileTypeFilter','fileSort'].forEach(id=>$(id)?.addEventListener(id==='fileSearch'?'input':'change',renderFileCenter));
-$('fileClientSelect')?.addEventListener('change',()=>{currentFileFolder=fileFolderRoot();renderFileCenter()});
+$('fileClientSelect')?.addEventListener('change',async()=>{currentFileFolder=fileFolderRoot();say('fileCenterStatus','A atualizar ficheiros do cliente…');await loadFiles();renderFileCenter();});
 function openProjectRequestModal(requestType='Projeto novo'){
  const form=$('projectRequestForm');if(!form)return;
  form.reset();
