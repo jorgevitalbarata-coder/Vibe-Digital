@@ -1511,8 +1511,7 @@ loadData=async function(){
  if(dataRefreshInProgress){dataRefreshQueued=true;return}
  dataRefreshInProgress=true;
  try{
-  const clientProfilesPromise=isAdmin?supabase.from('profiles').select('id,full_name,email,created_at').order('created_at',{ascending:false}):Promise.resolve({data:[]});
-  clientProfilesPromise.then(result=>{if(!result.error&&isAdmin){profiles=result.data||[];try{sessionStorage.setItem('vibeFileClients:'+user.id,JSON.stringify(profiles))}catch{};renderFileClientPicker()}}).catch(error=>console.warn('Atualização dos clientes:',error));
+  const clientProfilesPromise=isAdmin?supabase.from('profiles').select('id,full_name,email,created_at').order('created_at',{ascending:false}):Promise.resolve({data:[],error:null});
   if(adminActionsAllowed())refreshOverdueMonthlyPlans().catch(error=>console.warn('Atualização de planos:',error));
   const clientMode=isClientUI(),target=activeClientId();
   const [p,q,req,pr,act,pn,planReq,chats,favorites,timeline,subscriptions,responses,payments,logs,portfolioResult,financeResult]=await Promise.all([
@@ -1533,10 +1532,14 @@ loadData=async function(){
    supabase.from('portfolio_projects').select('*').order('sort_order',{ascending:true}).order('created_at',{ascending:false}),
     adminActionsAllowed()?supabase.from('finance_records').select('*').order('created_at',{ascending:false}):Promise.resolve({data:[]})
   ]);
+  const clientProfilesResult=await clientProfilesPromise;
+  if(clientProfilesResult.error)throw new Error('Não foi possível carregar os clientes: '+clientProfilesResult.error.message);
+  profiles=clientProfilesResult.data||[];
+  if(isAdmin&&user?.id){try{sessionStorage.setItem('vibeFileClients:'+user.id,JSON.stringify(profiles))}catch{}}
   const results=[['projetos',p],['conteúdos',q],['pedidos de contacto',req],['pedidos de projetos',pr],['atividade',act],['notificações',pn],['pedidos de planos',planReq],['conversas',chats],['favoritos',favorites],['cronologia',timeline],['planos mensais',subscriptions],['respostas a propostas',responses],['pagamentos',payments],['registos de notificações',logs],['portefólio',portfolioResult],['finanças',financeResult]];
   for(const [label,result] of results)if(result?.error)console.warn('Erro ao carregar '+label,result.error);
   const ownRows=rows=>(rows||[]).filter(row=>!isClientPreview()||row.client_id===target);
-  projects=ownRows(p.data);posts=ownRows(q.data);profiles=(await clientProfilesPromise).data||[];requests=adminActionsAllowed()?(req.data||[]):[];
+  projects=ownRows(p.data);posts=ownRows(q.data);requests=adminActionsAllowed()?(req.data||[]):[];
   projectRequests=ownRows(pr.data);activity=ownRows(act.data);projectNotifications=ownRows(pn.data);
   clientPlanRequests=ownRows(planReq.data);chatMessages=ownRows(chats.data);
   chatFavorites=isClientPreview()?[]:(favorites.data||[]);
@@ -1551,7 +1554,7 @@ loadData=async function(){
   await renderFileClientPicker();
   await loadFiles();
   renderFileCenter();
- }catch(error){console.warn('Não foi possível atualizar o painel:',error);const status=$('fileClientPickerStatus');if(status&&adminActionsAllowed())status.textContent='Erro ao atualizar a lista de clientes. '+(error?.message||'Verifica a ligação e as permissões.')} 
+ }catch(error){console.warn('Não foi possível atualizar o painel:',error);const status=$('fileClientPickerStatus');if(status&&adminActionsAllowed()){status.textContent='Não foi possível carregar os clientes: '+(error?.message||'erro desconhecido')+'.';let retry=status.parentElement?.querySelector('[data-retry-client-list]');if(!retry&&status.parentElement){retry=document.createElement('button');retry.type='button';retry.dataset.retryClientList='true';retry.className='secondary small';retry.textContent='Tentar novamente';retry.style.marginTop='8px';retry.addEventListener('click',()=>{retry.disabled=true;retry.textContent='A tentar…';loadData().finally(()=>{retry.disabled=false;retry.textContent='Tentar novamente'})});status.parentElement.appendChild(retry)}}}
  finally{if(adminActionsAllowed())renderFileClientPicker();dataRefreshInProgress=false;if(dataRefreshQueued){dataRefreshQueued=false;window.setTimeout(loadData,250)}}
 };
 const vibeRenderDataBase=renderData;
@@ -2118,6 +2121,7 @@ $('portfolioUploadForm')?.addEventListener('submit',async event=>{
  finally{button.disabled=false;button.innerHTML='<i data-lucide="camera"></i> Publicar no Universo Vibe';window.lucide?.createIcons()}
 });
 
+window.vibePortalState={getProfiles:()=>profiles,canManageFiles:()=>adminActionsAllowed()};
 })();
 
 // Centro de Ficheiros v2 — pastas e documentos são registos reais, sempre isolados por client_id.
@@ -2351,8 +2355,8 @@ $('uploadFileBtn').onclick=async()=>{
 bindFileCenterControls();
 
 function fileCustomerProfiles(){
- const rows=Array.isArray(profiles)?profiles:[];
- return rows.filter(profile=>profile&&String(profile.id)!==String(user?.id)&&String(profile.id)!=='bafc9688-be59-40ef-984f-59bedc9757aa'&&String(profile.email||'').toLowerCase()!=='vibedigital.suport@gmail.com');
+ const rows=window.vibePortalState?.getProfiles?.()||[];
+ return (Array.isArray(rows)?rows:[]).filter(profile=>profile&&profile.id&&String(profile.id)!=='bafc9688-be59-40ef-984f-59bedc9757aa'&&String(profile.email||'').toLowerCase()!=='vibedigital.suport@gmail.com');
 }
 
 /* Atualiza o seletor apenas com perfis válidos; nenhuma exceção de renderização chega ao ecrã. */
@@ -2380,11 +2384,11 @@ function renderFileClientPicker(){
 /* A lista é sempre reconstruída a partir da tabela profiles no Supabase.
    Assim inclui contas existentes e novas contas sem depender de um array antigo. */
 function renderFileClientPicker(){
- const picker=$('fileClientPicker');
- const select=$('fileClientSelect');
- const status=$('fileClientPickerStatus');
+ const picker=document.getElementById('fileClientPicker');
+ const select=document.getElementById('fileClientSelect');
+ const status=document.getElementById('fileClientPickerStatus');
  if(!picker||!select||!status)return;
- const allowed=adminActionsAllowed();
+ const allowed=window.vibePortalState?.canManageFiles?.()===true;
  picker.hidden=!allowed;
  picker.classList.toggle('hidden',!allowed);
  if(!allowed)return;
