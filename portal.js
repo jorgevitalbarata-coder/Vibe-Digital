@@ -911,8 +911,9 @@ $('sendDeliveryBtn').onclick=async()=>{
    const mime=file.type||extensions[ext];
    const safe=file.name.normalize('NFKD').replace(/[^\w.-]+/g,'_');
    const path=project.client_id+'/'+project.id+'/'+Date.now()+'-'+uploaded+'-'+safe;
-   const {error}=await supabase.storage.from(BUCKET).upload(path,file,{upsert:false,contentType:mime});
-   if(error)throw new Error('Erro ao enviar '+file.name+': '+error.message);
+   const {data:stored,error}=await supabase.storage.from(BUCKET).upload(path,file,{upsert:false,contentType:mime});
+   if(error||!stored?.path)throw new Error('Erro ao enviar '+file.name+': '+(error?.message||'Storage não confirmou o objeto'));
+   await registerClientFile({client_id:project.client_id,folder_id:null,storage_path:path,name:file.name,mimetype:mime,size:file.size,created_by:user.id});
    uploaded++;
    try{await supabase.rpc('log_vibe_file_upload',{p_client_id:project.client_id,p_file_path:path});}catch(_){}
    await sendProjectNotification(project,path);
