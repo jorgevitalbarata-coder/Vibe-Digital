@@ -135,6 +135,7 @@ create policy "activity insert own or admin" on public.activity_logs
   (client_id=(select auth.uid()) and actor_id=(select auth.uid()))
   or (select public.is_vibe_admin())
 );
+grant insert on public.activity_logs to authenticated;
 
 -- O registo de atividade valida o utilizador e o prefixo do cliente antes de escrever.
 create or replace function public.log_vibe_file_upload(p_client_id uuid, p_file_path text)
