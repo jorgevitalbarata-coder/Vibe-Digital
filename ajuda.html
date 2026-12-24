@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0a1b4d">
+<meta name="description" content="Centro de Ajuda da Vibe Digital. Encontra tutoriais e respostas sobre projetos, conteúdos e ficheiros.">
+<link rel="canonical" href="https://vibe-digital.onrender.com/ajuda.html">
+<link rel="icon" href="assets/vibe-mark.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<title>Centro de Ajuda — Vibe Digital</title>
+<style>
+:root{--blue:#1a6bff;--deep:#0a1b4d;--page:#f4f6fb;--line:#e4eaf4;--ink:#14264b;--muted:#71809a}
+*{box-sizing:border-box}body{margin:0;background:var(--page);color:var(--ink);font-family:'DM Sans',sans-serif}
+a{color:var(--blue);text-decoration:none}.top{background:#fff;border-bottom:1px solid var(--line);padding:17px max(20px,calc((100vw - 1060px)/2));display:flex;align-items:center;justify-content:space-between;gap:14px}
+.brand{font:800 19px Manrope;color:var(--deep);display:flex;align-items:center;gap:10px}.brand img{width:32px;height:32px;object-fit:contain}
+.top nav{display:flex;gap:18px;flex-wrap:wrap;font-size:12px;font-weight:800}
+main{width:min(1060px,calc(100% - 36px));margin:54px auto}.intro{max-width:680px;margin-bottom:26px}.eyebrow{font-size:10px;letter-spacing:1.6px;font-weight:900;color:var(--blue)}h1{font:800 clamp(30px,5vw,46px)/1.1 Manrope;color:var(--deep);letter-spacing:-1.3px;margin:10px 0} .intro p{font-size:14px;line-height:1.7;color:var(--muted)}
+.search{display:flex;gap:10px;margin:24px 0 20px}.search input{width:100%;padding:14px 16px;border:1px solid var(--line);border-radius:12px;background:#fff;font:inherit;outline:0}.search input:focus{border-color:var(--blue);box-shadow:0 0 0 4px #1a6bff15}
+.categories{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:22px}.category{border:1px solid var(--line);background:#fff;border-radius:99px;padding:8px 13px;color:var(--muted);font:700 11px 'DM Sans';cursor:pointer}.category.active{background:#eaf1ff;color:var(--blue);border-color:#b9ceff}
+.articles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}.article{background:#fff;border:1px solid var(--line);border-radius:16px;padding:20px;box-shadow:0 8px 24px #0a1b4d08}.article h2{font:800 16px Manrope;color:var(--deep);margin:0 0 7px}.article .meta{font-size:10px;color:var(--blue);font-weight:900;margin-bottom:10px}.article .summary{font-size:12px;line-height:1.6;color:var(--muted);margin:0 0 12px}.article details{border-top:1px solid var(--line);padding-top:12px}.article summary{font-size:11px;font-weight:900;color:var(--blue);cursor:pointer}.article .body{white-space:pre-wrap;font-size:12px;line-height:1.75;color:#43536d;margin-top:12px}
+.state{background:#fff;border:1px dashed var(--line);border-radius:13px;padding:24px;text-align:center;color:var(--muted);font-size:12px;grid-column:1/-1}
+footer{padding:24px;text-align:center;color:var(--muted);font-size:11px}
+@media(max-width:650px){main{margin:34px auto}.articles{grid-template-columns:1fr}.top{align-items:flex-start;flex-direction:column}.search{margin-top:20px}}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="portal-config.js"></script>
+<script src="/help-public.js?v=1" defer></script>
+</head>
+<body>
+<header class="top">
+<a class="brand" href="/"><img src="assets/vibe-mark.png" alt="">vibedigital.</a>
+<nav><a href="/">Início</a><a href="portal.html">Espaço de Trabalho</a><a href="mailto:vibedigital.suport@gmail.com">Contactar a Vibe</a></nav>
+</header>
+<main>
+<section class="intro">
+<div class="eyebrow">AJUDA E SUPORTE</div>
+<h1>Como podemos ajudar?</h1>
+<p>Pesquisa tutoriais e respostas sobre a utilização da Vibe Digital. Os artigos são atualizados pela nossa equipa.</p>
+</section>
+<div class="search"><input id="helpSearch" type="search" placeholder="Pesquisar por projetos, ficheiros, aprovações..." aria-label="Pesquisar no Centro de Ajuda"></div>
+<div class="categories" id="helpCategories" aria-label="Categorias"></div>
+<section class="articles" id="helpArticles" aria-live="polite"><div class="state">A carregar artigos…</div></section>
+</main>
+<footer>Vibe Digital · Centro de Ajuda</footer>
+</body>
+</html>
