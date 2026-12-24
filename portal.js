@@ -1535,6 +1535,7 @@ loadData=async function(){
   const clientProfilesResult=await clientProfilesPromise;
   if(clientProfilesResult.error)throw new Error('Não foi possível carregar os clientes: '+clientProfilesResult.error.message);
   profiles=clientProfilesResult.data||[];
+  fileClientLoadError='';
   if(isAdmin&&user?.id){try{sessionStorage.setItem('vibeFileClients:'+user.id,JSON.stringify(profiles))}catch{}}
   const results=[['projetos',p],['conteúdos',q],['pedidos de contacto',req],['pedidos de projetos',pr],['atividade',act],['notificações',pn],['pedidos de planos',planReq],['conversas',chats],['favoritos',favorites],['cronologia',timeline],['planos mensais',subscriptions],['respostas a propostas',responses],['pagamentos',payments],['registos de notificações',logs],['portefólio',portfolioResult],['finanças',financeResult]];
   for(const [label,result] of results)if(result?.error)console.warn('Erro ao carregar '+label,result.error);
@@ -1554,7 +1555,7 @@ loadData=async function(){
   await renderFileClientPicker();
   await loadFiles();
   renderFileCenter();
- }catch(error){console.warn('Não foi possível atualizar o painel:',error);const status=$('fileClientPickerStatus');if(status&&adminActionsAllowed()){status.textContent='Não foi possível carregar os clientes: '+(error?.message||'erro desconhecido')+'.';let retry=status.parentElement?.querySelector('[data-retry-client-list]');if(!retry&&status.parentElement){retry=document.createElement('button');retry.type='button';retry.dataset.retryClientList='true';retry.className='secondary small';retry.textContent='Tentar novamente';retry.style.marginTop='8px';retry.addEventListener('click',()=>{retry.disabled=true;retry.textContent='A tentar…';loadData().finally(()=>{retry.disabled=false;retry.textContent='Tentar novamente'})});status.parentElement.appendChild(retry)}}}
+ }catch(error){console.warn('Não foi possível atualizar o painel:',error);fileClientLoadError=error?.message||'erro desconhecido';}
  finally{if(adminActionsAllowed())renderFileClientPicker();dataRefreshInProgress=false;if(dataRefreshQueued){dataRefreshQueued=false;window.setTimeout(loadData,250)}}
 };
 const vibeRenderDataBase=renderData;
@@ -2121,12 +2122,13 @@ $('portfolioUploadForm')?.addEventListener('submit',async event=>{
  finally{button.disabled=false;button.innerHTML='<i data-lucide="camera"></i> Publicar no Universo Vibe';window.lucide?.createIcons()}
 });
 
-window.vibePortalState={getProfiles:()=>profiles,canManageFiles:()=>adminActionsAllowed()};
+window.vibePortalState={getProfiles:()=>profiles,canManageFiles:()=>adminActionsAllowed(),reloadClients:()=>loadData()};
 })();
 
 // Centro de Ficheiros v2 — pastas e documentos são registos reais, sempre isolados por client_id.
 let fileCenterLoading=false;
 let fileCenterError='';
+let fileClientLoadError='';
 function fileFolderRoot(){
  if(clientPreviewId)return clientPreviewId;
  if(isAdmin)return $('fileClientSelect')?.value||'';
@@ -2400,5 +2402,8 @@ function renderFileClientPicker(){
  const selected=clients.some(profile=>String(profile.id)===String(previous))?previous:(clients[0]?.id||'');
  select.value=selected;
  select.disabled=clients.length===0;
- status.textContent=clients.length?clients.length+' cliente(s) carregado(s).':'Não foram encontrados clientes. Atualiza os dados ou verifica as permissões de leitura.';
+ status.textContent=fileClientLoadError?'Não foi possível carregar os clientes: '+fileClientLoadError:clients.length?clients.length+' cliente(s) carregado(s).':'Não existem contas de cliente disponíveis.';
+ let retry=status.parentElement?.querySelector('[data-retry-client-list]');
+ if(fileClientLoadError&&!retry){retry=document.createElement('button');retry.type='button';retry.dataset.retryClientList='true';retry.className='secondary small';retry.textContent='Tentar novamente';retry.style.marginTop='8px';retry.addEventListener('click',()=>{retry.disabled=true;retry.textContent='A tentar…';window.vibePortalState?.reloadClients?.().finally(()=>{retry.disabled=false;retry.textContent='Tentar novamente'})});status.parentElement.appendChild(retry)}
+ if(!fileClientLoadError&&retry)retry.remove();
 }
