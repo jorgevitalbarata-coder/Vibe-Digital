@@ -118,10 +118,17 @@ async function loadFiles(){
    if(!item.name)continue;
    const fullPath=path+'/'+item.name;
    if(item.name==='.vibe-folder'){
-    fileFolders.push({name:path.split('/').pop(),path,client_id:clientId});
+    // O objeto marcador representa a pasta atual; nunca deve aparecer como ficheiro.
+    const folderPath=path;
+    fileFolders.push({name:folderPath.split('/').pop(),path:folderPath,client_id:clientId});
     files.push({name:item.name,path:fullPath,created_at:item.created_at,metadata:item.metadata,size:item.metadata?.size||0,client_id:clientId,hidden:true});
-   }else if(item.id){
-    files.push({name:item.name,path:fullPath,created_at:item.created_at,metadata:item.metadata,size:item.metadata?.size||0,client_id:clientId});
+    continue;
+   }
+   // No Storage, as entradas de pastas têm metadata null; os objetos reais têm metadata.
+   // Não usar apenas item.id: a resposta pode incluir esse campo em entradas de diretório.
+   const isStoredObject=item.metadata!==null&&item.metadata!==undefined;
+   if(isStoredObject){
+    files.push({name:item.name,path:fullPath,created_at:item.created_at||item.updated_at,metadata:item.metadata,size:Number(item.metadata?.size)||0,client_id:clientId});
    }else{
     fileFolders.push({name:item.name,path:fullPath,client_id:clientId});
     await walk(fullPath,clientId,depth+1);
