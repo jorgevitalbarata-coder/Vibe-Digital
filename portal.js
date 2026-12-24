@@ -751,8 +751,8 @@ $('uploadFileBtn').onclick=async()=>{
    const activityResult=await supabase.rpc('log_vibe_file_upload',{p_client_id:clientId,p_file_path:path});
    if(activityResult.error)console.warn('Ficheiro enviado, mas sem registo de atividade:',activityResult.error);
   }
-  input.value='';say('fileCenterStatus',uploaded+' ficheiro(s) enviado(s) com sucesso.');await loadData();
- }catch(error){say('fileCenterStatus',uploaded+' ficheiro(s) enviados. '+error.message);await loadData()}
+  input.value='';await loadFiles();renderFileCenter();say('fileCenterStatus',uploaded+' ficheiro(s) enviado(s) com sucesso.');
+ }catch(error){say('fileCenterStatus',uploaded+' ficheiro(s) enviados. '+error.message);await loadFiles();renderFileCenter()}
  finally{button.disabled=false;button.innerHTML='<i data-lucide="upload"></i> Enviar ficheiros';window.lucide?.createIcons()}
 };
 $('avatar')?.addEventListener('click',e=>{e.stopPropagation();toggleAccountMenu()});
