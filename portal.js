@@ -409,7 +409,7 @@ function renderData(){
  document.querySelectorAll('[data-request-detail]').forEach(b=>b.onclick=()=>openRequestDetails(b.dataset.requestDetail));
  document.querySelectorAll('[data-project-request-detail]').forEach(b=>b.onclick=()=>openProjectRequestDetails(b.dataset.projectRequestDetail));
  document.querySelectorAll('[data-request-client]').forEach(cell=>cell.ondblclick=()=>openRequestDetails(cell.dataset.requestClient));
- const clientSelect=$('fileClientSelect');if(clientSelect){const previous=clientSelect.value;clientSelect.innerHTML='<option value="">Seleciona um cliente</option>'+customerProfiles().map(p=>'<option value="'+p.id+'">'+escapeHtml(p.full_name||p.email)+' — '+escapeHtml(p.email)+'</option>').join('');clientSelect.classList.toggle('hidden',!isAdmin);if(customerProfiles().some(p=>p.id===previous))clientSelect.value=previous}
+ const clientSelect=$('fileClientSelect');if(clientSelect){const previous=clientSelect.value,clients=fileCustomerProfiles();clientSelect.innerHTML='<option value="">Seleciona um cliente</option>'+clients.map(p=>'<option value="'+p.id+'">'+escapeHtml(p.full_name||p.email)+' — '+escapeHtml(p.email)+'</option>').join('');clientSelect.classList.toggle('hidden',!adminActionsAllowed());if(clients.some(p=>p.id===previous))clientSelect.value=previous;else if(!previous&&clients.length)clientSelect.value=clients[0].id}
  if(!currentFileFolder)currentFileFolder='';
  renderFileCenter();
 }
@@ -1546,8 +1546,9 @@ loadData=async function(){
   notificationDeliveryLogs=logs.data||[];
   portfolioItems=portfolioResult.data||[];
    financeRecords=financeResult.data||[];
-  await loadFiles();
   renderData();
+  await loadFiles();
+  renderFileCenter();
  }catch(error){console.warn('Não foi possível atualizar o painel:',error)}
  finally{dataRefreshInProgress=false;if(dataRefreshQueued){dataRefreshQueued=false;window.setTimeout(loadData,250)}}
 };
@@ -2346,3 +2347,5 @@ $('uploadFileBtn').onclick=async()=>{
  finally{button.disabled=false;button.innerHTML='<i data-lucide="upload"></i> Upload de ficheiros';window.lucide?.createIcons()}
 };
 bindFileCenterControls();
+
+function fileCustomerProfiles(){return customerProfiles().filter(profile=>profile.id!=='bafc9688-be59-40ef-984f-59bedc9757aa'&&String(profile.email||'').toLowerCase()!=='vibedigital.suport@gmail.com')}
