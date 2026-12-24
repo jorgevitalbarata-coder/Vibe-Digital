@@ -2350,23 +2350,31 @@ bindFileCenterControls();
 
 function fileCustomerProfiles(){return customerProfiles().filter(profile=>profile.id!=='bafc9688-be59-40ef-984f-59bedc9757aa'&&String(profile.email||'').toLowerCase()!=='vibedigital.suport@gmail.com')}
 
-
-/* Seletor visual de clientes do Centro de Ficheiros */
+/* Lista de clientes do Centro de Ficheiros — independente do seletor nativo. */
 function renderFileClientPicker(){
+ const picker=document.getElementById('fileClientPicker');
  const select=document.getElementById('fileClientSelect');
  const list=document.getElementById('fileClientPickerList');
- if(!select||!list)return;
- const clients=typeof fileCustomerProfiles==='function'?fileCustomerProfiles():[];
- const selected=select.value;
+ if(!picker||!select||!list)return;
+ const allowed=adminActionsAllowed();
+ picker.hidden=!allowed;
+ picker.classList.toggle('hidden',!allowed);
+ if(!allowed)return;
+ const clients=fileCustomerProfiles();
+ const previous=select.value;
+ select.innerHTML='<option value="">Seleciona um cliente</option>'+clients.map(profile=>'<option value="'+escapeHtml(profile.id)+'">'+escapeHtml(profile.full_name||profile.email||'Cliente')+' — '+escapeHtml(profile.email||'')+'</option>').join('');
+ const selected=clients.some(profile=>String(profile.id)===String(previous))?previous:(clients[0]?.id||'');
+ select.value=selected;
  if(!clients.length){
-  list.innerHTML='<span class="empty">Ainda não existem clientes para selecionar.</span>';
+  list.innerHTML='<p class="file-client-empty">Ainda não existem contas de cliente.</p>';
   return;
  }
- list.innerHTML=clients.map(client=>{
-  const name=client.full_name||client.email||'Cliente';
-  const email=client.email||'';
-  const initials=String(name).trim().split(/\s+/).slice(0,2).map(part=>part[0]||'').join('').toLocaleUpperCase('pt-PT');
-  return '<button type="button" class="file-client-choice '+(String(client.id)===String(selected)?'active':'')+'" data-file-client-choice="'+escapeHtml(client.id)+'"><span class="file-client-avatar">'+escapeHtml(initials||'C')+'</span><span><b>'+escapeHtml(name)+'</b><small>'+escapeHtml(email)+'</small></span></button>';
+ list.innerHTML=clients.map(profile=>{
+  const name=profile.full_name||profile.email||'Cliente';
+  const email=profile.email||'';
+  const initials=String(name).trim().split(/\\s+/).slice(0,2).map(part=>part[0]||'').join('').toLocaleUpperCase('pt-PT');
+  const active=String(profile.id)===String(selected);
+  return '<button type="button" class="file-client-choice '+(active?'active':'')+'" data-file-client-choice="'+escapeHtml(profile.id)+'" aria-pressed="'+String(active)+'"><span class="file-client-avatar">'+escapeHtml(initials||'C')+'</span><span class="file-client-copy"><b>'+escapeHtml(name)+'</b><small>'+escapeHtml(email)+'</small></span></button>';
  }).join('');
  list.querySelectorAll('[data-file-client-choice]').forEach(button=>button.addEventListener('click',async()=>{
   const id=button.dataset.fileClientChoice;
@@ -2376,12 +2384,6 @@ function renderFileClientPicker(){
   renderFileClientPicker();
   say('fileCenterStatus','A carregar ficheiros do cliente…');
   await loadFiles();
+  renderFileCenter();
  }));
 }
-(function bindFileClientPicker(){
- const select=document.getElementById('fileClientSelect');
- if(!select)return;
- const observer=new MutationObserver(()=>renderFileClientPicker());
- observer.observe(select,{childList:true,subtree:true});
- renderFileClientPicker();
-})();
