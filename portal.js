@@ -2181,7 +2181,7 @@ async function loadFiles(){
   return true;
  }catch(error){
   if(requestId!==fileCenterRequestId)return false;
-  fileCenterError=hasCache?'':' '+(error.message||'Não foi possível atualizar o Centro de Ficheiros.');
+  fileCenterError=hasCache?'':(error.message||'Não foi possível atualizar o Centro de Ficheiros.');
   console.error('Centro de Ficheiros:',error);
   if(!hasCache){files=[];fileFolders=[]}
   return false;
