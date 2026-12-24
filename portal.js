@@ -409,7 +409,7 @@ function renderData(){
  document.querySelectorAll('[data-request-detail]').forEach(b=>b.onclick=()=>openRequestDetails(b.dataset.requestDetail));
  document.querySelectorAll('[data-project-request-detail]').forEach(b=>b.onclick=()=>openProjectRequestDetails(b.dataset.projectRequestDetail));
  document.querySelectorAll('[data-request-client]').forEach(cell=>cell.ondblclick=()=>openRequestDetails(cell.dataset.requestClient));
- const clientSelect=$('fileClientSelect');if(clientSelect){const previous=clientSelect.value,clients=fileCustomerProfiles();clientSelect.innerHTML='<option value="">Seleciona um cliente</option>'+clients.map(p=>'<option value="'+p.id+'">'+escapeHtml(p.full_name||p.email)+' — '+escapeHtml(p.email)+'</option>').join('');clientSelect.classList.toggle('hidden',!adminActionsAllowed());if(clients.some(p=>p.id===previous))clientSelect.value=previous;else if(!previous&&clients.length)clientSelect.value=clients[0].id}
+ const clientSelect=$('fileClientSelect');if(clientSelect){const previous=clientSelect.value,clients=fileCustomerProfiles();clientSelect.innerHTML='<option value="">Seleciona um cliente</option>'+clients.map(p=>'<option value="'+p.id+'">'+escapeHtml(p.full_name||p.email)+' — '+escapeHtml(p.email)+'</option>').join('');clientSelect.classList.toggle('hidden',!adminActionsAllowed());if(clients.some(p=>p.id===previous))clientSelect.value=previous;else if(clients.length)clientSelect.value=clients[0].id;const picker=document.getElementById('fileClientPicker');if(picker)picker.classList.toggle('hidden',!adminActionsAllowed());if(typeof renderFileClientPicker==='function')renderFileClientPicker();}
  if(!currentFileFolder)currentFileFolder='';
  renderFileCenter();
 }
