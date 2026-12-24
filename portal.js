@@ -1539,6 +1539,13 @@ loadData=async function(){
  dataRefreshInProgress=true;
  try{
   const clientProfilesPromise=isAdmin?supabase.from('profiles').select('id,full_name,email,created_at').order('created_at',{ascending:false}):Promise.resolve({data:[],error:null});
+  if(isAdmin)clientProfilesPromise.then(result=>{
+   if(result.error){fileClientLoadError=result.error.message||'erro desconhecido';renderFileClientPicker();return}
+   profiles=result.data||[];fileClientLoadError='';
+   if(user?.id){try{sessionStorage.setItem('vibeFileClients:'+user.id,JSON.stringify(profiles))}catch{}}
+   renderFileClientPicker();
+   loadFiles().catch(error=>{fileCenterError=error?.message||'Não foi possível carregar as pastas e os ficheiros.';renderFileCenter()});
+  }).catch(error=>{fileClientLoadError=error?.message||'erro desconhecido';renderFileClientPicker()});
   if(adminActionsAllowed())refreshOverdueMonthlyPlans().catch(error=>console.warn('Atualização de planos:',error));
   const clientMode=isClientUI(),target=activeClientId();
   const [p,q,req,pr,act,pn,planReq,chats,favorites,timeline,subscriptions,responses,payments,logs,portfolioResult,financeResult]=await Promise.all([
@@ -1580,7 +1587,7 @@ loadData=async function(){
    financeRecords=financeResult.data||[];
   renderData();
   await renderFileClientPicker();
-  await loadFiles();
+  if(!isAdmin)await loadFiles();
   renderFileCenter();
  }catch(error){console.warn('Não foi possível atualizar o painel:',error);fileClientLoadError=error?.message||'erro desconhecido';}
  finally{if(adminActionsAllowed())renderFileClientPicker();dataRefreshInProgress=false;if(dataRefreshQueued){dataRefreshQueued=false;window.setTimeout(loadData,250)}}
@@ -2188,7 +2195,7 @@ async function loadFiles(){
  }
  // Mostra primeiro os dados guardados deste cliente; nunca mistura caches de clientes.
  const hasCache=readFileCenterCache(clientId);
- fileCenterLoading=false;
+ fileCenterLoading=!hasCache;
  renderFileCenter();
  try{
   const [folderResult,documentResult]=await Promise.all([
