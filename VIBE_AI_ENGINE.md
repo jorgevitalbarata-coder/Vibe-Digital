@@ -1,5 +1,7 @@
 # Vibe IA — arquitetura central
 
+> **Estado em 24/12/2026: desativada.** A Vibe IA foi retirada do portal por enquanto. A Edge Function `vibe-ai` responde com HTTP 410 e não chama qualquer modelo nem consome quota. Este documento fica apenas como registo da arquitetura antiga; não configures serviços, chaves ou quotas com base nestas instruções enquanto a funcionalidade não for reativada.
+
 ## Funcionamento
 
 A Vibe IA usa um modelo de linguagem alojado num servidor central, chamado pela Supabase Edge Function `vibe-ai`. O navegador não descarrega nem executa o modelo. Assim, a inferência é partilhada pela aplicação e não fica dependente da GPU ou da cache de cada dispositivo.
