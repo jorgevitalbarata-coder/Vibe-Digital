@@ -252,8 +252,14 @@ function startVibeFeatures(){
  }
  load();
 }
+window.vibePortalFeaturesStart=startVibeFeatures;
 window.addEventListener('vibe:portal-ready',startVibeFeatures);
 window.addEventListener('vibe:feature-view-open',event=>{if(event.detail==='help'||event.detail==='referrals')startVibeFeatures()});
-window.addEventListener('vibe:portal-data-updated',()=>{if(started){clearTimeout(window.__vibeExtraRefresh);window.__vibeExtraRefresh=setTimeout(load,350)}});
+window.addEventListener('vibe:portal-data-updated',()=>{
+ if(!started){startVibeFeatures();return}
+ clearTimeout(window.__vibeExtraRefresh);
+ window.__vibeExtraRefresh=setTimeout(load,350);
+});
+window.addEventListener('vibe:client-ready',startVibeFeatures);
 if(me()&&$('appView')&&!$('appView').classList.contains('hidden'))startVibeFeatures();
 })();
