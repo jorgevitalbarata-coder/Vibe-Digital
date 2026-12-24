@@ -2355,7 +2355,7 @@ function fileCustomerProfiles(){
 
 /* A lista é sempre reconstruída a partir da tabela profiles no Supabase.
    Assim inclui contas existentes e novas contas sem depender de um array antigo. */
-async function renderFileClientPicker(){
+function renderFileClientPicker(){
  const picker=$('fileClientPicker');
  const select=$('fileClientSelect');
  const status=$('fileClientPickerStatus');
@@ -2364,23 +2364,13 @@ async function renderFileClientPicker(){
  picker.hidden=!allowed;
  picker.classList.toggle('hidden',!allowed);
  if(!allowed)return;
- status.textContent='A carregar clientes…';
- select.disabled=true;
- if(!supabase){status.textContent='Não foi possível ligar ao serviço de clientes.';return}
+ // Usa imediatamente os perfis que loadData já carregou do Supabase.
+ // Não faz uma segunda consulta que deixe o seletor preso em "A carregar".
  const previous=select.value;
- const {data,error}=await supabase.from('profiles').select('id,full_name,email,created_at').order('created_at',{ascending:false});
- if(error){
-  status.textContent='Erro ao carregar clientes: '+error.message;
-  console.error('Centro de Ficheiros — consulta de clientes:',error);
-  select.innerHTML='<option value="">Não foi possível carregar clientes</option>';
-  select.disabled=true;
-  return;
- }
- profiles=data||[];
- const clients=(profiles||[]).filter(profile=>String(profile.id)!==String(user?.id)&&String(profile.id)!=='bafc9688-be59-40ef-984f-59bedc9757aa'&&String(profile.email||'').toLowerCase()!=='vibedigital.suport@gmail.com');
+ const clients=fileCustomerProfiles();
  select.innerHTML='<option value="">Seleciona um cliente</option>'+clients.map(profile=>'<option value="'+escapeHtml(profile.id)+'">'+escapeHtml(profile.full_name||profile.email||'Cliente')+' — '+escapeHtml(profile.email||'')+'</option>').join('');
  const selected=clients.some(profile=>String(profile.id)===String(previous))?previous:(clients[0]?.id||'');
  select.value=selected;
  select.disabled=clients.length===0;
- status.textContent=clients.length?clients.length+' cliente(s) disponível(is).':'Ainda não existem contas de cliente.';
+ status.textContent=clients.length?clients.length+' cliente(s) carregado(s).':'Não foram encontrados clientes. Atualiza os dados ou verifica as permissões de leitura.';
 }
