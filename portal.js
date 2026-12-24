@@ -411,7 +411,7 @@ function fileFolderRoot(){
  return isAdmin?($('fileClientSelect')?.value||''):user?.id||'';
 }
 function fileFolderNameValid(name){
- return !!name&&name.length<=50&&!/[\\/\\\\]/.test(name)&&!/^\\.+$/.test(name)&&!/[<>:"|?*]/.test(name);
+ return !!name&&name.length<=50&&!/[\\/]/.test(name)&&!/^\.+$/.test(name)&&!/[<>:"|?*]/.test(name);
 }
 function renderFileCenter(){
  const box=$('filesList');if(!box)return;
