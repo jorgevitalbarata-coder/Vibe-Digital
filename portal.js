@@ -2356,51 +2356,31 @@ function fileCustomerProfiles(){
 /* A lista é sempre reconstruída a partir da tabela profiles no Supabase.
    Assim inclui contas existentes e novas contas sem depender de um array antigo. */
 async function renderFileClientPicker(){
- const picker=document.getElementById('fileClientPicker');
- const select=document.getElementById('fileClientSelect');
- const list=document.getElementById('fileClientPickerList');
- if(!picker||!select||!list)return;
+ const picker=$('fileClientPicker');
+ const select=$('fileClientSelect');
+ const status=$('fileClientPickerStatus');
+ if(!picker||!select||!status)return;
  const allowed=adminActionsAllowed();
  picker.hidden=!allowed;
  picker.classList.toggle('hidden',!allowed);
  if(!allowed)return;
- picker.style.display='block';
- list.innerHTML='<span class="file-client-loading">A carregar clientes…</span>';
- if(!supabase){
-  list.innerHTML='<span class="file-client-empty">Não foi possível ligar ao serviço de clientes.</span>';
-  return;
- }
+ status.textContent='A carregar clientes…';
+ select.disabled=true;
+ if(!supabase){status.textContent='Não foi possível ligar ao serviço de clientes.';return}
  const previous=select.value;
  const {data,error}=await supabase.from('profiles').select('id,full_name,email,created_at').order('created_at',{ascending:false});
  if(error){
-  list.innerHTML='<span class="file-client-empty">Erro ao carregar clientes: '+escapeHtml(error.message)+'</span>';
+  status.textContent='Erro ao carregar clientes: '+error.message;
   console.error('Centro de Ficheiros — consulta de clientes:',error);
+  select.innerHTML='<option value="">Não foi possível carregar clientes</option>';
+  select.disabled=true;
   return;
  }
  profiles=data||[];
- const clients=fileCustomerProfiles();
+ const clients=(profiles||[]).filter(profile=>String(profile.id)!==String(user?.id)&&String(profile.id)!=='bafc9688-be59-40ef-984f-59bedc9757aa'&&String(profile.email||'').toLowerCase()!=='vibedigital.suport@gmail.com');
  select.innerHTML='<option value="">Seleciona um cliente</option>'+clients.map(profile=>'<option value="'+escapeHtml(profile.id)+'">'+escapeHtml(profile.full_name||profile.email||'Cliente')+' — '+escapeHtml(profile.email||'')+'</option>').join('');
  const selected=clients.some(profile=>String(profile.id)===String(previous))?previous:(clients[0]?.id||'');
  select.value=selected;
- if(!clients.length){
-  list.innerHTML='<p class="file-client-empty">Ainda não existem contas de cliente.</p>';
-  return;
- }
- list.innerHTML=clients.map(profile=>{
-  const name=profile.full_name||profile.email||'Cliente';
-  const email=profile.email||'';
-  const initials=String(name).trim().split(/\\s+/).slice(0,2).map(part=>part[0]||'').join('').toLocaleUpperCase('pt-PT');
-  const active=String(profile.id)===String(selected);
-  return '<button type="button" class="file-client-choice '+(active?'active':'')+'" data-file-client-choice="'+escapeHtml(profile.id)+'" aria-pressed="'+String(active)+'"><span class="file-client-avatar">'+escapeHtml(initials||'C')+'</span><span class="file-client-copy"><b>'+escapeHtml(name)+'</b><small>'+escapeHtml(email)+'</small></span></button>';
- }).join('');
- list.querySelectorAll('[data-file-client-choice]').forEach(button=>button.addEventListener('click',async()=>{
-  const id=button.dataset.fileClientChoice;
-  if(select.value===id)return;
-  select.value=id;
-  currentFileFolder='';
-  await renderFileClientPicker();
-  say('fileCenterStatus','A carregar ficheiros do cliente…');
-  await loadFiles();
-  renderFileCenter();
- }));
+ select.disabled=clients.length===0;
+ status.textContent=clients.length?clients.length+' cliente(s) disponível(is).':'Ainda não existem contas de cliente.';
 }
