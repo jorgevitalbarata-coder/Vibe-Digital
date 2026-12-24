@@ -1550,8 +1550,8 @@ loadData=async function(){
   await renderFileClientPicker();
   await loadFiles();
   renderFileCenter();
- }catch(error){console.warn('Não foi possível atualizar o painel:',error)}
- finally{dataRefreshInProgress=false;if(dataRefreshQueued){dataRefreshQueued=false;window.setTimeout(loadData,250)}}
+ }catch(error){console.warn('Não foi possível atualizar o painel:',error);const status=$('fileClientPickerStatus');if(status&&adminActionsAllowed())status.textContent='Erro ao atualizar a lista de clientes. '+(error?.message||'Verifica a ligação e as permissões.')} 
+ finally{try{if(adminActionsAllowed())renderFileClientPicker()}catch(pickerError){console.error('Erro ao apresentar clientes no Centro de Ficheiros:',pickerError);const status=$('fileClientPickerStatus');if(status)status.textContent='Não foi possível apresentar a lista de clientes.'}dataRefreshInProgress=false;if(dataRefreshQueued){dataRefreshQueued=false;window.setTimeout(loadData,250)}}
 };
 const vibeRenderDataBase=renderData;
 renderData=function(){
