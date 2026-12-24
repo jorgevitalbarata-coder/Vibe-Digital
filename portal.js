@@ -5,18 +5,45 @@ const $=id=>document.getElementById(id);
 let supabase=null,user=null,isAdmin=false,projects=[],posts=[],portfolioItems=[],profiles=[],requests=[],projectRequests=[],activity=[],activityExpanded=false,files=[],projectNotifications=[],clientPlanRequests=[],chatMessages=[],chatFavorites=[],crmOpportunities=[],crmInteractions=[],activeChatClientId=null,chatHoldTimer=null,mode='login';
 let realtimeChannel=null,refreshInterval=null,liveRefreshTimeout=null,dataRefreshInProgress=false,dataRefreshQueued=false,visibilityRefreshBound=false;
 const THEME_KEY='vibeDigitalTheme';
+const VIBE_THEME_KEY='vibeDigitalBrandTheme';
+const VIBE_THEMES=['electric-royal','crimson-red','emerald-green','amber-gold','electric-violet','cyan-pulse','coral-orange','magenta-rose','lime-chartreuse','indigo-navy','teal-mint','terracotta-rust','orchid-plum','canary-yellow','slate-charcoal','sky-cobalt'];
 function applyPortalTheme(theme){
  const selected=theme==='dark'?'dark':'light';
  document.documentElement.dataset.theme=selected;
  document.querySelectorAll('[data-theme-choice]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.themeChoice===selected)));
  return selected;
 }
+function applyVibeBrandTheme(theme){
+ const selected=VIBE_THEMES.includes(theme)?theme:'electric-royal';
+ document.documentElement.dataset.vibeTheme=selected;
+ document.querySelectorAll('[data-vibe-theme-choice]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.vibeThemeChoice===selected)));
+ return selected;
+}
+function showThemeStatus(message){const status=$('themeStatus');if(status)status.textContent=message}
+async function persistVibeTheme(theme){
+ const selected=applyVibeBrandTheme(theme);
+ try{
+  if(!supabase||!user)throw new Error('Inicia sessão para guardar o tema na tua conta.');
+  const {data,error}=await supabase.auth.updateUser({data:{vibe_brand_theme:selected}});
+  if(error)throw error;
+  user=data.user||{...user,user_metadata:{...(user.user_metadata||{}),vibe_brand_theme:selected}};
+  try{localStorage.setItem(VIBE_THEME_KEY,selected)}catch{}
+  showThemeStatus('Tema '+selected+' guardado na tua conta.');
+  return true;
+ }catch(error){
+  showThemeStatus('Não foi possível guardar o tema: '+(error.message||'erro desconhecido'));
+  return false;
+ }
+}
 applyPortalTheme(localStorage.getItem(THEME_KEY)||'light');
-document.querySelectorAll('[data-theme-choice]').forEach(button=>button.addEventListener('click',()=>{
+applyVibeBrandTheme(localStorage.getItem(VIBE_THEME_KEY)||'electric-royal');
+document.querySelectorAll('[data-theme-choice]').forEach(button=>button.addEventListener('click',async()=>{
  const selected=applyPortalTheme(button.dataset.themeChoice);
- localStorage.setItem(THEME_KEY,selected);
- const status=$('themeStatus');if(status)status.textContent=selected==='dark'?'Modo escuro ativado.':'Modo claro ativado.';
+ try{localStorage.setItem(THEME_KEY,selected)}catch{}
+ if(supabase&&user){const {error}=await supabase.auth.updateUser({data:{vibe_display_mode:selected}});if(error)showThemeStatus('Modo alterado neste dispositivo, mas não foi possível sincronizar a conta.');else{showThemeStatus(selected==='dark'?'Modo escuro guardado na conta.':'Modo claro guardado na conta.');}}
+ else showThemeStatus(selected==='dark'?'Modo escuro ativado.':'Modo claro ativado.');
 }));
+document.querySelectorAll('[data-vibe-theme-choice]').forEach(button=>button.addEventListener('click',()=>persistVibeTheme(button.dataset.vibeThemeChoice)));
 const RETURN_KEY='vibeDigitalAfterLogin';
 function safeReturnTarget(raw){
  if(!raw)return '';
@@ -36,7 +63,7 @@ function say(id,msg){if($(id))$(id).textContent=msg}
 function setAvatar(profile){const box=$('avatar');if(!box)return;const metadata=profile?.user_metadata||{};const identities=profile?.identities||[];const googleIdentity=identities.find(item=>item.provider==='google');const providers=profile?.app_metadata?.providers||[];const isGoogle=profile?.app_metadata?.provider==='google'||providers.includes('google')||Boolean(googleIdentity);const rawPicture=isGoogle?(metadata.avatar_url||metadata.picture||metadata.photo_url||googleIdentity?.identity_data?.avatar_url||googleIdentity?.identity_data?.picture||googleIdentity?.identity_data?.avatar||''):'';let picture='';try{const url=new URL(rawPicture);if(url.protocol==='https:')picture=url.href}catch{}if(picture){box.innerHTML='<img src="'+escapeHtml(picture)+'" alt="Fotografia de perfil" referrerpolicy="no-referrer">';box.classList.add('has-photo')}else{const name=(metadata.full_name||metadata.name||profile?.full_name||profile?.email||'V').trim();box.textContent=(name[0]||'V').toLocaleUpperCase('pt-PT');box.classList.remove('has-photo')}}
 function closeAccountMenu(){const menu=$('accountMenu'),button=$('avatar');if(!menu||!button)return;menu.classList.add('hidden');button.setAttribute('aria-expanded','false')}
 function toggleAccountMenu(){const menu=$('accountMenu'),button=$('avatar');if(!menu||!button)return;const opening=menu.classList.contains('hidden');menu.classList.toggle('hidden',!opening);button.setAttribute('aria-expanded',String(opening))}
-async function setAuthenticatedUser(authUser){user=authUser;const {data,error}=await supabase.rpc('is_vibe_admin');if(error)throw error;isAdmin=data===true}
+async function setAuthenticatedUser(authUser){user=authUser;const {data,error}=await supabase.rpc('is_vibe_admin');if(error)throw error;isAdmin=data===true;const meta=authUser?.user_metadata||{};applyPortalTheme(meta.vibe_display_mode||localStorage.getItem(THEME_KEY)||'light');applyVibeBrandTheme(meta.vibe_brand_theme||localStorage.getItem(VIBE_THEME_KEY)||'electric-royal');try{localStorage.setItem(THEME_KEY,meta.vibe_display_mode||'light');localStorage.setItem(VIBE_THEME_KEY,meta.vibe_brand_theme||'electric-royal')}catch{};}
 function escapeHtml(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function switchAuth(next){mode=next;$('loginTab').classList.toggle('active',mode==='login');$('signupTab').classList.toggle('active',mode==='signup');$('nameField').classList.toggle('hidden',mode!=='signup');$('fullName').required=mode==='signup';$('authSubmit').textContent=mode==='login'?'Entrar na minha área ➜':'Criar a minha conta ➜';$('authPassword').autocomplete=mode==='login'?'current-password':'new-password';say('authStatus','')}
 $('loginTab').onclick=()=>switchAuth('login');$('signupTab').onclick=()=>switchAuth('signup');
