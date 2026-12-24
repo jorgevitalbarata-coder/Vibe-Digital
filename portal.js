@@ -2274,7 +2274,6 @@ async function deleteClientFolder(folderId){
  if(currentFileFolder===folderId)currentFileFolder=folder.parent_id||'';
  await loadFiles();say('fileCenterStatus','Pasta eliminada.');
 }
-let fileContextMenu=null;
 function closeFileContextMenu(){if(fileContextMenu){fileContextMenu.remove();fileContextMenu=null}}
 function showFileContextMenu(event,type,id){
  closeFileContextMenu();
@@ -2321,7 +2320,7 @@ function bindFileCenterControls(){
  $('fileClientSelect')?.addEventListener('change',async()=>{currentFileFolder='';await loadFiles()});
  bindFileContextMenus();
 }
-$('uploadFileBtn')?.addEventListener('click',async()=>{
+$('uploadFileBtn').onclick=async()=>{
  const input=$('fileInput'),chosen=Array.from(input?.files||[]);
  if(!chosen.length){say('fileCenterStatus','Seleciona pelo menos um ficheiro.');return}
  if(chosen.some(file=>file.size>50*1024*1024)){say('fileCenterStatus','Cada ficheiro pode ter no máximo 50 MB.');return}
@@ -2341,5 +2340,5 @@ $('uploadFileBtn')?.addEventListener('click',async()=>{
   say('fileCenterStatus',uploaded+' ficheiro(s) enviados e confirmados.');
  }catch(error){say('fileCenterStatus','Envio incompleto: '+error.message);await loadFiles()}
  finally{button.disabled=false;button.innerHTML='<i data-lucide="upload"></i> Upload de ficheiros';window.lucide?.createIcons()}
-});
+};
 bindFileCenterControls();
