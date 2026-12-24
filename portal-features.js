@@ -65,14 +65,15 @@ async function load(){
 function pill(v){return '<span class="tag blue">'+esc(v)+'</span>'}
 function renderTasks(){
  if(!isAdmin())return;
- const taskRows=data.tasks.map(t=>{
+ const taskItems=data.tasks.map(t=>{
   const c=customerRows().find(p=>p.id===t.client_id);
   return '<div class="vibe-extra-row"><div class="vibe-extra-main"><b>'+esc(t.title)+'</b><small>'+esc(c?.full_name||'Interna')+' · '+esc(t.assignee_name||'Sem responsável')+' · '+date(t.due_date)+' · '+esc(t.priority)+'</small></div><div class="vibe-extra-actions">'+pill(t.status)+'<select class="action" data-task-state="'+esc(t.id)+'"><option '+(t.status==='Por fazer'?'selected':'')+'>Por fazer</option><option '+(t.status==='Em curso'?'selected':'')+'>Em curso</option><option '+(t.status==='Concluída'?'selected':'')+'>Concluída</option></select><button class="action" data-task-delete="'+esc(t.id)+'">Eliminar</button></div></div>';
- }).join('')||'<div class="vibe-extra-empty">Ainda não existem tarefas internas.</div>';
+ });
+ const taskRows=taskItems.join('')||'<div class="vibe-extra-empty">Ainda não existem tarefas internas.</div>';
  const clientOptions=customerRows().map(p=>'<option value="'+esc(p.id)+'">'+esc(p.full_name||p.email)+'</option>').join('');
  const projectOptions=(B()?.getProjects?.()||[]).map(p=>'<option value="'+esc(p.id)+'" data-client="'+esc(p.client_id)+'">'+esc(p.title)+'</option>').join('');
  const form='<form id="vTaskForm" class="vibe-extra-form"><div class="field"><label for="vTaskTitle">Tarefa</label><input id="vTaskTitle" required maxlength="180" placeholder="Ex.: Rever calendário editorial"></div><div class="field"><label for="vTaskClient">Cliente (opcional)</label><select id="vTaskClient"><option value="">Interna / sem cliente</option>'+clientOptions+'</select></div><div class="field"><label for="vTaskProject">Projeto (opcional)</label><select id="vTaskProject"><option value="">Sem projeto</option>'+projectOptions+'</select></div><div class="field"><label for="vTaskAssignee">Responsável</label><input id="vTaskAssignee" maxlength="120"></div><div class="field"><label for="vTaskPriority">Prioridade</label><select id="vTaskPriority"><option>Normal</option><option>Baixa</option><option>Alta</option><option>Urgente</option></select></div><div class="field"><label for="vTaskDue">Prazo</label><input id="vTaskDue" type="date"></div><div class="field full"><label for="vTaskDescription">Descrição</label><textarea id="vTaskDescription" maxlength="3000"></textarea></div><button class="primary small" type="submit">Criar tarefa</button><span class="vibe-extra-status" id="vTaskStatus"></span></form>';
- panel('view-overview','vibeTasksHomePanel','Tarefas internas','APENAS ADMINISTRAÇÃO',taskRows.slice(0,5).join('')+'<button type="button" class="action" data-open-view="projects">Abrir gestão de tarefas</button>',true);
+ panel('view-overview','vibeTasksHomePanel','Tarefas internas','APENAS ADMINISTRAÇÃO',taskItems.slice(0,5).join('')||'<div class="vibe-extra-empty">Sem tarefas recentes.</div>'+'<button type="button" class="action" data-open-view="projects">Abrir gestão de tarefas</button>',true);
  panel('view-projects','vibeTasksProjectPanel','Gestão de tarefas internas','ORGANIZAÇÃO DA EQUIPA',form+'<div class="vibe-extra-list">'+taskRows+'</div>',true);
 }
 async function createTask(e){
@@ -192,7 +193,7 @@ document.addEventListener('click',async e=>{
  if(b.dataset.goalEdit)editGoal(b.dataset.goalEdit);
  if(b.dataset.goalDelete)deleteGoal(b.dataset.goalDelete);
  if(b.dataset.ruleEdit){const r=data.rules.find(x=>x.id===b.dataset.ruleEdit),title=prompt('Nome da regra:',r.title);if(title!==null){const message=prompt('Mensagem (podes usar {title} e {status}):',r.message_template);if(message!==null)setRule(r.id,{title:title.trim(),message_template:message.trim()})}}
- if(b.dataset.refCopy){const c=data.codes.find(x=>x.client_id===clientId());try{await navigator.clipboard.writeText(location.origin+'/?ref='+encodeURIComponent(c.code));b.textContent='Ligação copiada'}catch{alert('Não foi possível copiar a ligação.')}}
+ if(b.id==='vCopyCode'||b.dataset.refCopy){const c=data.codes.find(x=>x.client_id===clientId());try{await navigator.clipboard.writeText(location.origin+'/?ref='+encodeURIComponent(c.code));b.textContent='Ligação copiada'}catch{alert('Não foi possível copiar a ligação.')}}
  if(b.id==='vCreateCode'){await makeCode();await load()}
  if(b.dataset.helpEdit)editHelp(b.dataset.helpEdit);
  if(b.dataset.helpToggle)toggleHelp(b.dataset.helpToggle);
