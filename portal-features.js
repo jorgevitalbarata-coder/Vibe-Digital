@@ -55,10 +55,6 @@ async function load(){
    const have=new Set(data.onboard.map(x=>x.client_id+'|'+x.step_key)),missing=[];
    customerRows().forEach(p=>defaults.forEach(([key,title,description,order])=>{if(!have.has(p.id+'|'+key))missing.push({client_id:p.id,step_key:key,title,description,sort_order:order})}));
    if(missing.length){const {error}=await db().from('onboarding_steps').insert(missing);if(!error)data.onboard=await query('onboarding_steps',q=>q.order('sort_order'));else console.warn('Onboarding:',error.message)}
-  }else if(clientId()&&!preview()){
-   const have=new Set(data.onboard.filter(x=>x.client_id===clientId()).map(x=>x.step_key));
-   const missing=defaults.filter(x=>!have.has(x[0])).map(([step_key,title,description,sort_order])=>({client_id:clientId(),step_key,title,description,sort_order}));
-   if(missing.length){const {error}=await db().from('onboarding_steps').insert(missing);if(!error)data.onboard=await query('onboarding_steps',q=>q.order('sort_order'));else console.warn('Onboarding:',error.message)}
   }
   if(!a&&!preview()&&clientId()&&!data.codes.some(x=>x.client_id===clientId()))await makeCode(false);
   render(); 
