@@ -1599,7 +1599,7 @@ renderData=function(){
  const originalAdmin=isAdmin;
  if(isClientPreview())isAdmin=false;
  try{vibeRenderDataBase();renderClientPlans();renderClientNotifications();renderChat();renderMonthlyPlanAdmin();renderAdminNotifications();applyPreviewRestrictions();}
- finally{isAdmin=originalAdmin;if(originalAdmin){renderFinance();renderBusinessStatistics()}}
+ finally{isAdmin=originalAdmin;if(originalAdmin){renderFinance();renderBusinessStatistics()}window.dispatchEvent(new Event('vibe:portal-data-updated'))}
 };
 function applyPreviewRestrictions(){
  if(!isClientPreview())return;
