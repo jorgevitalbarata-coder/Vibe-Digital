@@ -1518,7 +1518,6 @@ loadData=async function(){
   const [p,q,req,pr,act,pn,planReq,chats,favorites,timeline,subscriptions,responses,payments,logs,portfolioResult,financeResult]=await Promise.all([
    supabase.from('projects').select('*').order('created_at',{ascending:false}),
    supabase.from('content_posts').select('*').order('created_at',{ascending:false}),
-   isAdmin?supabase.from('profiles').select('*').order('created_at',{ascending:false}):Promise.resolve({data:[]}),
    isAdmin?supabase.from('contact_requests').select('*').order('created_at',{ascending:false}):Promise.resolve({data:[]}),
    supabase.from('project_requests').select('*').order('created_at',{ascending:false}),
    supabase.from('activity_logs').select('*').order('created_at',{ascending:false}).limit(100),
