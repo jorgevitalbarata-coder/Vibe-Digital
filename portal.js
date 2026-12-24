@@ -2349,31 +2349,36 @@ $('uploadFileBtn').onclick=async()=>{
 };
 bindFileCenterControls();
 
-function fileCustomerProfiles(){return customerProfiles().filter(profile=>profile.id!=='bafc9688-be59-40ef-984f-59bedc9757aa'&&String(profile.email||'').toLowerCase()!=='vibedigital.suport@gmail.com')}
+function fileCustomerProfiles(){
+ return (profiles||[]).filter(profile=>String(profile.id)!==String(user?.id)&&String(profile.id)!=='bafc9688-be59-40ef-984f-59bedc9757aa'&&String(profile.email||'').toLowerCase()!=='vibedigital.suport@gmail.com');
+}
 
-/* Lista de clientes do Centro de Ficheiros — independente do seletor nativo. */
+/* A lista é sempre reconstruída a partir da tabela profiles no Supabase.
+   Assim inclui contas existentes e novas contas sem depender de um array antigo. */
 async function renderFileClientPicker(){
  const picker=document.getElementById('fileClientPicker');
  const select=document.getElementById('fileClientSelect');
  const list=document.getElementById('fileClientPickerList');
  if(!picker||!select||!list)return;
- const allowed=Boolean(isAdmin&&!isClientPreview());
+ const allowed=adminActionsAllowed();
  picker.hidden=!allowed;
  picker.classList.toggle('hidden',!allowed);
  if(!allowed)return;
  picker.style.display='block';
  list.innerHTML='<span class="file-client-loading">A carregar clientes…</span>';
- let clients=fileCustomerProfiles();
- if(!clients.length&&supabase){
-  const {data,error}=await supabase.from('profiles').select('id,full_name,email').order('created_at',{ascending:false});
-  if(error){
-   list.innerHTML='<span class="file-client-empty">Não foi possível carregar os clientes: '+escapeHtml(error.message)+'</span>';
-   return;
-  }
-  profiles=data||[];
-  clients=fileCustomerProfiles();
+ if(!supabase){
+  list.innerHTML='<span class="file-client-empty">Não foi possível ligar ao serviço de clientes.</span>';
+  return;
  }
  const previous=select.value;
+ const {data,error}=await supabase.from('profiles').select('id,full_name,email,created_at').order('created_at',{ascending:false});
+ if(error){
+  list.innerHTML='<span class="file-client-empty">Erro ao carregar clientes: '+escapeHtml(error.message)+'</span>';
+  console.error('Centro de Ficheiros — consulta de clientes:',error);
+  return;
+ }
+ profiles=data||[];
+ const clients=fileCustomerProfiles();
  select.innerHTML='<option value="">Seleciona um cliente</option>'+clients.map(profile=>'<option value="'+escapeHtml(profile.id)+'">'+escapeHtml(profile.full_name||profile.email||'Cliente')+' — '+escapeHtml(profile.email||'')+'</option>').join('');
  const selected=clients.some(profile=>String(profile.id)===String(previous))?previous:(clients[0]?.id||'');
  select.value=selected;
@@ -2384,7 +2389,7 @@ async function renderFileClientPicker(){
  list.innerHTML=clients.map(profile=>{
   const name=profile.full_name||profile.email||'Cliente';
   const email=profile.email||'';
-  const initials=String(name).trim().split(/\s+/).slice(0,2).map(part=>part[0]||'').join('').toLocaleUpperCase('pt-PT');
+  const initials=String(name).trim().split(/\\s+/).slice(0,2).map(part=>part[0]||'').join('').toLocaleUpperCase('pt-PT');
   const active=String(profile.id)===String(selected);
   return '<button type="button" class="file-client-choice '+(active?'active':'')+'" data-file-client-choice="'+escapeHtml(profile.id)+'" aria-pressed="'+String(active)+'"><span class="file-client-avatar">'+escapeHtml(initials||'C')+'</span><span class="file-client-copy"><b>'+escapeHtml(name)+'</b><small>'+escapeHtml(email)+'</small></span></button>';
  }).join('');
