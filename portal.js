@@ -129,6 +129,7 @@ async function loadFiles(){
   }
  }
  for(const root of roots)await walk(root,root);
+ fileFolders=[...new Map(fileFolders.map(folder=>[folder.path,folder])).values()];
  if(currentFileFolder&&!fileFolders.some(folder=>folder.path===currentFileFolder)){
   const clientId=isAdmin?($('fileClientSelect')?.value||''):user.id;
   currentFileFolder=clientId||'';
