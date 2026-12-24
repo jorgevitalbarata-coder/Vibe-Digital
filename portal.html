@@ -308,6 +308,10 @@ html[data-theme="dark"] .theme-choice[aria-pressed="true"]{background:#203b5a}
    <div><b>Adicionar ficheiros</b><small>Seleciona um ou vários ficheiros. Cada ficheiro pode ter até 50 MB.</small></div>
    <div class="file-tools"><select id="fileClientSelect" class="admin-only"><option value="">Seleciona um cliente</option></select><input id="fileInput" type="file" multiple accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime,video/x-m4v,.pdf,.txt,.zip,.docx,.xlsx"><button class="primary small" id="uploadFileBtn" type="button"><i data-lucide="upload"></i> Enviar ficheiros</button></div>
    <p class="hint">Os ficheiros continuam privados e associados à conta do cliente. Os materiais entregues em projetos também aparecem aqui.</p>
+   <div class="file-folder-tools">
+    <div class="file-folder-heading"><b>Pastas</b><small id="fileFolderBreadcrumb">Raiz</small></div>
+    <div class="file-folder-actions"><button class="action" id="fileFolderBack" type="button" disabled><i data-lucide="arrow-left"></i> Voltar</button><button class="action" id="fileFolderCreate" type="button"><i data-lucide="folder-plus"></i> Nova pasta</button></div>
+   </div>
    <div class="status" id="fileCenterStatus" aria-live="polite"></div>
   </div>
   <div class="toolbar file-center-toolbar">
