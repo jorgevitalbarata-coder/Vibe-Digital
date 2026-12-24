@@ -1511,10 +1511,10 @@ loadData=async function(){
  if(dataRefreshInProgress){dataRefreshQueued=true;return}
  dataRefreshInProgress=true;
  try{
-  if(adminActionsAllowed())await refreshOverdueMonthlyPlans();
-  const clientMode=isClientUI(),target=activeClientId();
   const clientProfilesPromise=isAdmin?supabase.from('profiles').select('id,full_name,email,created_at').order('created_at',{ascending:false}):Promise.resolve({data:[]});
   clientProfilesPromise.then(result=>{if(!result.error&&isAdmin){profiles=result.data||[];try{sessionStorage.setItem('vibeFileClients:'+user.id,JSON.stringify(profiles))}catch{};renderFileClientPicker()}}).catch(error=>console.warn('Atualização dos clientes:',error));
+  if(adminActionsAllowed())refreshOverdueMonthlyPlans().catch(error=>console.warn('Atualização de planos:',error));
+  const clientMode=isClientUI(),target=activeClientId();
   const [p,q,req,pr,act,pn,planReq,chats,favorites,timeline,subscriptions,responses,payments,logs,portfolioResult,financeResult]=await Promise.all([
    supabase.from('projects').select('*').order('created_at',{ascending:false}),
    supabase.from('content_posts').select('*').order('created_at',{ascending:false}),
