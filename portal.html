@@ -257,6 +257,87 @@ html[data-theme="dark"] .theme-choice[aria-pressed="true"]{background:#203b5a}
 
 .file-center-panel{display:grid;gap:18px}.file-center-upload{margin:0;padding:16px;border:1px solid var(--line);border-radius:14px;background:var(--pale)}.file-center-toolbar-top{display:grid;gap:12px}.file-center-toolbar-top .file-tools{display:flex;align-items:center;gap:9px;flex-wrap:wrap}.file-center-toolbar-top .file-tools input[type=file]{min-width:190px;max-width:330px;background:#fff}.file-center-breadcrumb{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:11px;font-weight:700}.file-center-section{display:grid;gap:10px}.file-center-section-head{display:flex;align-items:center;justify-content:space-between;gap:10px}.file-center-section-head h4{margin:0;color:var(--navy);font:800 13px Manrope}.file-center-section-head small{color:var(--muted);font-size:10px}.file-center-grid.empty{padding:18px;border:1px dashed var(--line);border-radius:12px;color:var(--muted);font-size:12px}.file-skeleton{height:128px;border-radius:12px;background:linear-gradient(90deg,#edf2f8 25%,#f7f9fc 38%,#edf2f8 62%);background-size:400% 100%;animation:filePulse 1.4s ease infinite}@keyframes filePulse{0%{background-position:100% 50%}100%{background-position:0 50%}}.file-folder-card{cursor:pointer}.file-folder-count{font-size:10px;color:var(--muted)}.file-context-menu{position:fixed;z-index:99999;min-width:180px;padding:6px;background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 12px 32px #0f233c22}.file-context-menu button{display:block;width:100%;padding:10px 12px;text-align:left;border:0;border-radius:7px;background:transparent;color:var(--ink);font:600 12px Manrope}.file-context-menu button:hover{background:var(--pale)}.file-context-menu button.danger{color:#b42318}@media(max-width:600px){.file-center-toolbar-top .file-tools{align-items:stretch}.file-center-toolbar-top .file-tools>*{width:100%;max-width:none}.file-center-breadcrumb{flex-wrap:wrap}.file-center-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .file-error-state{grid-column:1/-1;padding:18px;border:1px solid #f1caca;border-radius:12px;background:#fff8f8;color:#8f2727;font-size:12px}.file-error-state p{margin:8px 0 12px;color:#7c5151;font-size:11px}.file-error-state button{border-color:#e4baba}
+
+/* VIBE DIGITAL · SISTEMA VISUAL DO ESPAÇO DE TRABALHO */
+:root{--royal:#1A6BFF;--deep:#0A1B4D;--page:#F4F6FB;--surface:#fff;--line:#E4EAF4;--ink:#14264b;--muted:#71809a;--blue:#1A6BFF;--navy:#0A1B4D;--navy2:#15366f;--pale:#F4F6FB;--radius-card:18px;--radius-control:12px;--shadow-soft:0 12px 34px rgba(10,27,77,.055)}
+body{background:var(--page);color:var(--ink);font-family:'DM Sans',sans-serif}
+button,input,textarea,select{font-family:inherit}
+.auth{background:#fff}.auth-brand{background:radial-gradient(circle at 85% 15%,#286fff 0,#123d91 34%,#0A1B4D 78%);padding:clamp(34px,6vw,82px)}
+.auth-brand:after{color:#ffffff0b}.brand{color:var(--deep)}.auth-card h2{color:var(--deep)}
+.auth-card .eyebrow{color:var(--royal)}.auth-card .primary,.auth-card button.primary{background:var(--royal);border-radius:12px}
+.field input,.field textarea,.field select{border:1px solid var(--line);border-radius:var(--radius-control);background:#fbfcff;padding:13px 14px}
+.field input:focus,.field textarea:focus,.field select:focus{border-color:var(--royal);box-shadow:0 0 0 4px rgba(26,107,255,.09)}
+.topbar{height:76px;background:rgba(255,255,255,.96);border-bottom:1px solid var(--line);box-shadow:0 4px 20px rgba(10,27,77,.035);backdrop-filter:blur(16px)}
+.topbar .brand{font-size:21px}.topbar .brand img{width:39px;height:39px}
+.sidebar{background:#fff;border-right:1px solid var(--line);padding:23px 15px}
+.side-label{font-size:10px;letter-spacing:1.7px;color:#8a97ad;font-weight:900;padding:0 12px 13px}
+.side-link{border-radius:11px;margin:3px 0;padding:11px 12px;font-size:12px;font-weight:700;color:#5d6d87;transition:background .18s,color .18s}
+.side-link:hover{background:#f1f5ff;color:var(--royal)}.side-link.active{background:#edf3ff;color:var(--royal);font-weight:900}
+.side-link.active span{color:var(--royal)}
+.side-help{border:1px solid var(--line);border-radius:15px;background:#f8faff;padding:15px}
+.side-help b{color:var(--deep)}.side-help p{line-height:1.65}
+.vibe-email-link{color:var(--royal);font-weight:800}
+.main{background:var(--page);padding:32px clamp(20px,3vw,42px) 48px}
+.welcome{margin:0 0 25px;align-items:center}.welcome small{font-size:10px;letter-spacing:1.8px;font-weight:900;color:var(--royal)}
+.welcome h1{font:800 clamp(25px,3vw,34px)/1.15 Manrope,sans-serif;color:var(--deep);letter-spacing:-1.1px;margin:8px 0}
+.welcome p{color:var(--muted);font-size:13px;margin:0}.date-pill{border:1px solid var(--line);border-radius:12px;background:#fff;padding:10px 14px;color:#5d6d87;font-size:11px;font-weight:800}
+.panel{background:#fff;border:1px solid var(--line);border-radius:var(--radius-card);padding:22px;box-shadow:var(--shadow-soft);margin-bottom:18px}
+.panel-head{margin-bottom:17px}.panel-head h3{font:800 16px Manrope,sans-serif;color:var(--deep);letter-spacing:-.25px}
+.panel-head small{font-size:9px;letter-spacing:1.3px;color:#91a0b5;font-weight:900}
+.stats{gap:13px}.stat{background:#fff;border:1px solid var(--line);border-radius:16px;padding:17px;box-shadow:0 5px 18px rgba(10,27,77,.025)}
+.stat strong{font:800 27px Manrope;color:var(--deep);font-variant-numeric:tabular-nums}.stat small{color:var(--muted);font-size:10px;font-weight:700}
+.stat-icon{width:40px;height:40px;border-radius:13px;background:#edf3ff;color:var(--royal)}
+.content-grid{gap:18px}.content-grid>.column,.content-grid>div{min-width:0}
+.item,.timeline-event{border-color:#edf0f6;padding:14px 0}
+.item b,.timeline-event b{color:var(--deep)}.item small{color:var(--muted)}
+.primary{background:var(--royal);border-radius:10px;box-shadow:0 6px 15px rgba(26,107,255,.14)}
+.primary:hover{background:#0d59e0}.secondary,.action{border:1px solid var(--line);border-radius:10px;background:#fff;color:#536581}
+.tag{border-radius:999px;font-weight:800}.tag.blue{background:#edf3ff;color:var(--royal)}
+.toolbar{gap:10px}.toolbar input,.toolbar select{border:1px solid var(--line);border-radius:11px;background:#fbfcff;padding:11px 13px}
+.toolbar input:focus,.toolbar select:focus{border-color:var(--royal);outline:0;box-shadow:0 0 0 3px rgba(26,107,255,.08)}
+.empty{border:1px dashed #dce4f0;border-radius:13px;background:#fafbfe;color:#8290a5;padding:20px;text-align:center}
+.table-wrap{border:1px solid var(--line);border-radius:13px;overflow:auto}table{border-collapse:collapse}th{background:#f7f9fd;color:#63738e;font-size:10px;text-transform:uppercase;letter-spacing:.7px}td{font-size:12px;color:#344968}
+.modal,.modal-card{border:1px solid var(--line);border-radius:20px;box-shadow:0 25px 80px rgba(10,27,77,.2)}
+.quick{gap:9px}.quick>*{border:1px solid var(--line);border-radius:12px;background:#fbfcff}
+.notification-item,.chat-client-item{border-color:var(--line);border-radius:12px}
+.mobile-nav{background:#fff;border-top:1px solid var(--line)}
+/* Centro de Ficheiros: barra coesa e hierarquia clara */
+.file-center-panel{gap:18px}.file-center-upload{background:#f8faff;border:1px solid var(--line);border-radius:16px;padding:18px;gap:15px}
+.file-center-toolbar-top{gap:14px}.file-center-toolbar-top .file-tools{display:grid;grid-template-columns:minmax(210px,1.3fr) auto minmax(180px,1fr) auto;gap:9px;align-items:center}
+.file-center-toolbar-top .file-tools>*{min-width:0;height:42px}
+.file-client-select{border:1px solid #cbd9ed!important;border-radius:11px!important;background:#fff!important;padding:0 13px!important;font-weight:700;color:var(--deep)}
+.file-client-picker{display:flex;align-items:center;gap:12px;padding:0 2px}.file-client-picker-title{font-size:10px;letter-spacing:1px;text-transform:uppercase;font-weight:900;color:#6b7b94}.file-client-picker-status{color:var(--muted);font-size:10px}
+.file-center-breadcrumb{display:flex;align-items:center;gap:12px;padding:10px 12px;border:1px solid var(--line);border-radius:11px;background:#fff;color:#60718c}
+.file-center-breadcrumb span{font-size:11px;font-weight:800;color:var(--deep)}
+.file-center-toolbar{display:grid;grid-template-columns:minmax(180px,1fr) 170px 170px auto;align-items:center}
+.file-center-section{padding:17px;border:1px solid var(--line);border-radius:16px;background:#fff;gap:13px}
+.file-center-section-head{padding-bottom:10px;border-bottom:1px solid #edf1f7}
+.file-center-section-head h4{font-size:14px;color:var(--deep)}
+.file-center-section-head small{font-weight:800}
+.file-center-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:13px}
+.file-card{border:1px solid var(--line);border-radius:14px;padding:15px;background:#fff;box-shadow:0 4px 15px rgba(10,27,77,.025);transition:transform .18s,border-color .18s,box-shadow .18s}
+.file-card:hover{transform:translateY(-2px);border-color:#bfd2f7;box-shadow:0 10px 24px rgba(10,27,77,.07)}
+.file-folder-card .file-type-icon{background:#edf3ff;color:var(--royal);border-radius:12px}
+.file-card-name{font-size:12px;color:var(--deep)}.file-card-meta{color:#8491a5}
+.file-count-label{font-size:10px;font-weight:800;color:#71809a}
+.file-center-stats .stat{padding:15px}.file-center-stats .stat strong{font-size:24px}
+.file-center-grid.empty{background:#fafbfe;border:1px dashed #dce4f0;padding:22px}
+.file-context-menu{border:1px solid var(--line);border-radius:13px;box-shadow:0 18px 45px rgba(10,27,77,.16)}
+.file-context-menu button{border-radius:8px}.file-context-menu button:hover{background:#edf3ff;color:var(--royal)}
+/* Universo Vibe: formulário editorial e dropzone */
+#portfolioUploadForm{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 16px}
+#portfolioUploadForm .field{min-width:0}
+#portfolioUploadForm .field:nth-child(3),#portfolioUploadForm .field:nth-child(4),#portfolioUploadForm .field:nth-child(5){grid-column:1/-1}
+#portfolioImage{padding:18px;border:1px dashed #a9c5f5;background:#f7faff;border-radius:14px;min-height:76px}
+#portfolioPublishBtn,#portfolioStatus{grid-column:1/-1;justify-self:start}
+#portfolioPublishBtn{min-height:42px;padding:0 18px}
+#view-clients .crm-summary .stat{border-radius:15px}
+#view-clients .crm-toolbar{margin:15px 0}
+#view-clients #allClients{margin-top:14px}
+@media(max-width:1050px){.file-center-toolbar-top .file-tools{grid-template-columns:1fr 1fr}.file-center-toolbar{grid-template-columns:1fr 1fr}.file-count-label{grid-column:1/-1}}
+@media(max-width:760px){.main{padding:23px 15px 36px}.panel{padding:17px}.welcome{align-items:flex-start;gap:12px}.date-pill{white-space:nowrap}.file-center-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.auth{grid-template-columns:1fr}.auth-brand{min-height:240px;padding:25px}.auth-brand:after{font-size:230px;bottom:-75px}.auth-side{padding:28px 20px}.topbar{height:66px}.topbar .user-meta{display:none}.main{padding:18px 12px 30px}.welcome{display:block}.date-pill{display:inline-flex;margin-top:12px}.file-center-toolbar-top .file-tools,.file-center-toolbar{grid-template-columns:1fr}.file-center-toolbar-top .file-tools>*{width:100%}.file-center-grid{grid-template-columns:1fr}.file-client-picker{align-items:flex-start;flex-direction:column;gap:4px}#portfolioUploadForm{grid-template-columns:1fr}#portfolioUploadForm .field{grid-column:1/-1}.crm-summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
 </style></head>
 <body>
 <section class="auth" id="authView"><div class="auth-brand"><a class="brand" href="index.html"><img src="assets/vibe-mark.png" alt=""><span>vibe<span>digital</span>.</span></a><div class="brand-copy"><small>VIBE DIGITAL / ESPAÇO DE TRABALHO</small><h1>As boas ideias<br>também precisam<br>de <span style="color:#55d4f5">um lugar.</span></h1><p>Um espaço simples para acompanhar projetos, organizar conteúdos e manter tudo em sintonia.</p></div><div class="brand-foot">© Vibe Digital · Espaço de Trabalho</div></div><div class="auth-side"><div class="auth-card"><div class="eyebrow">Área reservada</div><h2 id="authTitle">Bem-vindo.</h2><p class="sub">Entra na tua conta para acompanhares o teu trabalho com a Vibe Digital.</p><div class="tabs"><button class="active" id="loginTab">Iniciar sessão</button><button id="signupTab">Criar conta</button></div><form id="authForm"><div class="field hidden" id="nameField"><label for="fullName">Nome</label><input id="fullName" autocomplete="name" placeholder="O teu nome"></div><div class="field"><label for="authEmail"><i data-lucide="mail"></i> Email</label><input id="authEmail" type="email" autocomplete="email" required placeholder="nome@email.com"></div><div class="field"><label for="authPassword"><i data-lucide="lock-keyhole"></i> Palavra-passe</label><div class="password-wrap"><input id="authPassword" type="password" autocomplete="current-password" minlength="8" required placeholder="Mínimo de 8 caracteres"><button class="toggle-password" type="button" id="togglePassword" aria-label="Mostrar palavra-passe" aria-pressed="false" title="Mostrar palavra-passe"><i data-lucide="eye"></i></button></div></div><button class="primary" id="authSubmit">Entrar na minha área <i data-lucide="arrow-up-right"></i></button></form><div class="auth-divider"><span>ou</span></div><button class="google-btn" id="googleSignIn" type="button"><span class="google-g">G</span>Continuar com Google</button><div class="auth-links" id="forgotLinkWrap"><button class="text-link" type="button" id="forgotPassword">Esqueceu a palavra-passe?</button></div><form id="resetPasswordForm" class="hidden"><div class="field"><label for="newPassword">Nova palavra-passe</label><input id="newPassword" type="password" minlength="8" required autocomplete="new-password" placeholder="Mínimo de 8 caracteres"></div><div class="field"><label for="confirmNewPassword">Confirmar palavra-passe</label><input id="confirmNewPassword" type="password" minlength="8" required autocomplete="new-password" placeholder="Repete a nova palavra-passe"></div><button class="primary" type="submit">Guardar nova palavra-passe</button><button class="text-link" type="button" id="backToLogin">Voltar ao início de sessão</button></form><div class="status" id="authStatus" aria-live="polite"></div><p class="hint">O acesso é pessoal. Os clientes só podem consultar os seus próprios projetos e conteúdos.</p><p class="hint"><a href="privacidade.html" target="_blank" rel="noopener">Privacidade e Cookies</a> · <a href="termos.html" target="_blank" rel="noopener">Termos e Condições</a></p></div></div></section>
