@@ -8,7 +8,7 @@ const $=id=>document.getElementById(id);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const date=v=>v?new Date(String(v).length===10?v+'T12:00:00':v).toLocaleDateString('pt-PT'):'—';
 const defaults=[['perfil','Confirma os teus dados','Revê o nome, o email e os contactos associados à tua conta.',10],['marca','Partilha a identidade da marca','Disponibiliza o logótipo, as cores e algumas referências da marca.',20],['briefing','Define os objetivos','Explica o público, os serviços e os resultados que pretendes alcançar.',30],['materiais','Disponibiliza materiais','Coloca os ficheiros essenciais no Centro de Ficheiros.',40],['arranque','Confirma o plano de trabalho','Revê o âmbito do projeto e os próximos passos com a Vibe Digital.',50]];
-let started=false,loading=false,queued=false,historyTerm='',historyType='',templateTerm='',templateCategory='',helpTerm='',historyClient='',editingHelp=null,editingTemplate=null;
+let started=false,loading=false,queued=false,historyTerm='',historyType='',templateTerm='',templateCategory='',helpTerm='',historyClient='',goalSearch='',goalFilter='all',editingGoal=null,editingHelp=null,editingTemplate=null;
 const data={tasks:[],onboard:[],templates:[],goals:[],rules:[],codes:[],referrals:[],articles:[],notifications:[],history:[],errors:{}};
 function addStyles(){
  if($('vibeNewFeaturesCSS'))return;
@@ -179,16 +179,48 @@ function editTemplate(id){if(!isAdmin())return;const t=data.templates.find(x=>x.
 async function changeTemplate(id){if(!isAdmin())return;const t=data.templates.find(x=>x.id===id);if(!t)return;const next=!t.is_published;const {error}=await db().from('content_templates').update({is_published:next,updated_at:new Date().toISOString()}).eq('id',id);if(error){alert(error.message);return}await activity(null,(next?'Modelo publicado: ':'Modelo ocultado: ')+t.title,'template');await load()}
 async function removeTemplate(id){if(!isAdmin()||!confirm('Eliminar este modelo?'))return;const t=data.templates.find(x=>x.id===id);const {error}=await db().from('content_templates').delete().eq('id',id);if(error){alert(error.message);return}await activity(null,'Modelo eliminado: '+(t?.title||'Modelo'),'template');await load()}
 function download(name,content){const u=URL.createObjectURL(new Blob([content],{type:'text/plain;charset=utf-8'})),a=document.createElement('a');a.href=u;a.download=name.replace(/[\\/:*?"<>|]+/g,'-');document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(u)}
+function goalStatus(g){
+ const current=Number(g.current_value)||0,target=Number(g.target_value)||0;
+ if(target>0&&current>=target)return 'Concluído';
+ if(g.is_active===false)return 'Pausado';
+ const now=new Date(),today=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0')+'-'+String(now.getDate()).padStart(2,'0');
+ if(g.period_start&&g.period_start>today)return 'Planeado';
+ if(g.period_end&&g.period_end<today)return 'Atrasado';
+ return 'Em curso';
+}
+function addGoalStyles(){
+ if($('vibeGoalCSS'))return;
+ const s=document.createElement('style');s.id='vibeGoalCSS';
+ s.textContent='.vibe-goal-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:14px 0 18px}.vibe-goal-stat{border:1px solid var(--line);border-radius:12px;padding:13px;background:linear-gradient(145deg,#fff,#f8fbff);min-width:0}.vibe-goal-stat small{display:block;color:var(--muted);font-size:10px}.vibe-goal-stat b{display:block;color:var(--navy);font:800 22px Manrope;margin-top:5px}.vibe-goal-list{display:grid;gap:12px;margin-top:12px}.vibe-goal-card{border:1px solid var(--line);background:#fff;border-radius:13px;padding:15px;min-width:0}.vibe-goal-top{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}.vibe-goal-top b{font-size:13px;color:var(--navy);overflow-wrap:anywhere}.vibe-goal-state{font-size:9px;font-weight:900;border-radius:99px;background:#edf6ff;color:var(--blue);padding:6px 9px;white-space:nowrap}.vibe-goal-state.late{background:#fff3e8;color:#ad6411}.vibe-goal-state.done{background:#eaf8f1;color:#168467}.vibe-goal-state.paused{background:#f1f3f6;color:#718198}.vibe-goal-meta{display:block;color:var(--muted);font-size:10px;line-height:1.55;margin-top:6px}.vibe-goal-progress{height:9px;background:var(--pale);border-radius:99px;overflow:hidden;margin:11px 0 5px}.vibe-goal-progress span{display:block;height:100%;background:linear-gradient(90deg,var(--blue),#00a9ed);border-radius:inherit}.vibe-goal-percent{font-size:10px;font-weight:800;color:var(--blue)}.vibe-goal-description{color:var(--muted);font-size:11px;line-height:1.55;margin:7px 0}.vibe-goal-update{display:flex;gap:8px;align-items:end;flex-wrap:wrap;margin-top:12px}.vibe-goal-update label{display:grid;gap:5px;color:var(--muted);font-size:10px;font-weight:800}.vibe-goal-update input{width:140px;max-width:100%;border:1px solid var(--line);border-radius:8px;padding:8px 10px;color:var(--ink);font:inherit;font-size:11px}.vibe-goal-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}.vibe-goal-form-head{grid-column:1/-1;color:var(--navy);font-size:12px;font-weight:900}.vibe-goal-toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:12px 0}.vibe-goal-toolbar input,.vibe-goal-toolbar select{flex:1;min-width:150px;border:1px solid var(--line);border-radius:9px;background:#fff;color:var(--ink);padding:10px;font:inherit;font-size:11px}@media(max-width:700px){.vibe-goal-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.vibe-goal-top{align-items:flex-start}.vibe-goal-update input{width:100%}}';
+ document.head.appendChild(s);
+}
+function applyGoalFilters(){
+ const term=($('vGoalSearch')?.value??goalSearch).trim().toLowerCase(),state=$('vGoalFilter')?.value??goalFilter;
+ let visible=0;
+ document.querySelectorAll('#vibeGoalsPanel [data-goal-card]').forEach(card=>{
+  const matchState=state==='all'||card.dataset.goalState===state,matchText=card.textContent.toLowerCase().includes(term);
+  card.hidden=!(matchState&&matchText);if(!card.hidden)visible++;
+ });
+ const count=$('vGoalCount');if(count)count.textContent=visible+' de '+data.goals.length+' objetivo(s)';
+ const empty=$('vGoalNoResults');if(empty)empty.hidden=visible!==0;
+}
 function renderGoals(){
  if(!isAdmin())return;
- const items=data.goals.map(g=>{const pc=Math.min(100,Math.round(Number(g.current_value)/Number(g.target_value)*100));return '<div class="vibe-extra-row"><div class="vibe-extra-main"><b>'+esc(g.title)+'</b><small>'+esc(g.description)+' · '+esc(g.current_value)+' / '+esc(g.target_value)+' '+esc(g.unit)+' · '+(g.period_end?'Até '+date(g.period_end):'Sem data limite')+'</small><div class="vibe-extra-progress"><span style="width:'+pc+'%"></span></div></div><div class="vibe-extra-actions"><button class="action" data-goal-add="'+esc(g.id)+'">+1</button><button class="action" data-goal-edit="'+esc(g.id)+'">Editar valores</button><button class="action" data-goal-delete="'+esc(g.id)+'">Eliminar</button></div></div>'}).join('');
- const body=featureError('business_goals')+'<form id="vGoalForm" class="vibe-extra-form"><div class="field"><label for="vGoalTitle">Objetivo</label><input id="vGoalTitle" required maxlength="160"></div><div class="field"><label for="vGoalTarget">Meta</label><input id="vGoalTarget" type="number" step="0.01" min="0.01" required></div><div class="field"><label for="vGoalCurrent">Valor atual</label><input id="vGoalCurrent" type="number" step="0.01" min="0" value="0" required></div><div class="field"><label for="vGoalUnit">Unidade</label><input id="vGoalUnit" maxlength="30" value="unidades"></div><div class="field"><label for="vGoalStart">Início</label><input id="vGoalStart" type="date"></div><div class="field"><label for="vGoalEnd">Fim</label><input id="vGoalEnd" type="date"></div><div class="field full"><label for="vGoalDescription">Descrição</label><textarea id="vGoalDescription" maxlength="1000"></textarea></div><button class="primary small" type="submit">Criar objetivo</button><span id="vGoalStatus" class="vibe-extra-status"></span></form><div class="vibe-extra-list">'+(items||'<div class="vibe-extra-empty">Ainda não existem objetivos definidos.</div>')+'</div>';
- panel('view-statistics','vibeGoalsPanel','Objetivos e metas','ACOMPANHAMENTO INTERNO DA VIBE DIGITAL',body);
+ addGoalStyles();
+ const editing=editingGoal?data.goals.find(g=>g.id===editingGoal):null;
+ const states=['all','Em curso','Planeado','Atrasado','Concluído','Pausado'];
+ const stateOptions=states.map(x=>'<option value="'+esc(x)+'" '+(goalFilter===x?'selected':'')+'>'+(x==='all'?'Todos os estados':esc(x))+'</option>').join('');
+ const active=data.goals.filter(g=>g.is_active!==false),completed=data.goals.filter(g=>goalStatus(g)==='Concluído').length,late=data.goals.filter(g=>goalStatus(g)==='Atrasado').length;
+ const average=active.length?Math.round(active.reduce((sum,g)=>sum+Math.min(100,Math.max(0,(Number(g.current_value)||0)/(Number(g.target_value)||1)*100)),0)/active.length):0;
+ const summary='<div class="vibe-goal-summary"><div class="vibe-goal-stat"><small>Objetivos ativos</small><b>'+active.length+'</b></div><div class="vibe-goal-stat"><small>Concluídos</small><b>'+completed+'</b></div><div class="vibe-goal-stat"><small>Atrasados</small><b>'+late+'</b></div><div class="vibe-goal-stat"><small>Progresso médio</small><b>'+average+'%</b></div></div>';
+ const list=data.goals.map(g=>{
+  const current=Number(g.current_value)||0,target=Number(g.target_value)||0,pct=target>0?current/target*100:0,shown=Math.max(0,Math.round(pct)),state=goalStatus(g),stateClass=state==='Atrasado'?'late':state==='Concluído'?'done':state==='Pausado'?'paused':'';
+  const period=(g.period_start?'Desde '+date(g.period_start):'Sem data de início')+' · '+(g.period_end?'Até '+date(g.period_end):'Sem prazo');
+  return '<article class="vibe-goal-card" data-goal-card data-goal-state="'+esc(state)+'"><div class="vibe-goal-top"><b>'+esc(g.title)+'</b><span class="vibe-goal-state '+stateClass+'">'+state+'</span></div><small class="vibe-goal-meta">'+esc(String(current))+' / '+esc(String(target))+' '+esc(g.unit)+' · '+period+'</small><div class="vibe-goal-progress"><span style="width:'+Math.min(100,Math.max(0,pct))+'%"></span></div><span class="vibe-goal-percent">'+shown+'% da meta'+(pct>100?' · Meta ultrapassada':'')+'</span>'+(g.description?'<p class="vibe-goal-description">'+esc(g.description)+'</p>':'')+'<div class="vibe-goal-update"><label>Valor atual<input type="number" min="0" step="any" value="'+esc(String(current))+'" data-goal-progress="'+esc(g.id)+'"></label><button class="action" type="button" data-goal-save-progress="'+esc(g.id)+'">Guardar progresso</button></div><div class="vibe-goal-actions"><button class="action" type="button" data-goal-edit="'+esc(g.id)+'">Editar objetivo</button><button class="action" type="button" data-goal-toggle="'+esc(g.id)+'">'+(g.is_active===false?'Reativar':'Pausar')+'</button><button class="action" type="button" data-goal-delete="'+esc(g.id)+'">Eliminar</button></div></article>';
+ }).join('');
+ const body=featureError('business_goals')+'<form id="vGoalForm" class="vibe-extra-form"><div class="vibe-goal-form-head">'+(editing?'Editar objetivo':'Criar novo objetivo')+'</div><div class="field"><label for="vGoalTitle">Objetivo</label><input id="vGoalTitle" required maxlength="160" placeholder="Ex.: Aumentar a carteira de clientes" value="'+esc(editing?.title||'')+'"></div><div class="field"><label for="vGoalUnit">Unidade</label><input id="vGoalUnit" maxlength="30" value="'+esc(editing?.unit||'unidades')+'" placeholder="Ex.: clientes, €, publicações"></div><div class="field"><label for="vGoalTarget">Meta a atingir</label><input id="vGoalTarget" type="number" step="any" min="0.01" required value="'+(editing?esc(String(editing.target_value)):'')+'"></div><div class="field"><label for="vGoalCurrent">Valor atual</label><input id="vGoalCurrent" type="number" step="any" min="0" value="'+(editing?esc(String(editing.current_value)):'0')+'" required></div><div class="field"><label for="vGoalStart">Data de início</label><input id="vGoalStart" type="date" value="'+esc(editing?.period_start||'')+'"></div><div class="field"><label for="vGoalEnd">Prazo final</label><input id="vGoalEnd" type="date" value="'+esc(editing?.period_end||'')+'"></div><div class="field"><label for="vGoalActive">Estado</label><select id="vGoalActive"><option value="true" '+(!editing||editing.is_active!==false?'selected':'')+'>Ativo</option><option value="false" '+(editing?.is_active===false?'selected':'')+'>Pausado</option></select></div><div class="field full"><label for="vGoalDescription">Descrição</label><textarea id="vGoalDescription" maxlength="1000" placeholder="Descreve o resultado que pretendes alcançar…">'+esc(editing?.description||'')+'</textarea></div><div class="vibe-extra-actions"><button class="primary small" type="submit">'+(editing?'Guardar alterações':'Criar objetivo')+'</button>'+(editing?'<button class="secondary small" id="vGoalCancel" type="button">Cancelar edição</button>':'')+'</div><span id="vGoalStatus" class="vibe-extra-status"></span></form>'+summary+'<div class="vibe-goal-toolbar"><input id="vGoalSearch" type="search" value="'+esc(goalSearch)+'" placeholder="Pesquisar objetivos…"><select id="vGoalFilter">'+stateOptions+'</select><span class="vibe-extra-note" id="vGoalCount">'+data.goals.length+' objetivo(s)</span></div><div class="vibe-goal-list">'+(list||'<div class="vibe-extra-empty">Ainda não existem objetivos definidos. Cria o primeiro acima.</div>')+'</div><div class="vibe-extra-empty" id="vGoalNoResults" hidden>Não existem objetivos para os filtros selecionados.</div>';
+ panel('view-statistics','vibeGoalsPanel','Objetivos e metas','ACOMPANHAMENTO INTERNO DA VIBE DIGITAL',body);applyGoalFilters();
 }
-async function saveGoal(e){e.preventDefault();if(!isAdmin())return;const p={title:$('vGoalTitle').value.trim(),target_value:Number($('vGoalTarget').value),current_value:Number($('vGoalCurrent').value),unit:$('vGoalUnit').value.trim()||'unidades',period_start:$('vGoalStart').value||null,period_end:$('vGoalEnd').value||null,description:$('vGoalDescription').value.trim(),created_by:me().id};const {error}=await db().from('business_goals').insert(p);if(error){say('vGoalStatus',error.message);return}e.currentTarget.reset();await load();say('vGoalStatus','Objetivo criado.')}
-async function updateGoal(id,patch){if(!isAdmin())return;const {error}=await db().from('business_goals').update({...patch,updated_at:new Date().toISOString()}).eq('id',id);if(error)alert(error.message);else await load()}
-async function editGoal(id){const g=data.goals.find(x=>x.id===id),v=prompt('Valor atual:',String(g.current_value));if(v===null)return;const t=prompt('Meta:',String(g.target_value));if(t===null)return;const n=Number(v),m=Number(t);if(!Number.isFinite(n)||n<0||!Number.isFinite(m)||m<=0){alert('Valores inválidos.');return}await updateGoal(id,{current_value:n,target_value:m})}
-async function deleteGoal(id){if(!isAdmin()||!confirm('Eliminar este objetivo?'))return;const {error}=await db().from('business_goals').delete().eq('id',id);if(error)alert(error.message);else await load()}
 function renderRules(){
  if(!isAdmin())return;
  const body=featureError('automation_rules')+'<p class="vibe-extra-note">As regras são executadas na base de dados, sem APIs externas. Os clientes recebem avisos quando um projeto muda de estado, um conteúdo é publicado ou uma tarefa associada ao cliente é concluída.</p><div class="vibe-extra-list">'+data.rules.map(r=>'<div class="vibe-extra-row"><div class="vibe-extra-main"><b>'+esc(r.title)+'</b><small>'+esc(r.event_type)+'</small><p>'+esc(r.message_template)+'</p></div><div class="vibe-extra-actions"><label class="vibe-extra-note"><input type="checkbox" data-rule-toggle="'+esc(r.id)+'" '+(r.is_enabled?'checked':'')+'> Ativa</label><button class="action" data-rule-edit="'+esc(r.id)+'">Editar</button></div></div>').join('')+'</div>';
@@ -255,6 +287,7 @@ document.addEventListener('input',e=>{
  if(t.id==='vHistorySearch'){historyTerm=t.value;applyHistoryFilters()}
  if(t.id==='vTemplateSearch'){templateTerm=t.value;applyTemplateFilters()}
  if(t.id==='vHelpSearch'){helpTerm=t.value;document.querySelectorAll('#vHelpArticles .vibe-extra-article').forEach(n=>n.hidden=!n.textContent.toLowerCase().includes(helpTerm.toLowerCase()))}
+ if(t.id==='vGoalSearch'){goalSearch=t.value;applyGoalFilters()}
 });
 document.addEventListener('change',e=>{
  const t=e.target;
@@ -266,6 +299,7 @@ document.addEventListener('change',e=>{
  if(t.id==='vHistoryClient'){historyClient=t.value;renderHistory()}
  if(t.id==='vHistoryType'){historyType=t.value;applyHistoryFilters()}
  if(t.id==='vTemplateCategoryFilter'){templateCategory=t.value;applyTemplateFilters()}
+ if(t.id==='vGoalFilter'){goalFilter=t.value;applyGoalFilters()}
 });
 document.addEventListener('click',async e=>{
  const b=e.target.closest('button');if(!b)return;
@@ -279,9 +313,11 @@ document.addEventListener('click',async e=>{
  if(b.id==='vTemplateCancel'){editingTemplate=null;$('vTemplateForm')?.reset();b.hidden=true}
  if(b.dataset.ttoggle)changeTemplate(b.dataset.ttoggle);
  if(b.dataset.tdelete)removeTemplate(b.dataset.tdelete);
- if(b.dataset.goalAdd){const g=data.goals.find(x=>x.id===b.dataset.goalAdd);updateGoal(g.id,{current_value:Number(g.current_value)+1})}
+ if(b.dataset.goalSaveProgress)saveGoalProgress(b.dataset.goalSaveProgress);
  if(b.dataset.goalEdit)editGoal(b.dataset.goalEdit);
+ if(b.dataset.goalToggle)toggleGoal(b.dataset.goalToggle);
  if(b.dataset.goalDelete)deleteGoal(b.dataset.goalDelete);
+ if(b.id==='vGoalCancel')cancelGoalEdit();
  if(b.dataset.ruleEdit){const r=data.rules.find(x=>x.id===b.dataset.ruleEdit),title=prompt('Nome da regra:',r.title);if(title!==null){const message=prompt('Mensagem (podes usar {title} e {status}):',r.message_template);if(message!==null)setRule(r.id,{title:title.trim(),message_template:message.trim()})}}
  if(b.dataset.refCopyAdmin){const code=data.codes.find(x=>x.client_id===b.dataset.refCopyAdmin);if(code){try{await navigator.clipboard.writeText(location.origin+'/?ref='+encodeURIComponent(code.code)+'#contacto');b.textContent='Copiada'}catch{alert('Não foi possível copiar a ligação.')}}}
  if(b.id==='vCopyCode'||b.dataset.refCopy){const c=data.codes.find(x=>x.client_id===clientId());try{await navigator.clipboard.writeText(location.origin+'/?ref='+encodeURIComponent(c.code)+'#contacto');b.textContent='Ligação copiada'}catch{alert('Não foi possível copiar a ligação.')}}
@@ -295,10 +331,43 @@ async function setRule(id,patch){if(!isAdmin())return;const {error}=await db().f
 async function markNotification(id){if(isAdmin()||preview())return;const {error}=await db().from('client_notifications').update({is_read:true}).eq('id',id).eq('client_id',clientId());if(error)alert(error.message);else await load()}
 async function removeTemplate(id){if(!isAdmin()||!confirm('Eliminar este modelo?'))return;const {error}=await db().from('content_templates').delete().eq('id',id);if(error)alert(error.message);else await load()}
 async function changeTemplate(id){if(!isAdmin())return;const t=data.templates.find(x=>x.id===id);const {error}=await db().from('content_templates').update({is_published:!t.is_published,updated_at:new Date().toISOString()}).eq('id',id);if(error)alert(error.message);else await load()}
-async function saveGoal(e){e.preventDefault();if(!isAdmin())return;const p={title:$('vGoalTitle').value.trim(),target_value:Number($('vGoalTarget').value),current_value:Number($('vGoalCurrent').value),unit:$('vGoalUnit').value.trim()||'unidades',period_start:$('vGoalStart').value||null,period_end:$('vGoalEnd').value||null,description:$('vGoalDescription').value.trim(),created_by:me().id};const {error}=await db().from('business_goals').insert(p);if(error){say('vGoalStatus',error.message);return}e.currentTarget.reset();await load();say('vGoalStatus','Objetivo criado.')}
-async function updateGoal(id,patch){if(!isAdmin())return;const {error}=await db().from('business_goals').update({...patch,updated_at:new Date().toISOString()}).eq('id',id);if(error)alert(error.message);else await load()}
-async function editGoal(id){const g=data.goals.find(x=>x.id===id),value=prompt('Valor atual:',String(g.current_value));if(value===null)return;const target=prompt('Meta:',String(g.target_value));if(target===null)return;const v=Number(value),t=Number(target);if(!Number.isFinite(v)||v<0||!Number.isFinite(t)||t<=0){alert('Valores inválidos.');return}await updateGoal(id,{current_value:v,target_value:t})}
-async function deleteGoal(id){if(!isAdmin()||!confirm('Eliminar este objetivo?'))return;const {error}=await db().from('business_goals').delete().eq('id',id);if(error)alert(error.message);else await load()}
+async function saveGoal(e){
+ e.preventDefault();if(!isAdmin())return;
+ const title=$('vGoalTitle').value.trim(),target=Number($('vGoalTarget').value),current=Number($('vGoalCurrent').value),start=$('vGoalStart').value||null,end=$('vGoalEnd').value||null;
+ if(!title||!Number.isFinite(target)||target<=0||!Number.isFinite(current)||current<0){say('vGoalStatus','Confirma o nome e os valores da meta.');return}
+ if(start&&end&&end<start){say('vGoalStatus','O prazo final não pode ser anterior à data de início.');return}
+ const wasEditing=Boolean(editingGoal),p={title,target_value:target,current_value:current,unit:$('vGoalUnit').value.trim()||'unidades',period_start:start,period_end:end,description:$('vGoalDescription').value.trim(),is_active:$('vGoalActive').value==='true',updated_at:new Date().toISOString()};
+ const q=wasEditing?db().from('business_goals').update(p).eq('id',editingGoal):db().from('business_goals').insert({...p,created_by:me().id});
+ const {error}=await q;if(error){say('vGoalStatus',error.message);return}
+ const message=(wasEditing?'Objetivo atualizado: ':'Objetivo criado: ')+title;editingGoal=null;await activity(null,message,'business_goal');await load();say('vGoalStatus',wasEditing?'Alterações guardadas.':'Objetivo criado.');
+}
+async function updateGoal(id,patch,message){
+ if(!isAdmin())return;
+ const {error}=await db().from('business_goals').update({...patch,updated_at:new Date().toISOString()}).eq('id',id);
+ if(error){say('vGoalStatus',error.message);return false}
+ if(message)await activity(null,message,'business_goal');await load();return true;
+}
+function editGoal(id){
+ if(!isAdmin())return;const g=data.goals.find(x=>x.id===id);if(!g)return;
+ editingGoal=id;renderGoals();$('vGoalTitle')?.focus();$('vibeGoalsPanel')?.scrollIntoView({behavior:'smooth',block:'start'});
+}
+async function saveGoalProgress(id){
+ if(!isAdmin())return;const g=data.goals.find(x=>x.id===id),input=document.querySelector('[data-goal-progress="'+id+'"]');
+ if(!g||!input)return;const value=Number(input.value);
+ if(!Number.isFinite(value)||value<0){alert('Introduz um valor igual ou superior a zero.');return}
+ await updateGoal(id,{current_value:value},'Progresso atualizado: '+g.title+' ('+value+' '+g.unit+').');
+}
+async function toggleGoal(id){
+ if(!isAdmin())return;const g=data.goals.find(x=>x.id===id);if(!g)return;
+ const active=g.is_active===false;await updateGoal(id,{is_active:active},(active?'Objetivo reativado: ':'Objetivo pausado: ')+g.title);
+}
+function cancelGoalEdit(){editingGoal=null;renderGoals()}
+async function deleteGoal(id){
+ if(!isAdmin()||!confirm('Eliminar este objetivo? Esta ação não pode ser anulada.'))return;
+ const g=data.goals.find(x=>x.id===id),{error}=await db().from('business_goals').delete().eq('id',id);
+ if(error){alert(error.message);return}
+ await activity(null,'Objetivo eliminado: '+(g?.title||'Objetivo'),'business_goal');editingGoal=null;await load();
+}
 async function makeCodeAndRender(){await makeCode();await load()}
 function startVibeFeatures(){
  if(!db()||!me())return;
