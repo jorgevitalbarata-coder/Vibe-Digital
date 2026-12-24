@@ -2,7 +2,7 @@
 'use strict';
 const BUCKET='vibe-client-files';
 const $=id=>document.getElementById(id);
-let supabase=null,user=null,isAdmin=false,projects=[],posts=[],portfolioItems=[],profiles=[],requests=[],projectRequests=[],activity=[],activityExpanded=false,files=[],projectNotifications=[],clientPlanRequests=[],chatMessages=[],chatFavorites=[],activeChatClientId=null,chatHoldTimer=null,mode='login';
+let supabase=null,user=null,isAdmin=false,projects=[],posts=[],portfolioItems=[],profiles=[],requests=[],projectRequests=[],activity=[],activityExpanded=false,files=[],projectNotifications=[],clientPlanRequests=[],chatMessages=[],chatFavorites=[],crmOpportunities=[],crmInteractions=[],activeChatClientId=null,chatHoldTimer=null,mode='login';
 let realtimeChannel=null,refreshInterval=null,liveRefreshTimeout=null,dataRefreshInProgress=false,dataRefreshQueued=false,visibilityRefreshBound=false;
 const THEME_KEY='vibeDigitalTheme';
 function applyPortalTheme(theme){
@@ -81,7 +81,7 @@ async function loadData(){
  if(dataRefreshInProgress){dataRefreshQueued=true;return}
  dataRefreshInProgress=true;
  try{
-  const [p,q,cl,req,pr,act,pn,planReq,chats,favorites]=await Promise.all([
+  const [p,q,cl,req,pr,act,pn,planReq,chats,favorites,crmOpp,crmInt]=await Promise.all([
    supabase.from('projects').select('*').order('created_at',{ascending:false}),
    supabase.from('content_posts').select('*').order('created_at',{ascending:false}),
    isAdmin?supabase.from('profiles').select('*').order('created_at',{ascending:false}):Promise.resolve({data:[]}),
@@ -91,10 +91,12 @@ async function loadData(){
    !isAdmin?supabase.from('project_notifications').select('*').order('created_at',{ascending:false}).limit(50):Promise.resolve({data:[]}),
    supabase.from('client_plan_requests').select('*').order('created_at',{ascending:false}),
    supabase.from('chat_messages').select('*').order('created_at',{ascending:true}).limit(1000),
-   supabase.from('chat_favorites').select('*')
+   supabase.from('chat_favorites').select('*'),
+   isAdmin?supabase.from('crm_opportunities').select('*').order('created_at',{ascending:false}):Promise.resolve({data:[]}),
+   isAdmin?supabase.from('crm_interactions').select('*').order('occurred_at',{ascending:false}):Promise.resolve({data:[]})
   ]);
-  for(const [label,result] of [['projetos',p],['conteúdos',q],['clientes',cl],['pedidos de contacto',req],['pedidos de projetos',pr],['atividade',act],['notificações',pn],['pedidos de planos',planReq],['conversas',chats],['favoritos',favorites]])if(result?.error)console.warn('Erro ao carregar '+label,result.error);
-  projects=p.data||[];posts=q.data||[];profiles=cl.data||[];requests=req.data||[];projectRequests=pr.data||[];activity=act.data||[];projectNotifications=pn.data||[];clientPlanRequests=planReq.data||[];chatMessages=chats.data||[];chatFavorites=favorites.data||[];
+  for(const [label,result] of [['projetos',p],['conteúdos',q],['clientes',cl],['pedidos de contacto',req],['pedidos de projetos',pr],['atividade',act],['notificações',pn],['pedidos de planos',planReq],['conversas',chats],['favoritos',favorites],['oportunidades CRM',crmOpp],['interações CRM',crmInt]])if(result?.error)console.warn('Erro ao carregar '+label,result.error);
+  projects=p.data||[];posts=q.data||[];profiles=cl.data||[];requests=req.data||[];projectRequests=pr.data||[];activity=act.data||[];projectNotifications=pn.data||[];clientPlanRequests=planReq.data||[];chatMessages=chats.data||[];chatFavorites=favorites.data||[];crmOpportunities=crmOpp.data||[];crmInteractions=crmInt.data||[];
   await loadFiles();
   renderData();
  }catch(error){
@@ -116,19 +118,126 @@ function findClientProjectRequests(profile){
   .sort((a,b)=>new Date(b.created_at)-new Date(a.created_at));
 }
 function renderClients(){
- const query=$('globalClientSearch')?.value.trim().toLocaleLowerCase('pt-PT')||'';
+ const box=$('allClients');if(!box||!isAdmin)return;
+ const globalQuery=$('globalClientSearch')?.value.trim().toLocaleLowerCase('pt-PT')||'';
+ const localQuery=$('crmClientSearch')?.value.trim().toLocaleLowerCase('pt-PT')||'';
+ const query=[globalQuery,localQuery].filter(Boolean).join(' ');
+ const statusFilter=$('crmClientStatusFilter')?.value||'';
  const accounts=customerProfiles();
- const matches=accounts.filter(c=>[c.full_name,c.email].some(v=>String(v||'').toLocaleLowerCase('pt-PT').includes(query)));
- $('allClients').innerHTML=!accounts.length?'<div class="empty">Ainda não existem contas de cliente. A conta de administração não aparece nesta lista.</div>':!matches.length?'<div class="empty">Não foram encontrados clientes com esse nome ou email.</div>':'<div class="table-wrap"><table><thead><tr><th>Cliente</th><th>Email</th><th>Conta criada</th><th>Pedido de projeto</th><th></th></tr></thead><tbody>'+matches.map(c=>{
-  const clientRequests=findClientProjectRequests(c),latest=clientRequests[0];
-  const requestCell=latest
-   ? '<b>'+escapeHtml(latest.title)+'</b><small style="display:block;color:#91a0b0">'+(latest.request_type==='Subprojeto'?'Subprojeto':'Projeto novo')+' · '+statusTag(latest.decision_status)+(clientRequests.length>1?' · +'+(clientRequests.length-1)+' pedido(s)':'')+'</small>'
-   : '<span class="tag orange">Sem pedido de projeto</span>';
-  return '<tr class="client-row" data-client-row="'+escapeHtml(c.id)+'" title="Faz duplo clique para abrir os formulários de projeto do cliente"><td><b>'+escapeHtml(c.full_name||'Cliente')+'</b></td><td>'+escapeHtml(c.email)+'</td><td>'+new Date(c.created_at).toLocaleDateString('pt-PT')+'</td><td>'+requestCell+'</td><td><button class="action" data-client-detail="'+escapeHtml(c.id)+'" type="button">Ver dados</button></td></tr>';
+ const activeOpps=crmOpportunities.filter(o=>!['Ganho','Perdido'].includes(o.stage));
+ const openValue=activeOpps.reduce((sum,o)=>sum+(Number(o.value)||0),0);
+ const summary=[
+  ['Clientes',accounts.length,'Contas registadas','users'],
+  ['Ativos',accounts.filter(c=>(c.crm_status||'Ativo')==='Ativo').length,'Clientes ativos','user-check'],
+  ['Oportunidades',activeOpps.length,'Em acompanhamento','briefcase-business'],
+  ['Valor em aberto',crmFormatMoney(openValue),'Pipeline comercial','wallet']
+ ];
+ $('crmSummary').innerHTML=summary.map(s=>'<article class="stat"><div class="stat-top"><span>'+s[0]+'</span><span class="stat-icon"><i data-lucide="'+s[3]+'"></i></span></div><strong style="font-size:'+(s[0]==='Valor em aberto'?'20px':'27px')+'">'+s[1]+'</strong><small>'+s[2]+'</small></article>').join('');
+ window.lucide?.createIcons();
+ const matches=accounts.filter(c=>{
+  const hay=[c.full_name,c.email,c.company,c.phone].join(' ').toLocaleLowerCase('pt-PT');
+  return (!query||hay.includes(query))&&(!statusFilter||(c.crm_status||'Ativo')===statusFilter);
+ });
+ box.className=matches.length?'':'empty';
+ box.innerHTML=!accounts.length?'Ainda não existem contas de cliente. Os novos contactos recebidos ficam na secção «Pedidos».':!matches.length?'Não foram encontrados clientes com estes filtros.':'<div class="table-wrap"><table><thead><tr><th>Cliente</th><th>Contacto</th><th>Projetos</th><th>Oportunidades</th><th>Estado</th><th></th></tr></thead><tbody>'+matches.map(c=>{
+  const clientProjects=projects.filter(p=>String(p.client_id)===String(c.id));
+  const clientOpps=crmOpportunities.filter(o=>String(o.client_id)===String(c.id)&&!['Ganho','Perdido'].includes(o.stage));
+  const status=c.crm_status||'Ativo';
+  return '<tr class="client-row"><td><b>'+escapeHtml(c.full_name||'Cliente')+'</b><small style="display:block;color:#91a0b0">'+escapeHtml(c.company||'Conta Vibe Digital')+'</small></td><td>'+escapeHtml(c.email||'—')+'<small style="display:block;color:#91a0b0">'+escapeHtml(c.phone||'Sem telefone')+'</small></td><td>'+clientProjects.length+'</td><td>'+clientOpps.length+'</td><td>'+statusTag(status)+'</td><td><button class="action" data-crm-client="'+escapeHtml(c.id)+'" type="button">Abrir ficha</button></td></tr>';
  }).join('')+'</tbody></table></div>';
- document.querySelectorAll('[data-client-row]').forEach(row=>row.ondblclick=()=>openClientDetails(row.dataset.clientRow));
- document.querySelectorAll('[data-client-detail]').forEach(button=>button.onclick=()=>openClientDetails(button.dataset.clientDetail));
+ box.querySelectorAll('[data-crm-client]').forEach(button=>button.onclick=()=>openCrmClient(button.dataset.crmClient));
+ const search=$('crmClientSearch'),filter=$('crmClientStatusFilter');
+ if(search&&!search.dataset.bound){search.dataset.bound='1';search.addEventListener('input',renderClients)}
+ if(filter&&!filter.dataset.bound){filter.dataset.bound='1';filter.addEventListener('change',renderClients)}
 }
+function crmFormatMoney(value){return new Intl.NumberFormat('pt-PT',{style:'currency',currency:'EUR'}).format(Number(value)||0)}
+function crmLocalDateTime(){
+ const d=new Date(),offset=d.getTimezoneOffset()*60000;
+ return new Date(d.getTime()-offset).toISOString().slice(0,16);
+}
+function openCrmClient(id){
+ const client=profiles.find(p=>String(p.id)===String(id));if(!client||!isAdmin)return;
+ $('crmClientModalTitle').textContent=client.full_name||'Ficha do cliente';
+ const opportunities=crmOpportunities.filter(o=>String(o.client_id)===String(id));
+ const interactions=crmInteractions.filter(i=>String(i.client_id)===String(id));
+ const clientProjects=projects.filter(p=>String(p.client_id)===String(id));
+ const body=$('crmClientModalBody');
+ body.innerHTML=
+ '<form data-crm-form="profile" data-client-id="'+escapeHtml(id)+'"><div class="crm-section"><h4>Dados do cliente</h4><div class="crm-form-grid">'+
+ '<div class="field"><label>Nome</label><input name="full_name" maxlength="160" required value="'+escapeHtml(client.full_name||'')+'"></div>'+
+ '<div class="field"><label>Email da conta</label><input value="'+escapeHtml(client.email||'')+'" disabled></div>'+
+ '<div class="field"><label>Empresa / marca</label><input name="company" maxlength="160" value="'+escapeHtml(client.company||'')+'"></div>'+
+ '<div class="field"><label>Telefone</label><input name="phone" maxlength="40" value="'+escapeHtml(client.phone||'')+'"></div>'+
+ '<div class="field"><label>Morada</label><input name="address" maxlength="300" value="'+escapeHtml(client.address||'')+'"></div>'+
+ '<div class="field"><label>Estado comercial</label><select name="crm_status">'+['Potencial','Ativo','Inativo','Arquivado'].map(s=>'<option'+((client.crm_status||'Ativo')===s?' selected':'')+'>'+s+'</option>').join('')+'</select></div></div>'+
+ '<div class="field"><label>Notas internas</label><textarea name="crm_notes" maxlength="4000" placeholder="Contexto, preferências e informação importante…">'+escapeHtml(client.crm_notes||'')+'</textarea></div>'+
+ '<div class="modal-actions"><button class="primary small" type="submit">Guardar dados</button></div><div class="status" data-crm-status="profile"></div></div></form>'+
+ '<div class="crm-section"><h4>Oportunidades comerciais</h4><form data-crm-form="opportunity" data-client-id="'+escapeHtml(id)+'"><div class="crm-form-grid">'+
+ '<div class="field"><label>Nome da oportunidade</label><input name="title" maxlength="160" required placeholder="Ex.: Novo website"></div>'+
+ '<div class="field"><label>Valor estimado (€)</label><input name="value" type="number" min="0" step="0.01" value="0"></div>'+
+ '<div class="field"><label>Etapa</label><select name="stage"><option>Novo contacto</option><option>Em negociação</option><option>Proposta enviada</option><option>Ganho</option><option>Perdido</option></select></div>'+
+ '<div class="field"><label>Data prevista de conclusão</label><input name="expected_close_date" type="date"></div></div>'+
+ '<div class="field"><label>Notas</label><textarea name="notes" maxlength="2000" placeholder="Detalhes da oportunidade…"></textarea></div><button class="primary small" type="submit">+ Adicionar oportunidade</button><div class="status" data-crm-status="opportunity"></div></form>'+
+ (opportunities.length?opportunities.map(o=>'<div class="crm-entry"><div class="crm-entry-main"><b>'+escapeHtml(o.title)+'</b><small>'+crmFormatMoney(o.value)+' · '+(o.expected_close_date?'Previsão: '+new Date(o.expected_close_date+'T12:00:00').toLocaleDateString('pt-PT'):'Sem data prevista')+'</small>'+(o.notes?'<p>'+escapeHtml(o.notes)+'</p>':'')+'</div><div class="crm-entry-actions"><select data-crm-stage="'+escapeHtml(o.id)+'">'+['Novo contacto','Em negociação','Proposta enviada','Ganho','Perdido'].map(s=>'<option'+(o.stage===s?' selected':'')+'>'+s+'</option>').join('')+'</select><button class="action" type="button" data-crm-delete-opportunity="'+escapeHtml(o.id)+'">Eliminar</button></div></div>').join(''):'<div class="crm-empty">Ainda não existem oportunidades para este cliente.</div>')+'</div>'+
+ '<div class="crm-section"><h4>Histórico de contactos</h4><form data-crm-form="interaction" data-client-id="'+escapeHtml(id)+'"><div class="crm-form-grid">'+
+ '<div class="field"><label>Tipo de contacto</label><select name="interaction_type"><option>Chamada</option><option>Reunião</option><option>Email</option><option>Mensagem</option><option>Outro</option></select></div>'+
+ '<div class="field"><label>Data e hora</label><input name="occurred_at" type="datetime-local" value="'+crmLocalDateTime()+'"></div>'+
+ '<div class="field" style="grid-column:1/-1"><label>Assunto</label><input name="subject" maxlength="160" required placeholder="Ex.: Reunião de apresentação"></div></div>'+
+ '<div class="field"><label>Resumo / notas</label><textarea name="notes" maxlength="3000" placeholder="O que foi falado e próximos passos…"></textarea></div><button class="primary small" type="submit">+ Registar contacto</button><div class="status" data-crm-status="interaction"></div></form>'+
+ (interactions.length?interactions.map(i=>'<div class="crm-entry"><div class="crm-entry-main"><b>'+escapeHtml(i.subject)+'</b><small>'+escapeHtml(i.interaction_type)+' · '+new Date(i.occurred_at).toLocaleString('pt-PT')+'</small>'+(i.notes?'<p>'+escapeHtml(i.notes)+'</p>':'')+'</div><div class="crm-entry-actions"><button class="action" type="button" data-crm-delete-interaction="'+escapeHtml(i.id)+'">Eliminar</button></div></div>').join(''):'<div class="crm-empty">Ainda não existem contactos registados.</div>')+'</div>'+
+ '<div class="crm-section"><h4>Projetos associados</h4>'+(clientProjects.length?clientProjects.map(p=>'<div class="crm-entry"><div class="crm-entry-main"><b>'+escapeHtml(p.title)+'</b><small>'+escapeHtml(p.status)+'</small></div></div>').join(''):'<div class="crm-empty">Este cliente ainda não tem projetos associados.</div>')+'</div>';
+ $('crmClientModalBack').classList.remove('hidden');
+}
+$('crmClientModalClose')?.addEventListener('click',()=>$('crmClientModalBack').classList.add('hidden'));
+$('crmClientModalBack')?.addEventListener('click',event=>{if(event.target===$('crmClientModalBack'))$('crmClientModalBack').classList.add('hidden')});
+$('crmClientModalBody')?.addEventListener('submit',async event=>{
+ const form=event.target.closest('form[data-crm-form]');if(!form||!adminActionsAllowed())return;
+ event.preventDefault();
+ const kind=form.dataset.crmForm,id=form.dataset.clientId,data=new FormData(form);
+ const status=form.querySelector('[data-crm-status]');if(status)status.textContent='A guardar…';
+ try{
+  let result;
+  if(kind==='profile'){
+   result=await supabase.from('profiles').update({
+    full_name:String(data.get('full_name')||'').trim(),company:String(data.get('company')||'').trim(),
+    phone:String(data.get('phone')||'').trim(),address:String(data.get('address')||'').trim(),
+    crm_status:String(data.get('crm_status')||'Ativo'),crm_notes:String(data.get('crm_notes')||'').trim()
+   }).eq('id',id);
+  }else if(kind==='opportunity'){
+   result=await supabase.from('crm_opportunities').insert({
+    client_id:id,title:String(data.get('title')||'').trim(),value:Number(data.get('value')||0),
+    stage:String(data.get('stage')||'Novo contacto'),expected_close_date:data.get('expected_close_date')||null,
+    notes:String(data.get('notes')||'').trim(),created_by:user.id
+   });
+  }else if(kind==='interaction'){
+   const raw=String(data.get('occurred_at')||'');
+   result=await supabase.from('crm_interactions').insert({
+    client_id:id,interaction_type:String(data.get('interaction_type')||'Outro'),
+    subject:String(data.get('subject')||'').trim(),notes:String(data.get('notes')||'').trim(),
+    occurred_at:raw?new Date(raw).toISOString():new Date().toISOString(),created_by:user.id
+   });
+  }
+  if(result?.error)throw result.error;
+  await loadData();openCrmClient(id);
+ }catch(error){if(status)status.textContent='Não foi possível guardar: '+error.message;else alert('Não foi possível guardar: '+error.message)}
+});
+$('crmClientModalBody')?.addEventListener('change',async event=>{
+ const select=event.target.closest('[data-crm-stage]');if(!select||!adminActionsAllowed())return;
+ const id=select.dataset.crmStage;
+ const {error}=await supabase.from('crm_opportunities').update({stage:select.value,updated_at:new Date().toISOString()}).eq('id',id);
+ if(error){alert('Não foi possível atualizar a oportunidade: '+error.message);return}
+ await loadData();
+ const opportunity=crmOpportunities.find(o=>o.id===id);if(opportunity)openCrmClient(opportunity.client_id);
+});
+$('crmClientModalBody')?.addEventListener('click',async event=>{
+ const removeOpp=event.target.closest('[data-crm-delete-opportunity]'),removeInteraction=event.target.closest('[data-crm-delete-interaction]');
+ if(!adminActionsAllowed()||(!removeOpp&&!removeInteraction))return;
+ const isOpp=Boolean(removeOpp),id=(removeOpp||removeInteraction).dataset[isOpp?'crmDeleteOpportunity':'crmDeleteInteraction'];
+ const record=(isOpp?crmOpportunities:crmInteractions).find(x=>x.id===id);if(!record||!confirm('Eliminar este registo do CRM?'))return;
+ const {error}=await supabase.from(isOpp?'crm_opportunities':'crm_interactions').delete().eq('id',id);
+ if(error){alert('Não foi possível eliminar: '+error.message);return}
+ await loadData();openCrmClient(record.client_id);
+});
 function renderGlobalSearchResults(){
  const input=$('globalClientSearch');if(!input||!isAdmin)return;
  const query=input.value.trim().toLocaleLowerCase('pt-PT');
@@ -1598,7 +1707,7 @@ startLiveUpdates=function(){
  ['projects','project_requests','content_posts','activity_logs','project_notifications','chat_messages','client_plan_requests','project_timeline','monthly_plan_subscriptions','monthly_plan_responses'].forEach(subscribe);
  channel=channel.on('postgres_changes',{event:'*',schema:'public',table:'monthly_plan_payments'},queueLiveRefresh);
  if(adminActionsAllowed()){
-  ['profiles','contact_requests','notification_delivery_logs'].forEach(subscribe);
+  ['profiles','contact_requests','notification_delivery_logs','crm_opportunities','crm_interactions'].forEach(subscribe);
  }
  realtimeChannel=channel;
  channel.subscribe(status=>{if(status==='CHANNEL_ERROR'||status==='TIMED_OUT')console.warn('Realtime indisponível; será usada a atualização automática periódica.')});
