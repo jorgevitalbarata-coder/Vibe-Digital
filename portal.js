@@ -833,21 +833,24 @@ $('projectMaterialsUploadBtn').onclick=async()=>{
  const project=projects.find(p=>p.id===activeMaterialsProjectId),input=$('projectMaterialsInput');
  if(!isAdmin||!project||!input.files.length)return;
  const chosen=Array.from(input.files);
- if(chosen.some(f=>f.size>50*1024*1024)){say('projectMaterialsStatus','Cada ficheiro tem de ter no máximo 50 MB.');return}
- const btn=$('projectMaterialsUploadBtn');btn.disabled=true;btn.textContent='A enviar…';
- for(const file of chosen){
-  const safe=file.name.normalize('NFKD').replace(/[^\w.-]+/g,'_');
-  const path=project.client_id+'/'+project.id+'/'+Date.now()+'-'+safe;
-  const {error}=await supabase.storage.from(BUCKET).upload(path,file,{upsert:false,contentType:file.type||'application/octet-stream'});
-  if(error){say('projectMaterialsStatus','Erro ao enviar '+file.name+': '+error.message);btn.disabled=false;btn.textContent='Enviar materiais';return}
-  await supabase.rpc('log_vibe_file_upload',{p_client_id:project.client_id,p_file_path:path});
-  await sendProjectNotification(project,path);
- }
- btn.disabled=false;btn.textContent='Enviar materiais';input.value='';
- say('projectMaterialsStatus','Materiais enviados com sucesso.');
- await refreshProjectMaterials();
+ if(chosen.some(file=>file.size>50*1024*1024)){say('projectMaterialsStatus','Cada ficheiro tem de ter no máximo 50 MB.');return}
+ const btn=$('projectMaterialsUploadBtn');btn.disabled=true;btn.textContent='A enviar…';let uploaded=0;
+ try{
+  for(const file of chosen){
+   const safe=file.name.normalize('NFKD').replace(/[^\\w.-]+/g,'_');
+   const path=project.client_id+'/'+project.id+'/'+Date.now()+'-'+uploaded+'-'+safe;
+   const {data:stored,error}=await supabase.storage.from(BUCKET).upload(path,file,{upsert:false,contentType:file.type||'application/octet-stream'});
+   if(error||!stored?.path)throw new Error('Erro ao enviar '+file.name+': '+(error?.message||'Storage não confirmou o objeto'));
+   await registerClientFile({client_id:project.client_id,folder_id:null,storage_path:path,name:file.name,mimetype:file.type||'application/octet-stream',size:file.size,created_by:user.id});
+   uploaded++;
+   await supabase.rpc('log_vibe_file_upload',{p_client_id:project.client_id,p_file_path:path});
+   await sendProjectNotification(project,path);
+  }
+  input.value='';say('projectMaterialsStatus',uploaded+' material(is) enviado(s) e registado(s).');
+  await refreshProjectMaterials();await loadFiles();
+ }catch(error){say('projectMaterialsStatus','Não foi possível concluir o envio: '+error.message);await refreshProjectMaterials()}
+ finally{btn.disabled=false;btn.textContent='Enviar materiais'}
 };
-
 
 // Área de entrega da administração: os anexos são guardados no projeto escolhido.
 function renderDeliveryProjects(){
