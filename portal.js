@@ -117,8 +117,10 @@ async function loadFiles(){
   for(const item of data||[]){
    if(!item.name)continue;
    const fullPath=path+'/'+item.name;
-   if(item.id){
-    files.push({name:item.name,path:fullPath,created_at:item.created_at,metadata:item.metadata,size:item.metadata?.size||0,client_id:clientId,hidden:item.name==='.vibe-folder'});
+   if(item.name==='.vibe-folder'){
+    fileFolders.push({name:path.split('/').pop(),path,client_id:clientId});
+   }else if(item.id){
+    files.push({name:item.name,path:fullPath,created_at:item.created_at,metadata:item.metadata,size:item.metadata?.size||0,client_id:clientId});
    }else{
     fileFolders.push({name:item.name,path:fullPath,client_id:clientId});
     await walk(fullPath,clientId,depth+1);
@@ -445,12 +447,12 @@ function renderFileCenter(){
  const count=$('fileCountLabel');if(count)count.textContent=visible.length+' ficheiro(s) · '+folders.length+' pasta(s)';
  const cards=[];
  for(const folder of folders){
-  cards.push('<article class="file-card file-folder-card"><div class="file-card-top"><span class="file-type-icon"><i data-lucide="folder"></i></span></div><button class="file-card-name file-folder-open" type="button" data-folder-open="'+escapeHtml(folder.path)+'">'+escapeHtml(folder.name)+'</button><div class="file-card-meta">Pasta</div><div class="file-card-actions"><button class="action" type="button" data-folder-open="'+escapeHtml(folder.path)+'">Abrir pasta</button><button class="action" type="button" data-folder-rename="'+escapeHtml(folder.path)+'">Editar nome</button></div></article>');
+  cards.push('<article class="file-card file-folder-card" data-folder-path="'+escapeHtml(folder.path)+'"><div class="file-card-top"><span class="file-type-icon"><i data-lucide="folder"></i></span></div><button class="file-card-name file-folder-open" type="button" data-folder-open="'+escapeHtml(folder.path)+'">'+escapeHtml(folder.name)+'</button><div class="file-card-meta">Pasta</div><div class="file-card-actions"><button class="action" type="button" data-folder-open="'+escapeHtml(folder.path)+'">Abrir pasta</button><button class="action" type="button" data-folder-rename="'+escapeHtml(folder.path)+'">Editar nome</button></div></article>');
  }
  for(const file of visible){
   const kind=fileKind(file),client=profiles.find(p=>String(p.id)===String(file.client_id)),date=file.created_at?new Date(file.created_at).toLocaleDateString('pt-PT'):'Data indisponível';
   const clientLabel=isAdmin?'<span class="file-client-tag">'+escapeHtml(client?.full_name||client?.email||'Cliente')+'</span>':'';
-  cards.push('<article class="file-card"><div class="file-card-top"><span class="file-type-icon"><i data-lucide="'+({image:'image',video:'video',archive:'archive',document:'file-text',other:'file'}[kind])+'"></i></span>'+clientLabel+'</div><div class="file-card-name" title="'+escapeHtml(file.name)+'">'+escapeHtml(file.name)+'</div><div class="file-card-meta">'+fileKindLabel(kind)+' · '+fileSizeLabel(file.size)+'<br>'+date+'</div><div class="file-card-actions"><button class="action" type="button" data-file-open="'+escapeHtml(file.path)+'">Abrir / transferir</button>'+(isAdmin?'<button class="action danger" type="button" data-file-delete="'+escapeHtml(file.path)+'">Eliminar</button>':'')+'</div></article>');
+  cards.push('<article class="file-card" data-file-path="'+escapeHtml(file.path)+'"><div class="file-card-top"><span class="file-type-icon"><i data-lucide="'+({image:'image',video:'video',archive:'archive',document:'file-text',other:'file'}[kind])+'"></i></span>'+clientLabel+'</div><div class="file-card-name" title="'+escapeHtml(file.name)+'">'+escapeHtml(file.name)+'</div><div class="file-card-meta">'+fileKindLabel(kind)+' · '+fileSizeLabel(file.size)+'<br>'+date+'</div><div class="file-card-actions"><button class="action" type="button" data-file-open="'+escapeHtml(file.path)+'">Abrir / transferir</button>'+(isAdmin?'<button class="action danger" type="button" data-file-delete="'+escapeHtml(file.path)+'">Eliminar</button>':'')+'</div></article>');
  }
  box.className=cards.length?'file-center-grid':'file-center-grid empty';
  box.innerHTML=cards.length?cards.join(''):(files.length||fileFolders.length?'Esta pasta ainda não tem conteúdo.':'Ainda não existem ficheiros. Cria uma pasta ou envia o primeiro ficheiro.');
@@ -489,6 +491,57 @@ function renderFileCenter(){
  });
  window.lucide?.createIcons();
 }
+let fileContextMenu=null;
+function closeFileContextMenu(){
+ if(fileContextMenu){fileContextMenu.remove();fileContextMenu=null}
+}
+function showFileContextMenu(event,type,path){
+ closeFileContextMenu();
+ fileContextMenu=document.createElement('div');
+ fileContextMenu.className='file-context-menu';
+ fileContextMenu.style.cssText='position:fixed;z-index:99999;min-width:170px;padding:6px;background:var(--panel,#fff);border:1px solid var(--line);border-radius:10px;box-shadow:0 12px 32px rgba(15,35,60,.18)';
+ const action=document.createElement('button');
+ action.type='button';action.textContent=type==='folder'?'Eliminar pasta':'Eliminar ficheiro';
+ action.style.cssText='display:block;width:100%;padding:10px 12px;text-align:left;border:0;border-radius:7px;background:transparent;color:#b42318;font:600 12px Manrope;cursor:pointer';
+ action.onclick=async()=>{
+  closeFileContextMenu();
+  if(!isAdmin)return;
+  if(type==='file'){
+   const file=files.find(item=>item.path===path);
+   if(!file)return;
+   if(!confirm('Eliminar definitivamente este ficheiro? Esta ação não pode ser desfeita.'))return;
+   const {error}=await supabase.storage.from(BUCKET).remove([path]);
+   if(error){say('fileCenterStatus','Não foi possível eliminar o ficheiro: '+error.message);return}
+   say('fileCenterStatus','Ficheiro eliminado.');await loadData();return;
+  }
+  const contents=files.filter(item=>item.path.startsWith(path+'/'));
+  const label=path.split('/').pop();
+  if(!confirm('Eliminar a pasta "'+label+'" e todos os ficheiros e subpastas que contém? Esta ação não pode ser desfeita.'))return;
+  const paths=contents.map(item=>item.path);
+  try{
+   for(let index=0;index<paths.length;index+=100){
+    const {error}=await supabase.storage.from(BUCKET).remove(paths.slice(index,index+100));
+    if(error)throw error;
+   }
+   if(currentFileFolder===path||currentFileFolder.startsWith(path+'/'))currentFileFolder=path.slice(0,path.lastIndexOf('/'));
+   say('fileCenterStatus','Pasta eliminada.');await loadData();
+  }catch(error){say('fileCenterStatus','Não foi possível eliminar a pasta: '+error.message);await loadFiles();renderFileCenter()}
+ };
+ fileContextMenu.appendChild(action);
+ document.body.appendChild(fileContextMenu);
+ const x=Math.min(event.clientX,window.innerWidth-190),y=Math.min(event.clientY,window.innerHeight-55);
+ fileContextMenu.style.left=Math.max(6,x)+'px';fileContextMenu.style.top=Math.max(6,y)+'px';
+}
+$('filesList')?.addEventListener('contextmenu',event=>{
+ const folder=event.target.closest('[data-folder-path]');
+ const file=event.target.closest('[data-file-path]');
+ if(!folder&&!file)return;
+ event.preventDefault();
+ if(!isAdmin){say('fileCenterStatus','Só a administração pode eliminar ficheiros e pastas.');return}
+ showFileContextMenu(event,folder?'folder':'file',folder?.dataset.folderPath||file?.dataset.filePath);
+});
+document.addEventListener('click',event=>{if(fileContextMenu&&!fileContextMenu.contains(event.target))closeFileContextMenu()});
+document.addEventListener('keydown',event=>{if(event.key==='Escape')closeFileContextMenu()});
 $('fileFolderBack')?.addEventListener('click',()=>{
  const root=fileFolderRoot();if(!root||currentFileFolder===root)return;
  const parent=currentFileFolder.slice(0,currentFileFolder.lastIndexOf('/'));
