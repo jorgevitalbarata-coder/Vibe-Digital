@@ -2349,3 +2349,39 @@ $('uploadFileBtn').onclick=async()=>{
 bindFileCenterControls();
 
 function fileCustomerProfiles(){return customerProfiles().filter(profile=>profile.id!=='bafc9688-be59-40ef-984f-59bedc9757aa'&&String(profile.email||'').toLowerCase()!=='vibedigital.suport@gmail.com')}
+
+
+/* Seletor visual de clientes do Centro de Ficheiros */
+function renderFileClientPicker(){
+ const select=document.getElementById('fileClientSelect');
+ const list=document.getElementById('fileClientPickerList');
+ if(!select||!list)return;
+ const clients=typeof fileCustomerProfiles==='function'?fileCustomerProfiles():[];
+ const selected=select.value;
+ if(!clients.length){
+  list.innerHTML='<span class="empty">Ainda não existem clientes para selecionar.</span>';
+  return;
+ }
+ list.innerHTML=clients.map(client=>{
+  const name=client.full_name||client.email||'Cliente';
+  const email=client.email||'';
+  const initials=String(name).trim().split(/\\s+/).slice(0,2).map(part=>part[0]||'').join('').toLocaleUpperCase('pt-PT');
+  return '<button type="button" class="file-client-choice '+(String(client.id)===String(selected)?'active':'')+'" data-file-client-choice="'+escapeHtml(client.id)+'"><span class="file-client-avatar">'+escapeHtml(initials||'C')+'</span><span><b>'+escapeHtml(name)+'</b><small>'+escapeHtml(email)+'</small></span></button>';
+ }).join('');
+ list.querySelectorAll('[data-file-client-choice]').forEach(button=>button.addEventListener('click',async()=>{
+  const id=button.dataset.fileClientChoice;
+  if(select.value===id)return;
+  select.value=id;
+  currentFileFolder='';
+  renderFileClientPicker();
+  say('fileCenterStatus','A carregar ficheiros do cliente…');
+  await loadFiles();
+ }));
+}
+(function bindFileClientPicker(){
+ const select=document.getElementById('fileClientSelect');
+ if(!select)return;
+ const observer=new MutationObserver(()=>renderFileClientPicker());
+ observer.observe(select,{childList:true,subtree:true});
+ renderFileClientPicker();
+})();
