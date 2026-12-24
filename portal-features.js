@@ -23,6 +23,7 @@ function ensureViews(){
 function panel(parent,id,title,sub,body,prepend){
  const p=$(parent);if(!p)return;
  let box=$(id);if(!box){box=document.createElement('section');box.id=id;box.className='panel vibe-extra';if(prepend)p.prepend(box);else p.appendChild(box)}
+ box.classList.toggle('admin-only',['vibeTasksHomePanel','vibeTasksProjectPanel','vibeOnboardAdminPanel','vibeGoalsPanel','vibeRulesPanel'].includes(id));
  box.innerHTML='<div class="panel-head"><div><h3>'+esc(title)+'</h3><small>'+esc(sub)+'</small></div></div>'+body;
 }
 function say(id,t){if($(id))$(id).textContent=t}
@@ -172,6 +173,11 @@ document.addEventListener('submit',e=>{
  if(e.target.id==='vReferralForm')submitReferral(e);
  if(e.target.id==='vHelpForm')saveHelp(e);
 });
+document.addEventListener('input',e=>{
+ const t=e.target;
+ if(t.id==='vHistorySearch'){historyTerm=t.value;document.querySelectorAll('[data-history-text]').forEach(n=>n.hidden=!n.dataset.historyText.toLowerCase().includes(historyTerm.toLowerCase()))}
+ if(t.id==='vHelpSearch'){helpTerm=t.value;document.querySelectorAll('#vHelpArticles .vibe-extra-article').forEach(n=>n.hidden=!n.textContent.toLowerCase().includes(helpTerm.toLowerCase()))}
+});
 document.addEventListener('change',e=>{
  const t=e.target;
  if(t.matches('[data-task-state]'))updateTask(t.dataset.taskState,t.value);
@@ -179,15 +185,13 @@ document.addEventListener('change',e=>{
  if(t.matches('[data-onboard]'))toggleOnboard(t.dataset.onboard,t.checked);
  if(t.matches('[data-rule-toggle]'))setRule(t.dataset.ruleToggle,{is_enabled:t.checked});
  if(t.matches('[data-ref-status]'))updateReferral(t.dataset.refStatus,t.value);
- if(t.matches('[data-notification-read]'))markNotification(t.dataset.notificationRead);
  if(t.id==='vHistoryClient'){historyClient=t.value;renderHistory()}
- if(t.id==='vHelpSearch'){helpTerm=t.value;renderHelp()}
- if(t.id==='vHistorySearch'){historyTerm=t.value;renderHistory()}
 });
 document.addEventListener('click',async e=>{
  const b=e.target.closest('button');if(!b)return;
  if(b.dataset.openView){document.querySelectorAll('.section-view').forEach(x=>x.classList.remove('active'));$('view-'+b.dataset.openView)?.classList.add('active');document.querySelectorAll('[data-view]').forEach(x=>x.classList.toggle('active',x.dataset.view===b.dataset.openView))}
  if(b.dataset.taskDelete)deleteTask(b.dataset.taskDelete);
+ if(b.dataset.notificationRead)markNotification(b.dataset.notificationRead);
  if(b.dataset.tcopy){const t=data.templates.find(x=>x.id===b.dataset.tcopy);try{await navigator.clipboard.writeText(t?.body||'');b.textContent='Copiado'}catch{alert('Não foi possível copiar. Podes selecionar o texto do modelo.')}}
  if(b.dataset.tdownload){const t=data.templates.find(x=>x.id===b.dataset.tdownload);if(t)download(t.title+'.txt',t.body)}
  if(b.dataset.tedit)editTemplate(b.dataset.tedit);
