@@ -2384,7 +2384,7 @@ async function renderFileClientPicker(){
  list.innerHTML=clients.map(profile=>{
   const name=profile.full_name||profile.email||'Cliente';
   const email=profile.email||'';
-  const initials=String(name).trim().split(/\\s+/).slice(0,2).map(part=>part[0]||'').join('').toLocaleUpperCase('pt-PT');
+  const initials=String(name).trim().split(/\s+/).slice(0,2).map(part=>part[0]||'').join('').toLocaleUpperCase('pt-PT');
   const active=String(profile.id)===String(selected);
   return '<button type="button" class="file-client-choice '+(active?'active':'')+'" data-file-client-choice="'+escapeHtml(profile.id)+'" aria-pressed="'+String(active)+'"><span class="file-client-avatar">'+escapeHtml(initials||'C')+'</span><span class="file-client-copy"><b>'+escapeHtml(name)+'</b><small>'+escapeHtml(email)+'</small></span></button>';
  }).join('');
