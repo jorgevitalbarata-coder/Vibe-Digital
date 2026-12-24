@@ -410,7 +410,7 @@ function renderData(){
  document.querySelectorAll('[data-project-request-detail]').forEach(b=>b.onclick=()=>openProjectRequestDetails(b.dataset.projectRequestDetail));
  document.querySelectorAll('[data-request-client]').forEach(cell=>cell.ondblclick=()=>openRequestDetails(cell.dataset.requestClient));
  const clientSelect=$('fileClientSelect');if(clientSelect){const previous=clientSelect.value;clientSelect.innerHTML='<option value="">Seleciona um cliente</option>'+customerProfiles().map(p=>'<option value="'+p.id+'">'+escapeHtml(p.full_name||p.email)+' — '+escapeHtml(p.email)+'</option>').join('');clientSelect.classList.toggle('hidden',!isAdmin);if(customerProfiles().some(p=>p.id===previous))clientSelect.value=previous}
- if(!currentFileFolder)currentFileFolder=fileFolderRoot();
+ if(!currentFileFolder)currentFileFolder='';
  renderFileCenter();
 }
 function fileKind(file){
@@ -2112,3 +2112,234 @@ $('portfolioUploadForm')?.addEventListener('submit',async event=>{
 });
 
 })();
+
+// Centro de Ficheiros v2 — pastas e documentos são registos reais, sempre isolados por client_id.
+let fileCenterLoading=false;
+let fileCenterError='';
+function fileFolderRoot(){
+ if(isClientPreview())return activeClientId()||'';
+ if(isAdmin)return $('fileClientSelect')?.value||'';
+ return user?.id||'';
+}
+function fileFolderNameValid(name){
+ return !!name&&name.trim().length>0&&name.trim().length<=80&&!/[\\\\/<>:"|?*]/.test(name)&&!/^\\.+$/.test(name.trim());
+}
+async function loadFiles(){
+ const clientId=fileFolderRoot();
+ files=[];fileFolders=[];fileCenterError='';
+ if(!supabase||!user||!clientId){fileCenterLoading=false;renderFileCenter();return true}
+ fileCenterLoading=true;renderFileCenter();
+ try{
+  const [folderResult,documentResult]=await Promise.all([
+   supabase.from('client_file_folders').select('id,client_id,parent_id,name,created_at,updated_at,deleted_at').eq('client_id',clientId).is('deleted_at',null).order('name',{ascending:true}),
+   supabase.from('client_file_documents').select('id,client_id,folder_id,storage_path,name,mimetype,size,created_at,deleted_at').eq('client_id',clientId).is('deleted_at',null).order('created_at',{ascending:false})
+  ]);
+  if(folderResult.error)throw new Error('Erro ao carregar pastas: '+folderResult.error.message);
+  if(documentResult.error)throw new Error('Erro ao carregar ficheiros: '+documentResult.error.message);
+  fileFolders=(folderResult.data||[]).filter(row=>String(row.client_id)===String(clientId));
+  files=(documentResult.data||[]).filter(row=>String(row.client_id)===String(clientId));
+  if(currentFileFolder&&!fileFolders.some(folder=>folder.id===currentFileFolder))currentFileFolder='';
+  return true;
+ }catch(error){
+  fileCenterError=error.message||'Não foi possível carregar o Centro de Ficheiros.';
+  console.error('Centro de Ficheiros:',error);
+  files=[];fileFolders=[];
+  return false;
+ }finally{
+  fileCenterLoading=false;
+  renderFileCenter();
+ }
+}
+function fileFolderBreadcrumbText(){
+ const chain=[];let current=fileFolders.find(folder=>folder.id===currentFileFolder);
+ while(current){chain.unshift(current.name);current=fileFolders.find(folder=>folder.id===current.parent_id)}
+ return chain.length?'Raiz / '+chain.join(' / '):'Raiz';
+}
+function renderFileCenter(){
+ const foldersBox=$('fileFoldersList'),documentsBox=$('fileDocumentsList');
+ if(!foldersBox||!documentsBox)return;
+ const root=fileFolderRoot();
+ const stats=$('fileCenterStats');
+ const count=$('fileCountLabel');
+ const foldersCount=$('fileFoldersCount'),documentsCount=$('fileDocumentsCount');
+ const breadcrumb=$('fileFolderBreadcrumb'),back=$('fileFolderBack'),create=$('fileFolderCreate');
+ if(!root&&isAdmin){
+  foldersBox.className='file-center-grid empty';foldersBox.textContent='Seleciona um cliente para veres as respetivas pastas.';
+  documentsBox.className='file-center-grid empty';documentsBox.textContent='Seleciona um cliente para veres os respetivos ficheiros.';
+  if(breadcrumb)breadcrumb.textContent='Seleciona um cliente';if(back)back.disabled=true;if(create)create.disabled=true;
+  if(count)count.textContent='0 ficheiros · 0 pastas';
+  if(foldersCount)foldersCount.textContent='0 pastas';if(documentsCount)documentsCount.textContent='0 ficheiros';
+  if(stats)stats.innerHTML='';
+  return;
+ }
+ if(create)create.disabled=false;
+ if(breadcrumb)breadcrumb.textContent=fileFolderBreadcrumbText();
+ if(back)back.disabled=!currentFileFolder;
+ if(fileCenterLoading){
+  const skeleton='<div class="file-skeleton"></div><div class="file-skeleton"></div><div class="file-skeleton"></div>';
+  foldersBox.className='file-center-grid';foldersBox.innerHTML=skeleton;
+  documentsBox.className='file-center-grid';documentsBox.innerHTML=skeleton;
+  if(count)count.textContent='A carregar…';
+  return;
+ }
+ if(fileCenterError){
+  const errorHtml='<div class="file-error-state"><b>Não foi possível carregar os ficheiros.</b><p>'+escapeHtml(fileCenterError)+'</p><button class="action" type="button" data-file-retry>Tentar novamente</button></div>';
+  foldersBox.className='file-center-grid empty';foldersBox.innerHTML=errorHtml;
+  documentsBox.className='file-center-grid empty';documentsBox.innerHTML=errorHtml;
+  if(count)count.textContent='Erro ao carregar';
+  return;
+ }
+ const current=currentFileFolder||null;
+ const query=($('fileSearch')?.value||'').trim().toLocaleLowerCase('pt-PT');
+ const kind=$('fileTypeFilter')?.value||'';
+ const sort=$('fileSort')?.value||'newest';
+ const directFolders=fileFolders.filter(folder=>(folder.parent_id||null)===current&&(!query||folder.name.toLocaleLowerCase('pt-PT').includes(query))).sort((a,b)=>a.name.localeCompare(b.name,'pt-PT'));
+ let directFiles=files.filter(file=>(file.folder_id||null)===current&&(!query||file.name.toLocaleLowerCase('pt-PT').includes(query))&&(!kind||fileKind(file)===kind));
+ directFiles.sort((a,b)=>sort==='oldest'?new Date(a.created_at||0)-new Date(b.created_at||0):sort==='name'?a.name.localeCompare(b.name,'pt-PT'):sort==='largest'?(Number(b.size)||0)-(Number(a.size)||0):new Date(b.created_at||0)-new Date(a.created_at||0));
+ const imageCount=files.filter(file=>fileKind(file)==='image').length;
+ const totalSize=files.reduce((sum,file)=>sum+(Number(file.size)||0),0);
+ if(stats)stats.innerHTML=[['Ficheiros',files.length,'files'],['Pastas',fileFolders.length,'folder'],['Imagens',imageCount,'image'],['Espaço listado',fileSizeLabel(totalSize),'hard-drive']].map(item=>'<article class="stat"><div class="stat-top"><span>'+item[0]+'</span><span class="stat-icon"><i data-lucide="'+item[2]+'"></i></span></div><strong>'+item[1]+'</strong></article>').join('');
+ if(foldersCount)foldersCount.textContent=directFolders.length+' pasta(s)';
+ if(documentsCount)documentsCount.textContent=directFiles.length+' ficheiro(s)';
+ if(count)count.textContent=directFiles.length+' ficheiro(s) · '+directFolders.length+' pasta(s)';
+ foldersBox.className=directFolders.length?'file-center-grid':'file-center-grid empty';
+ foldersBox.innerHTML=directFolders.length?directFolders.map(folder=>{
+  const childFolders=fileFolders.filter(child=>child.parent_id===folder.id).length;
+  const childFiles=files.filter(file=>file.folder_id===folder.id).length;
+  return '<article class="file-card file-folder-card" data-folder-id="'+escapeHtml(folder.id)+'"><div class="file-card-top"><span class="file-type-icon"><i data-lucide="folder"></i></span><span class="file-folder-count">'+(childFolders+childFiles)+' item(ns)</span></div><button class="file-card-name file-folder-open" type="button" data-folder-open="'+escapeHtml(folder.id)+'">'+escapeHtml(folder.name)+'</button><div class="file-card-meta">'+childFolders+' subpasta(s) · '+childFiles+' ficheiro(s)</div><div class="file-card-actions"><button class="action" type="button" data-folder-open="'+escapeHtml(folder.id)+'">Abrir pasta</button></div></article>';
+ }).join(''):'Não existem pastas nesta localização.';
+ documentsBox.className=directFiles.length?'file-center-grid':'file-center-grid empty';
+ documentsBox.innerHTML=directFiles.length?directFiles.map(file=>{
+  const kind=fileKind(file),date=file.created_at?new Date(file.created_at).toLocaleString('pt-PT'):'Data indisponível';
+  return '<article class="file-card" data-file-id="'+escapeHtml(file.id)+'"><div class="file-card-top"><span class="file-type-icon"><i data-lucide="'+({image:'image',video:'video',archive:'archive',document:'file-text',other:'file'}[kind])+'"></i></span><span class="file-client-tag">'+fileKindLabel(kind)+'</span></div><div class="file-card-name" title="'+escapeHtml(file.name)+'">'+escapeHtml(file.name)+'</div><div class="file-card-meta">'+fileSizeLabel(Number(file.size)||0)+'<br>'+escapeHtml(date)+'</div><div class="file-card-actions"><button class="action" type="button" data-file-open="'+escapeHtml(file.id)+'">Abrir / transferir</button><button class="action danger" type="button" data-file-delete="'+escapeHtml(file.id)+'">Eliminar</button></div></article>';
+ }).join(''):(current?'Esta pasta ainda não tem ficheiros.':'Ainda não existem ficheiros neste cliente.');
+ foldersBox.querySelectorAll('[data-folder-open]').forEach(button=>button.onclick=()=>{currentFileFolder=button.dataset.folderOpen;renderFileCenter()});
+ documentsBox.querySelectorAll('[data-file-open]').forEach(button=>button.onclick=()=>openClientFile(button.dataset.fileOpen));
+ documentsBox.querySelectorAll('[data-file-delete]').forEach(button=>button.onclick=()=>deleteClientFile(button.dataset.fileDelete));
+ [foldersBox,documentsBox].forEach(box=>box.querySelectorAll('[data-file-retry]').forEach(button=>button.onclick=()=>loadFiles()));
+ window.lucide?.createIcons();
+}
+async function registerClientFile({client_id,folder_id=null,storage_path,name,mimetype='application/octet-stream',size=0,created_by=user?.id}){
+ const row={client_id,folder_id,storage_path,name,mimetype,size:Number(size)||0,created_by};
+ const {data,error}=await supabase.from('client_file_documents').insert(row).select('id,client_id,folder_id,storage_path,name,mimetype,size,created_at').single();
+ if(error||!data?.id){
+  await supabase.storage.from(BUCKET).remove([storage_path]);
+  throw new Error('O ficheiro foi enviado, mas não foi possível registar os seus dados: '+(error?.message||'resposta inválida'));
+ }
+ return data;
+}
+async function openClientFile(documentId){
+ const file=files.find(item=>item.id===documentId);if(!file)return;
+ const {data,error}=await supabase.storage.from(BUCKET).createSignedUrl(file.storage_path,120,{download:true});
+ if(error||!data?.signedUrl){say('fileCenterStatus','Não foi possível abrir o ficheiro: '+(error?.message||'link não disponível'));return}
+ window.open(data.signedUrl,'_blank','noopener');
+}
+async function deleteClientFile(documentId){
+ const file=files.find(item=>item.id===documentId);if(!file)return;
+ if(!confirm('Eliminar definitivamente "'+file.name+'"?'))return;
+ const clientId=fileFolderRoot(),stamp=new Date().toISOString();
+ const {data,error}=await supabase.from('client_file_documents').update({deleted_at:stamp}).eq('id',documentId).eq('client_id',clientId).is('deleted_at',null).select('id').maybeSingle();
+ if(error||!data?.id){say('fileCenterStatus','Não foi possível marcar o ficheiro para eliminação: '+(error?.message||'registo não encontrado'));return}
+ const {error:storageError}=await supabase.storage.from(BUCKET).remove([file.storage_path]);
+ if(storageError){
+  await supabase.from('client_file_documents').update({deleted_at:null}).eq('id',documentId).eq('client_id',clientId);
+  say('fileCenterStatus','O ficheiro não foi eliminado do armazenamento: '+storageError.message);await loadFiles();return;
+ }
+ say('fileCenterStatus','Ficheiro eliminado.');await loadFiles();
+}
+async function renameClientFolder(folderId){
+ const folder=fileFolders.find(item=>item.id===folderId);if(!folder)return;
+ const name=prompt('Novo nome da pasta:',folder.name);if(name===null)return;
+ const clean=name.trim();if(!fileFolderNameValid(clean)){say('fileCenterStatus','Nome inválido. Usa até 80 caracteres e evita caracteres especiais.');return}
+ if(clean===folder.name)return;
+ const {data,error}=await supabase.from('client_file_folders').update({name:clean,updated_at:new Date().toISOString()}).eq('id',folderId).eq('client_id',fileFolderRoot()).is('deleted_at',null).select('id,name').maybeSingle();
+ if(error||!data?.id){say('fileCenterStatus','Não foi possível renomear a pasta: '+(error?.message||'registo não encontrado'));return}
+ await loadFiles();
+ if(!fileFolders.some(item=>item.id===folderId&&item.name===clean)){say('fileCenterStatus','A alteração não foi confirmada na listagem.');return}
+ say('fileCenterStatus','Pasta renomeada com sucesso.');
+}
+async function deleteClientFolder(folderId){
+ const folder=fileFolders.find(item=>item.id===folderId);if(!folder)return;
+ const clientId=fileFolderRoot();
+ const [children,documents]=await Promise.all([
+  supabase.from('client_file_folders').select('id',{count:'exact',head:true}).eq('client_id',clientId).eq('parent_id',folderId).is('deleted_at',null),
+  supabase.from('client_file_documents').select('id',{count:'exact',head:true}).eq('client_id',clientId).eq('folder_id',folderId).is('deleted_at',null)
+ ]);
+ if(children.error||documents.error){say('fileCenterStatus','Não foi possível verificar o conteúdo da pasta.');return}
+ const total=(children.count||0)+(documents.count||0);
+ if(total){say('fileCenterStatus','A pasta não pode ser eliminada porque contém '+(children.count||0)+' subpasta(s) e '+(documents.count||0)+' ficheiro(s). Move ou elimina primeiro o conteúdo.');return}
+ if(!confirm('Eliminar a pasta vazia "'+folder.name+'"?'))return;
+ const {data,error}=await supabase.from('client_file_folders').update({deleted_at:new Date().toISOString()}).eq('id',folderId).eq('client_id',clientId).is('deleted_at',null).select('id').maybeSingle();
+ if(error||!data?.id){say('fileCenterStatus','Não foi possível eliminar a pasta: '+(error?.message||'registo não encontrado'));return}
+ if(currentFileFolder===folderId)currentFileFolder=folder.parent_id||'';
+ await loadFiles();say('fileCenterStatus','Pasta eliminada.');
+}
+let fileContextMenu=null;
+function closeFileContextMenu(){if(fileContextMenu){fileContextMenu.remove();fileContextMenu=null}}
+function showFileContextMenu(event,type,id){
+ closeFileContextMenu();
+ const menu=document.createElement('div');menu.className='file-context-menu';
+ const actions=type==='folder'?[['Renomear pasta',()=>renameClientFolder(id)],['Eliminar pasta',()=>deleteClientFolder(id),'danger']]:[['Eliminar ficheiro',()=>deleteClientFile(id),'danger']];
+ actions.forEach(([label,action,style])=>{const button=document.createElement('button');button.type='button';button.textContent=label;if(style)button.className=style;button.onclick=()=>{closeFileContextMenu();action()};menu.appendChild(button)});
+ document.body.appendChild(menu);const x=Math.min(event.clientX,window.innerWidth-190),y=Math.min(event.clientY,window.innerHeight-90);menu.style.left=Math.max(6,x)+'px';menu.style.top=Math.max(6,y)+'px';fileContextMenu=menu;
+}
+function bindFileContextMenus(){
+ ['fileFoldersList','fileDocumentsList'].forEach(id=>$(id)?.addEventListener('contextmenu',event=>{
+  const folder=event.target.closest('[data-folder-id]'),file=event.target.closest('[data-file-id]');
+  if(!folder&&!file)return;
+  event.preventDefault();showFileContextMenu(event,folder?'folder':'file',folder?.dataset.folderId||file?.dataset.fileId);
+ }));
+ document.addEventListener('click',event=>{if(fileContextMenu&&!fileContextMenu.contains(event.target))closeFileContextMenu()});
+ document.addEventListener('keydown',event=>{if(event.key==='Escape')closeFileContextMenu()});
+}
+function bindFileCenterControls(){
+ // Clonar os controlos remove listeners antigos que ainda escreviam marcadores .vibe-folder no Storage.
+ for(const id of ['fileFolderCreate','fileFolderBack','fileClientSelect']){
+  const old=$(id);if(old){const fresh=old.cloneNode(true);old.replaceWith(fresh)}
+ }
+ $('fileFolderCreate')?.addEventListener('click',async()=>{
+  const clientId=fileFolderRoot();if(!clientId){say('fileCenterStatus','Seleciona primeiro um cliente.');return}
+  const name=prompt('Nome da nova pasta:');if(name===null)return;
+  const clean=name.trim();if(!fileFolderNameValid(clean)){say('fileCenterStatus','Nome inválido. Usa até 80 caracteres e evita caracteres especiais.');return}
+  const parentId=currentFileFolder||null;
+  if(fileFolders.some(folder=>folder.client_id===clientId&&folder.parent_id===parentId&&folder.name.toLocaleLowerCase('pt-PT')===clean.toLocaleLowerCase('pt-PT'))){say('fileCenterStatus','Já existe uma pasta com esse nome nesta localização.');return}
+  const button=$('fileFolderCreate');button.disabled=true;
+  try{
+   const {data,error}=await supabase.from('client_file_folders').insert({client_id:clientId,parent_id:parentId,name:clean,created_by:user.id}).select('id,client_id,parent_id,name').single();
+   if(error||!data?.id)throw new Error(error?.message||'A base de dados não confirmou a criação.');
+   const refreshed=await loadFiles();
+   if(!refreshed||!fileFolders.some(folder=>folder.id===data.id&&folder.client_id===clientId))throw new Error(fileCenterError||'A pasta foi gravada, mas não apareceu na listagem atualizada.');
+   say('fileCenterStatus','Pasta criada e confirmada.');
+  }catch(error){say('fileCenterStatus','Não foi possível criar a pasta: '+error.message)}
+  finally{button.disabled=false}
+ });
+ $('fileFolderBack')?.addEventListener('click',()=>{
+  if(!currentFileFolder)return;
+  const current=fileFolders.find(folder=>folder.id===currentFileFolder);
+  currentFileFolder=current?.parent_id||'';renderFileCenter();
+ });
+ $('fileClientSelect')?.addEventListener('change',async()=>{currentFileFolder='';await loadFiles()});
+ bindFileContextMenus();
+}
+$('uploadFileBtn')?.addEventListener('click',async()=>{
+ const input=$('fileInput'),chosen=Array.from(input?.files||[]);
+ if(!chosen.length){say('fileCenterStatus','Seleciona pelo menos um ficheiro.');return}
+ if(chosen.some(file=>file.size>50*1024*1024)){say('fileCenterStatus','Cada ficheiro pode ter no máximo 50 MB.');return}
+ const clientId=fileFolderRoot();if(!clientId){say('fileCenterStatus','Seleciona o cliente antes de enviar ficheiros.');return}
+ const folderId=currentFileFolder||null,button=$('uploadFileBtn');button.disabled=true;button.textContent='A enviar…';let uploaded=0;
+ try{
+  for(const file of chosen){
+   const safeName=file.name.normalize('NFKD').replace(/[^\\w.-]+/g,'_');
+   const path=clientId+'/'+(folderId||'root')+'/'+crypto.randomUUID()+'-'+safeName;
+   const {data:stored,error}=await supabase.storage.from(BUCKET).upload(path,file,{upsert:false,contentType:file.type||'application/octet-stream'});
+   if(error||!stored?.path)throw new Error('Não foi possível enviar '+file.name+': '+(error?.message||'o Storage não confirmou o objeto'));
+   await registerClientFile({client_id:clientId,folder_id:folderId,storage_path:path,name:file.name,mimetype:file.type||'application/octet-stream',size:file.size,created_by:user.id});
+   uploaded++;
+   await supabase.rpc('log_vibe_file_upload',{p_client_id:clientId,p_file_path:path});
+  }
+  input.value='';const refreshed=await loadFiles();if(!refreshed)throw new Error(fileCenterError);
+  say('fileCenterStatus',uploaded+' ficheiro(s) enviados e confirmados.');
+ }catch(error){say('fileCenterStatus','Envio incompleto: '+error.message);await loadFiles()}
+ finally{button.disabled=false;button.innerHTML='<i data-lucide="upload"></i> Upload de ficheiros';window.lucide?.createIcons()}
+});
+bindFileCenterControls();
