@@ -84,7 +84,6 @@ async function loadData(){
   const [p,q,cl,req,pr,act,pn,planReq,chats,favorites,crmOpp,crmInt]=await Promise.all([
    supabase.from('projects').select('*').order('created_at',{ascending:false}),
    supabase.from('content_posts').select('*').order('created_at',{ascending:false}),
-   isAdmin?supabase.from('profiles').select('*').order('created_at',{ascending:false}):Promise.resolve({data:[]}),
    isAdmin?supabase.from('contact_requests').select('*').order('created_at',{ascending:false}):Promise.resolve({data:[]}),
    supabase.from('project_requests').select('*').order('created_at',{ascending:false}),
    supabase.from('activity_logs').select('*').order('created_at',{ascending:false}).limit(100),
@@ -1455,6 +1454,7 @@ function showApp(){
  $('authView').classList.add('hidden');$('appView').classList.remove('hidden');
  $('today').textContent=new Intl.DateTimeFormat('pt-PT',{dateStyle:'full'}).format(new Date());
  applyPortalMode();renderNav();
+ if(isAdmin&&user?.id){try{const cached=JSON.parse(sessionStorage.getItem('vibeFileClients:'+user.id)||'[]');if(Array.isArray(cached)&&cached.length){profiles=cached;renderFileClientPicker()}}catch{}}
  const requestedPanel=new URLSearchParams(window.location.search).get('view');
  if(requestedPanel&&['notifications','plans','chat'].includes(requestedPanel)&&(!isAdmin||requestedPanel==='chat'))openView(requestedPanel);
  const globalSearch=$('globalClientSearch');
@@ -1513,7 +1513,9 @@ loadData=async function(){
  try{
   if(adminActionsAllowed())await refreshOverdueMonthlyPlans();
   const clientMode=isClientUI(),target=activeClientId();
-  const [p,q,cl,req,pr,act,pn,planReq,chats,favorites,timeline,subscriptions,responses,payments,logs,portfolioResult,financeResult]=await Promise.all([
+  const clientProfilesPromise=isAdmin?supabase.from('profiles').select('id,full_name,email,created_at').order('created_at',{ascending:false}):Promise.resolve({data:[]});
+  clientProfilesPromise.then(result=>{if(!result.error&&isAdmin){profiles=result.data||[];try{sessionStorage.setItem('vibeFileClients:'+user.id,JSON.stringify(profiles))}catch{};renderFileClientPicker()}}).catch(error=>console.warn('Atualização dos clientes:',error));
+  const [p,q,req,pr,act,pn,planReq,chats,favorites,timeline,subscriptions,responses,payments,logs,portfolioResult,financeResult]=await Promise.all([
    supabase.from('projects').select('*').order('created_at',{ascending:false}),
    supabase.from('content_posts').select('*').order('created_at',{ascending:false}),
    isAdmin?supabase.from('profiles').select('*').order('created_at',{ascending:false}):Promise.resolve({data:[]}),
@@ -1532,10 +1534,10 @@ loadData=async function(){
    supabase.from('portfolio_projects').select('*').order('sort_order',{ascending:true}).order('created_at',{ascending:false}),
     adminActionsAllowed()?supabase.from('finance_records').select('*').order('created_at',{ascending:false}):Promise.resolve({data:[]})
   ]);
-  const results=[['projetos',p],['conteúdos',q],['clientes',cl],['pedidos de contacto',req],['pedidos de projetos',pr],['atividade',act],['notificações',pn],['pedidos de planos',planReq],['conversas',chats],['favoritos',favorites],['cronologia',timeline],['planos mensais',subscriptions],['respostas a propostas',responses],['pagamentos',payments],['registos de notificações',logs],['portefólio',portfolioResult],['finanças',financeResult]];
+  const results=[['projetos',p],['conteúdos',q],['pedidos de contacto',req],['pedidos de projetos',pr],['atividade',act],['notificações',pn],['pedidos de planos',planReq],['conversas',chats],['favoritos',favorites],['cronologia',timeline],['planos mensais',subscriptions],['respostas a propostas',responses],['pagamentos',payments],['registos de notificações',logs],['portefólio',portfolioResult],['finanças',financeResult]];
   for(const [label,result] of results)if(result?.error)console.warn('Erro ao carregar '+label,result.error);
   const ownRows=rows=>(rows||[]).filter(row=>!isClientPreview()||row.client_id===target);
-  projects=ownRows(p.data);posts=ownRows(q.data);profiles=cl.data||[];requests=adminActionsAllowed()?(req.data||[]):[];
+  projects=ownRows(p.data);posts=ownRows(q.data);profiles=(await clientProfilesPromise).data||[];requests=adminActionsAllowed()?(req.data||[]):[];
   projectRequests=ownRows(pr.data);activity=ownRows(act.data);projectNotifications=ownRows(pn.data);
   clientPlanRequests=ownRows(planReq.data);chatMessages=ownRows(chats.data);
   chatFavorites=isClientPreview()?[]:(favorites.data||[]);
