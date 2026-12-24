@@ -2137,30 +2137,56 @@ function fileFolderRoot(){
 function fileFolderNameValid(name){
  return !!name&&name.trim().length>0&&name.trim().length<=80&&!/[\\\\/<>:"|?*]/.test(name)&&!/^\\.+$/.test(name.trim());
 }
+let fileCenterRequestId=0;
+function fileCenterCacheKey(clientId){
+ return 'vibeFileCenter:'+String(user?.id||'anonymous')+':'+String(clientId);
+}
+function readFileCenterCache(clientId){
+ try{
+  const cached=JSON.parse(localStorage.getItem(fileCenterCacheKey(clientId))||'null');
+  if(!cached||!Array.isArray(cached.folders)||!Array.isArray(cached.files))return false;
+  fileFolders=cached.folders.filter(row=>row&&String(row.client_id)===String(clientId));
+  files=cached.files.filter(row=>row&&String(row.client_id)===String(clientId));
+  return true;
+ }catch{return false}
+}
+function writeFileCenterCache(clientId){
+ try{
+  localStorage.setItem(fileCenterCacheKey(clientId),JSON.stringify({folders:fileFolders,files:files}));
+ }catch(error){console.warn('Cache local do Centro de Ficheiros indisponível:',error)}
+}
 async function loadFiles(){
- const clientId=fileFolderRoot();
- files=[];fileFolders=[];fileCenterError='';
- if(!supabase||!user||!clientId){fileCenterLoading=false;renderFileCenter();return true}
- fileCenterLoading=true;renderFileCenter();
+ const clientId=fileFolderRoot(),requestId=++fileCenterRequestId;
+ fileCenterError='';
+ if(!supabase||!user||!clientId){
+  files=[];fileFolders=[];fileCenterLoading=false;renderFileCenter();return true;
+ }
+ // Mostra primeiro os dados guardados deste cliente; nunca mistura caches de clientes.
+ const hasCache=readFileCenterCache(clientId);
+ fileCenterLoading=false;
+ renderFileCenter();
  try{
   const [folderResult,documentResult]=await Promise.all([
    supabase.from('client_file_folders').select('id,client_id,parent_id,name,created_at,updated_at,deleted_at').eq('client_id',clientId).is('deleted_at',null).order('name',{ascending:true}),
    supabase.from('client_file_documents').select('id,client_id,folder_id,storage_path,name,mimetype,size,created_at,deleted_at').eq('client_id',clientId).is('deleted_at',null).order('created_at',{ascending:false})
   ]);
+  if(requestId!==fileCenterRequestId||String(fileFolderRoot())!==String(clientId))return true;
   if(folderResult.error)throw new Error('Erro ao carregar pastas: '+folderResult.error.message);
   if(documentResult.error)throw new Error('Erro ao carregar ficheiros: '+documentResult.error.message);
   fileFolders=(folderResult.data||[]).filter(row=>String(row.client_id)===String(clientId));
   files=(documentResult.data||[]).filter(row=>String(row.client_id)===String(clientId));
+  writeFileCenterCache(clientId);
   if(currentFileFolder&&!fileFolders.some(folder=>folder.id===currentFileFolder))currentFileFolder='';
+  fileCenterError='';
   return true;
  }catch(error){
-  fileCenterError=error.message||'Não foi possível carregar o Centro de Ficheiros.';
+  if(requestId!==fileCenterRequestId)return false;
+  fileCenterError=hasCache?'':' '+(error.message||'Não foi possível atualizar o Centro de Ficheiros.');
   console.error('Centro de Ficheiros:',error);
-  files=[];fileFolders=[];
+  if(!hasCache){files=[];fileFolders=[]}
   return false;
  }finally{
-  fileCenterLoading=false;
-  renderFileCenter();
+  if(requestId===fileCenterRequestId){fileCenterLoading=false;renderFileCenter()}
  }
 }
 function fileFolderBreadcrumbText(){
