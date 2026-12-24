@@ -763,6 +763,11 @@ function renderFinance(){
  }).join('')+'</tbody></table></div>':'Ainda não existem movimentos financeiros. Regista acima receitas e despesas.';
  window.lucide?.createIcons();
 }
+function reportPeriodStart(){
+ const value=$('reportPeriod')?.value||'180';
+ if(value==='all')return null;
+ const date=new Date();date.setHours(0,0,0,0);date.setDate(date.getDate()-Number(value)+1);return date;
+}
 function renderBusinessStatistics(){
  if(!adminActionsAllowed())return;
  const box=$('businessStatistics'),monthly=$('monthlyStatistics');if(!box||!monthly)return;
@@ -776,8 +781,37 @@ function renderBusinessStatistics(){
  for(let i=5;i>=0;i--){const d=new Date();d.setDate(1);d.setMonth(d.getMonth()-i);const key=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');const income=financeRecords.filter(r=>r.record_type==='Receita'&&r.status==='Pago'&&(r.paid_at||r.created_at||'').slice(0,7)===key).reduce((n,r)=>n+Number(r.amount),0)+monthlyPlanPayments.filter(p=>(p.paid_at||'').slice(0,7)===key).reduce((n,p)=>n+Number(p.amount),0);const expense=financeRecords.filter(r=>r.record_type==='Despesa'&&r.status==='Pago'&&(r.paid_at||r.created_at||'').slice(0,7)===key).reduce((n,r)=>n+Number(r.amount),0);months.push({label:d.toLocaleDateString('pt-PT',{month:'long',year:'numeric'}),income,expense})}
  const max=Math.max(1,...months.flatMap(m=>[m.income,m.expense]));
  monthly.innerHTML='<table><thead><tr><th>Mês</th><th>Receitas</th><th>Despesas</th><th>Saldo</th><th>Evolução</th></tr></thead><tbody>'+months.map(m=>'<tr><td>'+escapeHtml(m.label)+'</td><td>'+euro(m.income)+'</td><td>'+euro(m.expense)+'</td><td><b>'+euro(m.income-m.expense)+'</b></td><td><div style="display:grid;gap:4px;min-width:100px"><span style="display:block;height:6px;border-radius:8px;background:#159b76;width:'+Math.round(m.income/max*100)+'%"></span><span style="display:block;height:6px;border-radius:8px;background:#e59a36;width:'+Math.round(m.expense/max*100)+'%"></span></div></td></tr>').join('')+'</tbody></table>';
- window.lucide?.createIcons();
+ renderAutomaticReport();window.lucide?.createIcons();
 }
+function renderAutomaticReport(){
+ if(!adminActionsAllowed())return;
+ const summary=$('automaticReportSummary'),metrics=$('automaticReportMetrics'),details=$('automaticReportDetails');
+ if(!summary||!metrics||!details)return;
+ const start=reportPeriodStart(),inRange=value=>{if(!start)return true;if(!value)return false;const date=new Date(value);return !Number.isNaN(date.getTime())&&date>=start};
+ const rangeLabel=$('reportPeriod')?.selectedOptions?.[0]?.textContent||'Últimos 6 meses';
+ const clients=customerProfiles().filter(c=>inRange(c.created_at));
+ const newProjects=projects.filter(p=>inRange(p.created_at));
+ const finished=projects.filter(p=>p.status==='Concluído'&&inRange(p.finished_at||p.updated_at||p.created_at));
+ const newProjectRequests=projectRequests.filter(r=>inRange(r.created_at));
+ const newContactRequests=requests.filter(r=>inRange(r.created_at));
+ const incomeRows=financeRecords.filter(r=>r.record_type==='Receita'&&r.status==='Pago'&&inRange(r.paid_at||r.created_at));
+ const expenseRows=financeRecords.filter(r=>r.record_type==='Despesa'&&r.status==='Pago'&&inRange(r.paid_at||r.created_at));
+ const planIncome=monthlyPlanPayments.filter(p=>inRange(p.paid_at));
+ const income=incomeRows.reduce((n,r)=>n+Number(r.amount),0)+planIncome.reduce((n,p)=>n+Number(p.amount),0);
+ const expense=expenseRows.reduce((n,r)=>n+Number(r.amount),0),balance=income-expense;
+ const pending=projectRequests.filter(r=>r.decision_status==='Pendente').length+requests.filter(r=>(r.decision_status||'Pendente')==='Pendente').length;
+ const rows=[['Clientes existentes',customerProfiles().length],['Novos clientes no período',clients.length],['Projetos criados no período',newProjects.length],['Projetos concluídos no período',finished.length],['Pedidos de projeto recebidos',newProjectRequests.length],['Pedidos de contacto recebidos',newContactRequests.length],['Receitas pagas',euro(income)],['Despesas pagas',euro(expense)],['Saldo',euro(balance)],['Pedidos pendentes (total atual)',pending]];
+ const generated=new Date();
+ summary.textContent='No período «'+rangeLabel+'», foram registados '+clients.length+' novos clientes, '+newProjects.length+' novos projetos e '+finished.length+' projetos concluídos. As receitas recebidas totalizaram '+euro(income)+', as despesas pagas '+euro(expense)+' e o saldo foi '+euro(balance)+'. Existem atualmente '+pending+' pedidos pendentes. Relatório atualizado automaticamente com os dados disponíveis.';
+ $('reportGeneratedAt').textContent='Atualizado em '+generated.toLocaleString('pt-PT');
+ metrics.innerHTML=[['Novos clientes',clients.length,'users'],['Novos projetos',newProjects.length,'folder-plus'],['Concluídos',finished.length,'check-circle'],['Pedidos recebidos',newProjectRequests.length+newContactRequests.length,'inbox'],['Receitas recebidas',euro(income),'trending-up'],['Despesas pagas',euro(expense),'receipt'],['Saldo do período',euro(balance),'wallet'],['Pedidos pendentes',pending,'clock']].map(x=>'<article class="stat"><div class="stat-top"><span>'+x[0]+'</span><span class="stat-icon"><i data-lucide="'+x[2]+'"></i></span></div><strong style="font-size:20px">'+x[1]+'</strong></article>').join('');
+ details.innerHTML='<table><thead><tr><th>Indicador</th><th>Resultado</th></tr></thead><tbody>'+rows.map(r=>'<tr><td>'+escapeHtml(r[0])+'</td><td><b>'+escapeHtml(r[1])+'</b></td></tr>').join('')+'</tbody></table>';
+ window.lucide?.createIcons();
+ const csv='\\uFEFF'+[['Indicador','Resultado'],...rows].map(row=>row.map(cell=>'"'+String(cell??'').replace(/"/g,'""')+'"').join(';')).join('\\r\\n');
+ const csvButton=$('reportCsvBtn');if(csvButton)csvButton.onclick=()=>{const blob=new Blob([csv],{type:'text/csv;charset=utf-8'}),url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download='vibe-digital-relatorio-'+generated.toISOString().slice(0,10)+'.csv';document.body.appendChild(link);link.click();link.remove();URL.revokeObjectURL(url)};
+ const printButton=$('reportPrintBtn');if(printButton)printButton.onclick=()=>{const win=window.open('','_blank');if(!win){alert('Permite a abertura da janela de impressão para exportar o relatório em PDF.');return}win.document.write('<!doctype html><html lang="pt-PT"><head><meta charset="utf-8"><title>Relatório Vibe Digital</title><style>body{font:14px Arial,sans-serif;color:#172b45;padding:32px}h1{color:#092448}small{color:#718198}table{width:100%;border-collapse:collapse;margin-top:24px}th,td{text-align:left;padding:11px;border-bottom:1px solid #ddd}th{background:#f2f6fb}.summary{line-height:1.7;background:#f4f8fd;padding:15px;border-radius:8px}</style></head><body><h1>Vibe Digital — Relatório</h1><small>'+escapeHtml(rangeLabel)+' · Gerado em '+escapeHtml(generated.toLocaleString('pt-PT'))+'</small><p class="summary">'+escapeHtml(summary.textContent)+'</p><table><thead><tr><th>Indicador</th><th>Resultado</th></tr></thead><tbody>'+rows.map(r=>'<tr><td>'+escapeHtml(r[0])+'</td><td>'+escapeHtml(r[1])+'</td></tr>').join('')+'</tbody></table><script>window.onload=()=>window.print()<\\/script></body></html>');win.document.close()};
+}
+$('reportPeriod')?.addEventListener('change',renderAutomaticReport);
 $('financeRecordForm')?.addEventListener('submit',async e=>{
  e.preventDefault();if(!adminActionsAllowed())return;
  const button=$('financeSaveBtn');button.disabled=true;button.textContent='A guardar…';
