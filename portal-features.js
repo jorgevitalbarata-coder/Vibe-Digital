@@ -20,7 +20,7 @@ function ensureViews(){
  const main=document.querySelector('#appView .main');if(!main)return;
  ['referrals','help'].forEach(id=>{if(!$('view-'+id)){const n=document.createElement('div');n.className='section-view';n.id='view-'+id;main.appendChild(n)}});
 }
-const adminPanelIds=['vibeTasksHomePanel','vibeTasksProjectPanel','vibeOnboardAdminPanel','vibeGoalsPanel','vibeRulesPanel'];
+const adminPanelIds=['vibeTasksHomePanel','vibeTasksProjectPanel','vibeOnboardHomePanel','vibeOnboardAdminPanel','vibeGoalsPanel','vibeRulesPanel'];
 function panel(parent,id,title,sub,body,prepend){
  const p=$(parent);if(!p)return;
  let box=$(id);if(!box){box=document.createElement('section');box.id=id;box.className='panel vibe-extra';if(prepend)p.prepend(box);else p.appendChild(box)}
@@ -103,6 +103,15 @@ function renderOnboarding(){
   panel('view-overview','vibeOnboardPanel','Primeiros passos','ACOMPANHAMENTO DA TUA INTEGRAÇÃO',featureError('onboarding_steps')+'<b>'+done+' de '+items.length+' etapas concluídas</b><div class="vibe-extra-progress"><span style="width:'+pc+'%"></span></div><small class="vibe-extra-note">'+pc+'% concluído</small><div class="vibe-extra-list">'+content+'</div>',true);
  }else{
   const clients=customerRows();
+  const totals=clients.reduce((acc,p)=>{
+   const steps=data.onboard.filter(x=>x.client_id===p.id);
+   acc.total+=steps.length;acc.done+=steps.filter(x=>x.is_completed).length;
+   if(steps.length&&steps.some(x=>!x.is_completed))acc.pending++;
+   return acc;
+  },{total:0,done:0,pending:0});
+  const overall=totals.total?Math.round(totals.done/totals.total*100):0;
+  const homeBody=featureError('onboarding_steps')+'<div class="vibe-extra-grid"><article class="vibe-extra-article"><h4>'+clients.length+'</h4><p>Clientes acompanhados</p></article><article class="vibe-extra-article"><h4>'+totals.done+'/'+totals.total+'</h4><p>Etapas concluídas</p></article><article class="vibe-extra-article"><h4>'+overall+'%</h4><p>Progresso global</p></article></div><div class="vibe-extra-progress"><span style="width:'+overall+'%"></span></div><p class="vibe-extra-note">'+totals.pending+' cliente(s) com etapas por concluir.</p><button type="button" class="action" data-open-view="clients">Ver acompanhamento por cliente</button>';
+  panel('view-overview','vibeOnboardHomePanel','Onboarding de clientes','RESUMO DA INTEGRAÇÃO',homeBody);
   const list=clients.map(p=>{
    const steps=data.onboard.filter(x=>x.client_id===p.id).sort((a,b)=>a.sort_order-b.sort_order);
    const done=steps.filter(x=>x.is_completed).length,pc=steps.length?Math.round(done/steps.length*100):0;
