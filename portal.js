@@ -2445,26 +2445,72 @@ async function renameClientFolder(folderId){
  say('fileCenterStatus','Pasta renomeada com sucesso.');
 }
 async function deleteClientFolder(folderId){
- const folder=fileFolders.find(item=>item.id===folderId);if(!folder)return;
+ const folder=fileFolders.find(item=>String(item.id)===String(folderId));if(!folder)return;
  const clientId=fileFolderRoot();
- const [children,documents]=await Promise.all([
-  supabase.from('client_file_folders').select('id',{count:'exact',head:true}).eq('client_id',clientId).eq('parent_id',folderId).is('deleted_at',null),
-  supabase.from('client_file_documents').select('id',{count:'exact',head:true}).eq('client_id',clientId).eq('folder_id',folderId).is('deleted_at',null)
- ]);
- if(children.error||documents.error){say('fileCenterStatus','Não foi possível verificar o conteúdo da pasta.');return}
- const total=(children.count||0)+(documents.count||0);
- if(total){say('fileCenterStatus','A pasta não pode ser eliminada porque contém '+(children.count||0)+' subpasta(s) e '+(documents.count||0)+' ficheiro(s). Move ou elimina primeiro o conteúdo.');return}
- if(!confirm('Eliminar a pasta vazia "'+folder.name+'"?'))return;
- const {data,error}=await supabase.from('client_file_folders').update({deleted_at:new Date().toISOString()}).eq('id',folderId).eq('client_id',clientId).is('deleted_at',null).select('id').maybeSingle();
- if(error||!data?.id){say('fileCenterStatus','Não foi possível eliminar a pasta: '+(error?.message||'registo não encontrado'));return}
- if(currentFileFolder===folderId)currentFileFolder=folder.parent_id||'';
- await loadFiles();say('fileCenterStatus','Pasta eliminada.');
+ if(!clientId||String(folder.client_id)!==String(clientId)){say('fileCenterStatus','Pasta de outro cliente: operação bloqueada.');return}
+ // Reúne a pasta e todas as descendentes antes de eliminar.
+ const subtree=new Set([String(folder.id)]);
+ let changed=true;
+ while(changed){
+  changed=false;
+  for(const item of fileFolders){
+   if(String(item.client_id)===String(clientId)&&item.parent_id&&subtree.has(String(item.parent_id))&&!subtree.has(String(item.id))){
+    subtree.add(String(item.id));changed=true;
+   }
+  }
+ }
+ const subtreeFolders=fileFolders.filter(item=>subtree.has(String(item.id)));
+ const subtreeFiles=files.filter(item=>String(item.client_id)===String(clientId)&&item.folder_id&&subtree.has(String(item.folder_id)));
+ if(!confirm('Eliminar a pasta "'+folder.name+'" e todo o seu conteúdo? Serão eliminadas '+subtreeFolders.length+' pasta(s) e '+subtreeFiles.length+' ficheiro(s). Esta ação não pode ser desfeita.'))return;
+ const stamp=new Date().toISOString(),folderIds=subtreeFolders.map(item=>item.id),fileIds=subtreeFiles.map(item=>item.id);
+ say('fileCenterStatus','A eliminar a pasta e todo o conteúdo…');
+ try{
+  if(fileIds.length){
+   const {data,error}=await supabase.from('client_file_documents').update({deleted_at:stamp}).eq('client_id',clientId).in('id',fileIds).is('deleted_at',null).select('id');
+   if(error||data?.length!==fileIds.length)throw new Error(error?.message||'Nem todos os ficheiros foram marcados para eliminação.');
+  }
+  const {data:deletedFolders,error:folderError}=await supabase.from('client_file_folders').update({deleted_at:stamp,updated_at:stamp}).eq('client_id',clientId).in('id',folderIds).is('deleted_at',null).select('id');
+  if(folderError||deletedFolders?.length!==folderIds.length)throw new Error(folderError?.message||'Nem todas as pastas foram marcadas para eliminação.');
+  const paths=subtreeFiles.map(item=>item.storage_path).filter(Boolean);
+  for(let index=0;index<paths.length;index+=100){
+   const {error}=await supabase.storage.from(BUCKET).remove(paths.slice(index,index+100));
+   if(error)throw new Error('Os registos foram marcados, mas o Storage não conseguiu remover todos os ficheiros: '+error.message);
+  }
+  if(subtree.has(String(currentFileFolder)))currentFileFolder=folder.parent_id||'';
+  await loadFiles();
+  say('fileCenterStatus','Pasta e conteúdo eliminados: '+subtreeFolders.length+' pasta(s) e '+subtreeFiles.length+' ficheiro(s).');
+ }catch(error){
+  // Reverte os marcadores de eliminação quando a operação falha antes da remoção física.
+  await Promise.all([
+   fileIds.length?supabase.from('client_file_documents').update({deleted_at:null}).eq('client_id',clientId).in('id',fileIds):Promise.resolve({}),
+   folderIds.length?supabase.from('client_file_folders').update({deleted_at:null}).eq('client_id',clientId).in('id',folderIds):Promise.resolve({})
+  ]);
+  await loadFiles();
+  say('fileCenterStatus','Não foi possível concluir a eliminação: '+(error?.message||'erro desconhecido'));
+ }
+}
+async function removeFileFromFolder(documentId){
+ const file=files.find(item=>String(item.id)===String(documentId)),clientId=fileFolderRoot();
+ if(!file||!clientId||String(file.client_id)!==String(clientId)){say('fileCenterStatus','Ficheiro de outro cliente: operação bloqueada.');return}
+ if(!file.folder_id){say('fileCenterStatus','Este ficheiro já está na raiz do cliente.');return}
+ const {data,error}=await supabase.from('client_file_documents').update({folder_id:null}).eq('id',file.id).eq('client_id',clientId).is('deleted_at',null).select('id,folder_id').maybeSingle();
+ if(error||!data?.id){say('fileCenterStatus','Não foi possível tirar o ficheiro da pasta: '+(error?.message||'registo não encontrado'));return}
+ file.folder_id=null;writeFileCenterCache(clientId);renderFileCenter();say('fileCenterStatus','Ficheiro retirado da pasta e colocado na raiz.');
+}
+async function removeFolderFromParent(folderId){
+ const folder=fileFolders.find(item=>String(item.id)===String(folderId)),clientId=fileFolderRoot();
+ if(!folder||!clientId||String(folder.client_id)!==String(clientId)){say('fileCenterStatus','Pasta de outro cliente: operação bloqueada.');return}
+ if(!folder.parent_id){say('fileCenterStatus','Esta pasta já está na raiz do cliente.');return}
+ const {data,error}=await supabase.from('client_file_folders').update({parent_id:null,updated_at:new Date().toISOString()}).eq('id',folder.id).eq('client_id',clientId).is('deleted_at',null).select('id,parent_id').maybeSingle();
+ if(error||!data?.id){say('fileCenterStatus','Não foi possível tirar a pasta da pasta-mãe: '+(error?.message||'registo não encontrado'));return}
+ folder.parent_id=null;writeFileCenterCache(clientId);renderFileCenter();say('fileCenterStatus','Pasta retirada da pasta-mãe e colocada na raiz. O conteúdo manteve-se.');
 }
 function closeFileContextMenu(){if(fileContextMenu){fileContextMenu.remove();fileContextMenu=null}}
 function showFileContextMenu(event,type,id){
  closeFileContextMenu();
  const menu=document.createElement('div');menu.className='file-context-menu';
- const actions=type==='folder'?[['Renomear pasta',()=>renameClientFolder(id)],['Eliminar pasta',()=>deleteClientFolder(id),'danger']]:[['Eliminar ficheiro',()=>deleteClientFile(id),'danger']];
+ const item=type==='folder'?fileFolders.find(row=>String(row.id)===String(id)):files.find(row=>String(row.id)===String(id));
+ const actions=type==='folder'?[['Abrir pasta',()=>{currentFileFolder=id;renderFileCenter()}],...(item?.parent_id?[['Tirar desta pasta',()=>removeFolderFromParent(id)]]:[]),['Renomear pasta',()=>renameClientFolder(id)],['Eliminar pasta e conteúdo',()=>deleteClientFolder(id),'danger']]:[...(item?.folder_id?[['Tirar desta pasta',()=>removeFileFromFolder(id)]]:[]),['Eliminar ficheiro',()=>deleteClientFile(id),'danger']];
  actions.forEach(([label,action,style])=>{const button=document.createElement('button');button.type='button';button.textContent=label;if(style)button.className=style;button.onclick=()=>{closeFileContextMenu();action()};menu.appendChild(button)});
  document.body.appendChild(menu);const x=Math.min(event.clientX,window.innerWidth-190),y=Math.min(event.clientY,window.innerHeight-90);menu.style.left=Math.max(6,x)+'px';menu.style.top=Math.max(6,y)+'px';fileContextMenu=menu;
 }
