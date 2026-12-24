@@ -31,7 +31,7 @@ function redirectAfterLogin(){
  window.location.replace(target);
  return true;
 }
-const navItems=()=>isClientUI()?[['overview','house','Início'],['projects','folder','Projetos'],['plans','credit-card','Planos'],['chat','messages-square','Chat'],['notifications','bell','Notificações'],['content','file-text','Conteúdos'],['approvals','check-circle','Aprovações'],['files','folder-open','Materiais'],['settings','settings','Definições']]:[['overview','house','Início'],['projects','folder','Projetos'],['archived','archive','Arquivados / Terminados'],['project-requests','inbox','Pedidos de projetos'],['deliveries','package-check','Entregas'],['monthly-plans','credit-card','Planos mensais'],['admin-notifications','bell','Notificações'],['universe-publications','camera','Universo Vibe — Publicações'],['content','file-text','Conteúdos'],['approvals','check-circle','Aprovações'],['clients','users','Clientes'],['chat','messages-square','Chat'],['requests','clipboard-list','Pedidos'],['rejected','ban','Recusados'],['files','folder-open','Ficheiros'],['finances','banknote','Finanças'],['statistics','chart-no-axes-combined','Estatísticas'],['settings','settings','Definições']];
+const navItems=()=>isClientUI()?[['overview','house','Início'],['projects','folder','Projetos'],['plans','credit-card','Planos'],['chat','messages-square','Chat'],['notifications','bell','Notificações'],['content','file-text','Conteúdos'],['approvals','check-circle','Aprovações'],['files','folder-open','Centro de ficheiros'],['settings','settings','Definições']]:[['overview','house','Início'],['projects','folder','Projetos'],['archived','archive','Arquivados / Terminados'],['project-requests','inbox','Pedidos de projetos'],['deliveries','package-check','Entregas'],['monthly-plans','credit-card','Planos mensais'],['admin-notifications','bell','Notificações'],['universe-publications','camera','Universo Vibe — Publicações'],['content','file-text','Conteúdos'],['approvals','check-circle','Aprovações'],['clients','users','Clientes'],['chat','messages-square','Chat'],['requests','clipboard-list','Pedidos'],['rejected','ban','Recusados'],['files','folder-open','Centro de ficheiros'],['finances','banknote','Finanças'],['statistics','chart-no-axes-combined','Estatísticas'],['settings','settings','Definições']];
 function say(id,msg){if($(id))$(id).textContent=msg}
 function setAvatar(profile){const box=$('avatar');if(!box)return;const metadata=profile?.user_metadata||{};const identities=profile?.identities||[];const googleIdentity=identities.find(item=>item.provider==='google');const providers=profile?.app_metadata?.providers||[];const isGoogle=profile?.app_metadata?.provider==='google'||providers.includes('google')||Boolean(googleIdentity);const rawPicture=isGoogle?(metadata.avatar_url||metadata.picture||metadata.photo_url||googleIdentity?.identity_data?.avatar_url||googleIdentity?.identity_data?.picture||googleIdentity?.identity_data?.avatar||''):'';let picture='';try{const url=new URL(rawPicture);if(url.protocol==='https:')picture=url.href}catch{}if(picture){box.innerHTML='<img src="'+escapeHtml(picture)+'" alt="Fotografia de perfil" referrerpolicy="no-referrer">';box.classList.add('has-photo')}else{const name=(metadata.full_name||metadata.name||profile?.full_name||profile?.email||'V').trim();box.textContent=(name[0]||'V').toLocaleUpperCase('pt-PT');box.classList.remove('has-photo')}}
 function closeAccountMenu(){const menu=$('accountMenu'),button=$('avatar');if(!menu||!button)return;menu.classList.add('hidden');button.setAttribute('aria-expanded','false')}
@@ -373,11 +373,55 @@ function renderData(){
  document.querySelectorAll('[data-request-detail]').forEach(b=>b.onclick=()=>openRequestDetails(b.dataset.requestDetail));
  document.querySelectorAll('[data-project-request-detail]').forEach(b=>b.onclick=()=>openProjectRequestDetails(b.dataset.projectRequestDetail));
  document.querySelectorAll('[data-request-client]').forEach(cell=>cell.ondblclick=()=>openRequestDetails(cell.dataset.requestClient));
- const clientSelect=$('fileClientSelect');if(clientSelect){clientSelect.innerHTML='<option value="">Seleciona um cliente</option>'+customerProfiles().map(p=>'<option value="'+p.id+'">'+escapeHtml(p.full_name||p.email)+' — '+escapeHtml(p.email)+'</option>').join('');clientSelect.classList.toggle('hidden',!isAdmin)}
- $('filesList').className=files.length?'':'empty';
- $('filesList').innerHTML=files.length?files.map(f=>'<div class="file-row"><div><b>'+escapeHtml(f.name)+'</b><small style="display:block;color:#91a0b0">'+(isAdmin?'Cliente: '+escapeHtml(profiles.find(p=>p.id===f.client_id)?.full_name||profiles.find(p=>p.id===f.client_id)?.email||'')+' · ':'')+new Date(f.created_at||Date.now()).toLocaleDateString('pt-PT')+'</small></div><a href="#" data-file="'+escapeHtml(f.path)+'">Abrir ficheiro ➜</a></div>').join(''):'Ainda não existem ficheiros.';
- document.querySelectorAll('[data-file]').forEach(a=>a.onclick=async e=>{e.preventDefault();const {data,error}=await supabase.storage.from(BUCKET).createSignedUrl(a.dataset.file,60);if(error){alert('Não foi possível abrir o ficheiro: '+error.message);return}window.open(data.signedUrl,'_blank','noopener')});
+ const clientSelect=$('fileClientSelect');if(clientSelect){const previous=clientSelect.value;clientSelect.innerHTML='<option value="">Seleciona um cliente</option>'+customerProfiles().map(p=>'<option value="'+p.id+'">'+escapeHtml(p.full_name||p.email)+' — '+escapeHtml(p.email)+'</option>').join('');clientSelect.classList.toggle('hidden',!isAdmin);if(customerProfiles().some(p=>p.id===previous))clientSelect.value=previous}
+ renderFileCenter();
 }
+function fileKind(file){
+ const mime=String(file.mimetype||file.metadata?.mimetype||'').toLowerCase(),ext=(file.name.split('.').pop()||'').toLowerCase();
+ if(mime.startsWith('image/')||['jpg','jpeg','png','webp','gif','svg'].includes(ext))return 'image';
+ if(mime.startsWith('video/')||['mp4','webm','mov','m4v'].includes(ext))return 'video';
+ if(['zip','rar','7z'].includes(ext))return 'archive';
+ if(mime.includes('pdf')||mime.includes('text')||['pdf','txt','doc','docx','xls','xlsx','ppt','pptx','csv'].includes(ext))return 'document';
+ return 'other';
+}
+function fileKindLabel(kind){return ({image:'Imagem',video:'Vídeo',archive:'Arquivo ZIP',document:'Documento',other:'Outro'})[kind]||'Ficheiro'}
+function fileSizeLabel(bytes){if(!bytes)return 'Tamanho indisponível';const units=['B','KB','MB','GB'];let n=bytes,i=0;while(n>=1024&&i<units.length-1){n/=1024;i++}return n.toLocaleString('pt-PT',{maximumFractionDigits:1})+' '+units[i]}
+function renderFileCenter(){
+ const box=$('filesList');if(!box)return;
+ const query=($('fileSearch')?.value||'').trim().toLocaleLowerCase('pt-PT');
+ const kind=$('fileTypeFilter')?.value||'';
+ const clientFilter=isAdmin?($('fileClientSelect')?.value||''):'';
+ let visible=files.filter(file=>{
+  const client=profiles.find(p=>String(p.id)===String(file.client_id));
+  const label=(file.name+' '+(client?.full_name||'')+' '+(client?.email||'')).toLocaleLowerCase('pt-PT');
+  return (!query||label.includes(query))&&(!kind||fileKind(file)===kind)&&(!clientFilter||String(file.client_id)===clientFilter);
+ });
+ const sort=$('fileSort')?.value||'newest';
+ visible.sort((a,b)=>sort==='oldest'?new Date(a.created_at||0)-new Date(b.created_at||0):sort==='name'?a.name.localeCompare(b.name,'pt-PT'):sort==='largest'?(b.size||0)-(a.size||0):new Date(b.created_at||0)-new Date(a.created_at||0));
+ const totalSize=files.reduce((sum,file)=>sum+(file.size||0),0);
+ const stats=$('fileCenterStats');if(stats)stats.innerHTML=[['Ficheiros',files.length,'files'],['Imagens',files.filter(f=>fileKind(f)==='image').length,'image'],['Documentos',files.filter(f=>fileKind(f)==='document').length,'file-text'],['Espaço listado',fileSizeLabel(totalSize),'hard-drive']].map(x=>'<article class="stat"><div class="stat-top"><span>'+x[0]+'</span><span class="stat-icon"><i data-lucide="'+x[2]+'"></i></span></div><strong>'+x[1]+'</strong></article>').join('');
+ const count=$('fileCountLabel');if(count)count.textContent=visible.length+' de '+files.length+' ficheiro(s)';
+ box.className=visible.length?'file-center-grid':'file-center-grid empty';
+ if(!visible.length){box.textContent=files.length?'Não foram encontrados ficheiros com estes filtros.':'Ainda não existem ficheiros. Envia o primeiro acima.';window.lucide?.createIcons();return}
+ box.innerHTML=visible.map(file=>{
+  const kind=fileKind(file),client=profiles.find(p=>String(p.id)===String(file.client_id)),date=file.created_at?new Date(file.created_at).toLocaleDateString('pt-PT'):'Data indisponível';
+  const clientLabel=isAdmin?'<span class="file-client-tag">'+escapeHtml(client?.full_name||client?.email||'Cliente')+'</span>':'';
+  return '<article class="file-card"><div class="file-card-top"><span class="file-type-icon"><i data-lucide="'+({image:'image',video:'video',archive:'archive',document:'file-text',other:'file'}[kind])+'"></i></span>'+clientLabel+'</div><div class="file-card-name" title="'+escapeHtml(file.name)+'">'+escapeHtml(file.name)+'</div><div class="file-card-meta">'+fileKindLabel(kind)+' · '+fileSizeLabel(file.size)+'<br>'+date+(file.path.split('/').length>2?' · Material de projeto':'')+'</div><div class="file-card-actions"><button class="action" type="button" data-file-open="'+escapeHtml(file.path)+'">Abrir / transferir</button>'+(isAdmin?'<button class="action danger" type="button" data-file-delete="'+escapeHtml(file.path)+'">Eliminar</button>':'')+'</div></article>';
+ }).join('');
+ box.querySelectorAll('[data-file-open]').forEach(button=>button.onclick=async()=>{
+  const {data,error}=await supabase.storage.from(BUCKET).createSignedUrl(button.dataset.fileOpen,120,{download:true});
+  if(error){say('fileCenterStatus','Não foi possível abrir o ficheiro: '+error.message);return}
+  window.open(data.signedUrl,'_blank','noopener');
+ });
+ box.querySelectorAll('[data-file-delete]').forEach(button=>button.onclick=async()=>{
+  if(!isAdmin||!confirm('Eliminar definitivamente este ficheiro? Esta ação não pode ser desfeita.'))return;
+  button.disabled=true;const {error}=await supabase.storage.from(BUCKET).remove([button.dataset.fileDelete]);
+  if(error){say('fileCenterStatus','Não foi possível eliminar: '+error.message);button.disabled=false;return}
+  say('fileCenterStatus','Ficheiro eliminado.');await loadData();
+ });
+ window.lucide?.createIcons();
+}
+['fileSearch','fileTypeFilter','fileSort','fileClientSelect'].forEach(id=>$(id)?.addEventListener(id==='fileSearch'?'input':'change',renderFileCenter));
 function openProjectRequestModal(requestType='Projeto novo'){
  const form=$('projectRequestForm');if(!form)return;
  form.reset();
@@ -536,7 +580,27 @@ async function updateRequestDecision(id,decision){
  else if(decision==='Em espera')alert('Cliente colocado em espera. O projeto ficará registado com esse estado.');
  else alert('Pedido recusado. Foi movido para a secção Recusados.');
 }
-$('uploadFileBtn').onclick=async()=>{const file=$('fileInput').files[0];if(!file){alert('Escolhe primeiro um ficheiro.');return}if(file.size>50*1024*1024){alert('O ficheiro ultrapassa o limite de 50 MB.');return}const clientId=isClientPreview()?activeClientId():(isAdmin?$('fileClientSelect').value:user.id);if(!clientId){alert('Seleciona o cliente a quem pertence o ficheiro.');return}const safeName=file.name.normalize('NFKD').replace(/[^\w.-]+/g,'_');const path=clientId+'/'+Date.now()+'-'+safeName;$('uploadFileBtn').disabled=true;$('uploadFileBtn').textContent='A enviar…';const {error}=await supabase.storage.from(BUCKET).upload(path,file,{upsert:false,contentType:file.type||'application/octet-stream'});$('uploadFileBtn').disabled=false;$('uploadFileBtn').textContent='Enviar ficheiro';if(error){alert('Não foi possível enviar: '+error.message);return}const activityResult=await supabase.rpc('log_vibe_file_upload',{p_client_id:clientId,p_file_path:path});if(activityResult.error)console.warn('O ficheiro foi enviado, mas não foi possível registar a atividade:',activityResult.error);$('fileInput').value='';await loadData();alert('Ficheiro enviado com sucesso.')};
+$('uploadFileBtn').onclick=async()=>{
+ const input=$('fileInput'),chosen=Array.from(input.files||[]);
+ if(!chosen.length){say('fileCenterStatus','Seleciona pelo menos um ficheiro.');return}
+ if(chosen.some(file=>file.size>50*1024*1024)){say('fileCenterStatus','Cada ficheiro pode ter no máximo 50 MB.');return}
+ const clientId=isClientPreview()?activeClientId():(isAdmin?$('fileClientSelect').value:user.id);
+ if(!clientId){say('fileCenterStatus','Seleciona o cliente a quem pertencem os ficheiros.');return}
+ const button=$('uploadFileBtn');button.disabled=true;button.textContent='A enviar…';let uploaded=0;
+ try{
+  for(const file of chosen){
+   const safeName=file.name.normalize('NFKD').replace(/[^\w.-]+/g,'_');
+   const path=clientId+'/'+Date.now()+'-'+uploaded+'-'+safeName;
+   const {error}=await supabase.storage.from(BUCKET).upload(path,file,{upsert:false,contentType:file.type||'application/octet-stream'});
+   if(error)throw new Error('Não foi possível enviar '+file.name+': '+error.message);
+   uploaded++;
+   const activityResult=await supabase.rpc('log_vibe_file_upload',{p_client_id:clientId,p_file_path:path});
+   if(activityResult.error)console.warn('Ficheiro enviado, mas sem registo de atividade:',activityResult.error);
+  }
+  input.value='';say('fileCenterStatus',uploaded+' ficheiro(s) enviado(s) com sucesso.');await loadData();
+ }catch(error){say('fileCenterStatus',uploaded+' ficheiro(s) enviados. '+error.message);await loadData()}
+ finally{button.disabled=false;button.innerHTML='<i data-lucide="upload"></i> Enviar ficheiros';window.lucide?.createIcons()}
+};
 $('avatar')?.addEventListener('click',e=>{e.stopPropagation();toggleAccountMenu()});
 $('accountMenu')?.addEventListener('click',e=>e.stopPropagation());
 document.addEventListener('click',closeAccountMenu);
@@ -1260,10 +1324,19 @@ function openView(id){
 }
 async function loadFiles(){
  files=[];
- const folders=isClientUI()?[activeClientId()]:customerProfiles().map(x=>x.id);
- for(const folder of folders.filter(Boolean)){
-  const {data,error}=await supabase.storage.from(BUCKET).list(folder,{limit:100,sortBy:{column:'created_at',order:'desc'}});
-  if(!error&&data)for(const f of data)if(f.name&&f.id)files.push({name:f.name,path:folder+'/'+f.name,created_at:f.created_at,metadata:f.metadata,client_id:folder});
+ const folders=(isClientUI()?[activeClientId()]:customerProfiles().map(x=>x.id)).filter(Boolean);
+ for(const clientId of folders){
+  const walk=async(folder,depth=0)=>{
+   const {data,error}=await supabase.storage.from(BUCKET).list(folder,{limit:200,sortBy:{column:'created_at',order:'desc'}});
+   if(error){console.warn('Não foi possível listar '+folder,error);return}
+   for(const item of data||[]){
+    if(!item.name)continue;
+    const path=folder+'/'+item.name;
+    if(item.id){files.push({name:item.name,path,created_at:item.created_at,updated_at:item.updated_at,metadata:item.metadata||{},client_id:clientId,size:Number(item.metadata?.size||0),mimetype:item.metadata?.mimetype||''})}
+    else if(depth<2)await walk(path,depth+1);
+   }
+  };
+  await walk(clientId);
  }
 }
 loadData=async function(){
