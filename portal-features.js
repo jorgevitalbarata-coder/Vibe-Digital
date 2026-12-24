@@ -65,6 +65,7 @@ async function load(){
    if(missing.length){const {error}=await db().from('onboarding_steps').insert(missing);if(!error)data.onboard=await query('onboarding_steps',q=>q.order('sort_order'));else console.warn('Onboarding:',error.message)}
   }
   if(!a&&!preview()&&clientId()&&!data.codes.some(x=>x.client_id===clientId()))await makeCode(false);
+  delete data.errors.module;
   render();
  }catch(error){console.error('Não foi possível carregar as funcionalidades adicionais:',error);data.errors.module=error?.message||String(error);render()}
  finally{loading=false;if(queued){queued=false;setTimeout(load,300)}}
