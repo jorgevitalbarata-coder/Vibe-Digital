@@ -19,6 +19,10 @@ jobs:
       - name: Check JavaScript syntax
         run: |
           node --check portal.js
+          node --check portal-features.js
+          node --check public-features.js
+          node --check help-public.js
+          node --check vibe-core.js
           node --check portal-config.js
           node --check pwa.js
           node --check service-worker.js
