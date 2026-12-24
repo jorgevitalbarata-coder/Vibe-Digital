@@ -125,3 +125,36 @@ join public.profiles p on p.id::text=split_part(o.name,'/',1)
 where o.bucket_id='vibe-client-files'
   and regexp_replace(o.name,'^.*/','') <> '.vibe-folder'
 on conflict(storage_path) do nothing;
+
+
+-- O registo de atividade valida o utilizador e o prefixo do cliente antes de escrever.
+create or replace function public.log_vibe_file_upload(p_client_id uuid, p_file_path text)
+returns void
+language plpgsql
+security definer
+set search_path to ''
+as $function$
+begin
+ if auth.uid() is null then raise exception 'É necessário iniciar sessão.'; end if;
+ if p_client_id is null or p_file_path is null
+    or split_part(p_file_path,'/',1) <> p_client_id::text then
+  raise exception 'Caminho de ficheiro inválido para este cliente.';
+ end if;
+ if not public.is_vibe_admin() and p_client_id <> auth.uid() then
+  raise exception 'Não tens permissão para registar este ficheiro.';
+ end if;
+ if not exists(
+  select 1 from storage.objects
+  where bucket_id='vibe-client-files' and name=p_file_path
+    and split_part(name,'/',1)=p_client_id::text
+ ) then
+  raise exception 'O ficheiro não foi encontrado na pasta do cliente.';
+ end if;
+ insert into public.activity_logs(actor_id,client_id,event,details,event_type,description)
+ values(auth.uid(),p_client_id,'file',
+  'Foi enviado um ficheiro: '||regexp_replace(p_file_path,'^.*/',''),
+  'file','Foi enviado um ficheiro: '||regexp_replace(p_file_path,'^.*/',''));
+end;
+$function$;
+revoke all on function public.log_vibe_file_upload(uuid,text) from public, anon;
+grant execute on function public.log_vibe_file_upload(uuid,text) to authenticated;
