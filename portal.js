@@ -590,7 +590,7 @@ $('uploadFileBtn').onclick=async()=>{
  try{
   for(const file of chosen){
    const safeName=file.name.normalize('NFKD').replace(/[^\w.-]+/g,'_');
-   const path=clientId+'/'+Date.now()+'-'+uploaded+'-'+safeName;
+   const path=clientId+'/'+Date.now()+'-'+crypto.randomUUID()+'-'+safeName;
    const {error}=await supabase.storage.from(BUCKET).upload(path,file,{upsert:false,contentType:file.type||'application/octet-stream'});
    if(error)throw new Error('Não foi possível enviar '+file.name+': '+error.message);
    uploaded++;
