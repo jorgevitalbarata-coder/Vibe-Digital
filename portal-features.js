@@ -214,14 +214,21 @@ async function updateGoal(id,patch){if(!isAdmin())return;const {error}=await db(
 async function editGoal(id){const g=data.goals.find(x=>x.id===id),value=prompt('Valor atual:',String(g.current_value));if(value===null)return;const target=prompt('Meta:',String(g.target_value));if(target===null)return;const v=Number(value),t=Number(target);if(!Number.isFinite(v)||v<0||!Number.isFinite(t)||t<=0){alert('Valores inválidos.');return}await updateGoal(id,{current_value:v,target_value:t})}
 async function deleteGoal(id){if(!isAdmin()||!confirm('Eliminar este objetivo?'))return;const {error}=await db().from('business_goals').delete().eq('id',id);if(error)alert(error.message);else await load()}
 async function makeCodeAndRender(){await makeCode();await load()}
-window.addEventListener('vibe:portal-ready',()=>{
- if(started||!db()||!me())return;started=true;ensureViews();addStyles();load();
- let ch=db().channel('vibe-extra-'+me().id);
- ['onboarding_steps','content_templates','referral_codes','referral_leads','help_articles'].forEach(table=>{ch=ch.on('postgres_changes',{event:'*',schema:'public',table},()=>load())});
- if(isAdmin())['internal_tasks','business_goals','automation_rules'].forEach(table=>{ch=ch.on('postgres_changes',{event:'*',schema:'public',table},()=>load())});
- else ch=ch.on('postgres_changes',{event:'*',schema:'public',table:'client_notifications',filter:'client_id=eq.'+(clientId()||'')},()=>load());
- ch.subscribe();
-});
+function startVibeFeatures(){
+ if(!db()||!me())return;
+ ensureViews();addStyles();
+ if(!started){
+  started=true;
+  let channel=db().channel('vibe-extra-'+me().id);
+  ['onboarding_steps','content_templates','referral_codes','referral_leads','help_articles'].forEach(table=>{channel=channel.on('postgres_changes',{event:'*',schema:'public',table},()=>load())});
+  if(isAdmin())['internal_tasks','business_goals','automation_rules'].forEach(table=>{channel=channel.on('postgres_changes',{event:'*',schema:'public',table},()=>load())});
+  else channel=channel.on('postgres_changes',{event:'*',schema:'public',table:'client_notifications',filter:'client_id=eq.'+(clientId()||'')},()=>load());
+  channel.subscribe();
+ }
+ load();
+}
+window.addEventListener('vibe:portal-ready',startVibeFeatures);
+window.addEventListener('vibe:feature-view-open',event=>{if(event.detail==='help'||event.detail==='referrals')startVibeFeatures()});
 window.addEventListener('vibe:portal-data-updated',()=>{if(started){clearTimeout(window.__vibeExtraRefresh);window.__vibeExtraRefresh=setTimeout(load,350)}});
-if(me()&&$('appView')&&!$('appView').classList.contains('hidden')){started=true;ensureViews();addStyles();load()}
+if(me()&&$('appView')&&!$('appView').classList.contains('hidden'))startVibeFeatures();
 })();
