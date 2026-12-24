@@ -175,7 +175,7 @@ async function loadFiles(){
  }
 }
 
-function customerProfiles(){return profiles.filter(p=>String(p.id)!==String(user?.id))}
+function customerProfiles(){return profiles.filter(p=>String(p.id)!==String(user?.id)&&String(p.id)!=='bafc9688-be59-40ef-984f-59bedc9757aa'&&String(p.email||'').toLowerCase()!=='vibedigital.suport@gmail.com')}
 function findClientProjectRequests(profile){
  return projectRequests
   .filter(r=>String(r.client_id||'')===String(profile.id))
