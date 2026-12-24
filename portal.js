@@ -119,6 +119,7 @@ async function loadFiles(){
    const fullPath=path+'/'+item.name;
    if(item.name==='.vibe-folder'){
     fileFolders.push({name:path.split('/').pop(),path,client_id:clientId});
+    files.push({name:item.name,path:fullPath,created_at:item.created_at,metadata:item.metadata,size:item.metadata?.size||0,client_id:clientId,hidden:true});
    }else if(item.id){
     files.push({name:item.name,path:fullPath,created_at:item.created_at,metadata:item.metadata,size:item.metadata?.size||0,client_id:clientId});
    }else{
@@ -473,7 +474,6 @@ function renderFileCenter(){
     const {error}=await supabase.storage.from(BUCKET).move(file.path,target);
     if(error)throw error;
    }
-   if(!moving.length)throw new Error('Esta pasta está vazia e não foi possível localizar o marcador interno.');
    if(currentFileFolder===oldPath||currentFileFolder.startsWith(oldPath+'/'))currentFileFolder=newPath+currentFileFolder.slice(oldPath.length);
    say('fileCenterStatus','Nome da pasta atualizado.');await loadData();
   }catch(error){say('fileCenterStatus','Não foi possível mudar o nome: '+error.message);await loadFiles();renderFileCenter()}
