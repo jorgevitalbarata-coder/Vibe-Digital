@@ -8,7 +8,7 @@ const $=id=>document.getElementById(id);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const date=v=>v?new Date(String(v).length===10?v+'T12:00:00':v).toLocaleDateString('pt-PT'):'—';
 const defaults=[['perfil','Confirma os teus dados','Revê o nome, o email e os contactos associados à tua conta.',10],['marca','Partilha a identidade da marca','Disponibiliza o logótipo, as cores e algumas referências da marca.',20],['briefing','Define os objetivos','Explica o público, os serviços e os resultados que pretendes alcançar.',30],['materiais','Disponibiliza materiais','Coloca os ficheiros essenciais no Centro de Ficheiros.',40],['arranque','Confirma o plano de trabalho','Revê o âmbito do projeto e os próximos passos com a Vibe Digital.',50]];
-let started=false,loading=false,queued=false,historyTerm='',historyType='',templateTerm='',templateCategory='',helpTerm='',historyClient='',goalSearch='',goalFilter='all',editingGoal=null,editingHelp=null,editingTemplate=null;
+let started=false,loading=false,queued=false,historyTerm='',historyType='',templateTerm='',templateCategory='',helpTerm='',historyClient='',goalSearch='',goalFilter='all',editingGoal=null,editingHelp=null,editingTemplate=null,editingRule=null;
 const data={tasks:[],onboard:[],templates:[],goals:[],rules:[],codes:[],referrals:[],articles:[],notifications:[],history:[],errors:{}};
 function addStyles(){
  if($('vibeNewFeaturesCSS'))return;
@@ -221,13 +221,51 @@ function renderGoals(){
  const body=featureError('business_goals')+'<form id="vGoalForm" class="vibe-extra-form"><div class="vibe-goal-form-head">'+(editing?'Editar objetivo':'Criar novo objetivo')+'</div><div class="field"><label for="vGoalTitle">Objetivo</label><input id="vGoalTitle" required maxlength="160" placeholder="Ex.: Aumentar a carteira de clientes" value="'+esc(editing?.title||'')+'"></div><div class="field"><label for="vGoalUnit">Unidade</label><input id="vGoalUnit" maxlength="30" value="'+esc(editing?.unit||'unidades')+'" placeholder="Ex.: clientes, €, publicações"></div><div class="field"><label for="vGoalTarget">Meta a atingir</label><input id="vGoalTarget" type="number" step="any" min="0.01" required value="'+(editing?esc(String(editing.target_value)):'')+'"></div><div class="field"><label for="vGoalCurrent">Valor atual</label><input id="vGoalCurrent" type="number" step="any" min="0" value="'+(editing?esc(String(editing.current_value)):'0')+'" required></div><div class="field"><label for="vGoalStart">Data de início</label><input id="vGoalStart" type="date" value="'+esc(editing?.period_start||'')+'"></div><div class="field"><label for="vGoalEnd">Prazo final</label><input id="vGoalEnd" type="date" value="'+esc(editing?.period_end||'')+'"></div><div class="field"><label for="vGoalActive">Estado</label><select id="vGoalActive"><option value="true" '+(!editing||editing.is_active!==false?'selected':'')+'>Ativo</option><option value="false" '+(editing?.is_active===false?'selected':'')+'>Pausado</option></select></div><div class="field full"><label for="vGoalDescription">Descrição</label><textarea id="vGoalDescription" maxlength="1000" placeholder="Descreve o resultado que pretendes alcançar…">'+esc(editing?.description||'')+'</textarea></div><div class="vibe-extra-actions"><button class="primary small" type="submit">'+(editing?'Guardar alterações':'Criar objetivo')+'</button>'+(editing?'<button class="secondary small" id="vGoalCancel" type="button">Cancelar edição</button>':'')+'</div><span id="vGoalStatus" class="vibe-extra-status"></span></form>'+summary+'<div class="vibe-goal-toolbar"><input id="vGoalSearch" type="search" value="'+esc(goalSearch)+'" placeholder="Pesquisar objetivos…"><select id="vGoalFilter">'+stateOptions+'</select><span class="vibe-extra-note" id="vGoalCount">'+data.goals.length+' objetivo(s)</span></div><div class="vibe-goal-list">'+(list||'<div class="vibe-extra-empty">Ainda não existem objetivos definidos. Cria o primeiro acima.</div>')+'</div><div class="vibe-extra-empty" id="vGoalNoResults" hidden>Não existem objetivos para os filtros selecionados.</div>';
  panel('view-statistics','vibeGoalsPanel','Objetivos e metas','ACOMPANHAMENTO INTERNO DA VIBE DIGITAL',body);applyGoalFilters();
 }
+const automationEventTypes=[
+ {value:'project_status_changed',label:'Estado do projeto alterado',description:'Quando a Administração muda o estado de um projeto.',template:'O estado do projeto «{title}» foi atualizado para «{status}».'},
+ {value:'content_published',label:'Conteúdo publicado',description:'Quando um conteúdo passa para o estado Publicado.',template:'O conteúdo «{title}» já foi publicado.'},
+ {value:'task_completed',label:'Tarefa concluída',description:'Quando uma tarefa associada a um cliente passa para Concluída.',template:'A tarefa «{title}» foi concluída.'}
+];
+function ruleEventLabel(type){return automationEventTypes.find(x=>x.value===type)?.label||type}
 function renderRules(){
  if(!isAdmin())return;
- const body=featureError('automation_rules')+'<p class="vibe-extra-note">As regras são executadas na base de dados, sem APIs externas. Os clientes recebem avisos quando um projeto muda de estado, um conteúdo é publicado ou uma tarefa associada ao cliente é concluída.</p><div class="vibe-extra-list">'+data.rules.map(r=>'<div class="vibe-extra-row"><div class="vibe-extra-main"><b>'+esc(r.title)+'</b><small>'+esc(r.event_type)+'</small><p>'+esc(r.message_template)+'</p></div><div class="vibe-extra-actions"><label class="vibe-extra-note"><input type="checkbox" data-rule-toggle="'+esc(r.id)+'" '+(r.is_enabled?'checked':'')+'> Ativa</label><button class="action" data-rule-edit="'+esc(r.id)+'">Editar</button></div></div>').join('')+'</div>';
- panel('view-settings','vibeRulesPanel','Automatizações','REGRAS E NOTIFICAÇÕES AUTOMÁTICAS',body,true);
+ const editing=editingRule?data.rules.find(r=>r.id===editingRule):null;
+ const enabled=data.rules.filter(r=>r.is_enabled).length,disabled=data.rules.length-enabled;
+ const eventOptions=automationEventTypes.map(e=>'<option value="'+esc(e.value)+'" '+((editing?.event_type||'project_status_changed')===e.value?'selected':'')+'>'+esc(e.label)+'</option>').join('');
+ const rows=data.rules.map(r=>'<div class="vibe-extra-row"><div class="vibe-extra-main"><b>'+esc(r.title)+'</b><small>'+esc(ruleEventLabel(r.event_type))+' · '+(r.is_enabled?'Ativa':'Desativada')+'</small><p>'+esc(r.message_template)+'</p></div><div class="vibe-extra-actions"><label class="vibe-extra-note"><input type="checkbox" data-rule-toggle="'+esc(r.id)+'" '+(r.is_enabled?'checked':'')+'> Ativa</label><button type="button" class="action" data-rule-edit="'+esc(r.id)+'">Editar</button><button type="button" class="action" data-rule-delete="'+esc(r.id)+'">Eliminar</button></div></div>').join('');
+ const form='<form id="vRuleForm" class="vibe-extra-form"><div class="field"><label for="vRuleTitle">Nome da automação</label><input id="vRuleTitle" required maxlength="120" value="'+esc(editing?.title||'')+'" placeholder="Ex.: Avisar quando o projeto muda de estado"></div><div class="field"><label for="vRuleEvent">Quando acontece</label><select id="vRuleEvent">'+eventOptions+'</select></div><div class="field full"><label for="vRuleMessage">Mensagem enviada ao cliente</label><textarea id="vRuleMessage" required maxlength="1000" placeholder="Podes usar {title} e {status}.">'+esc(editing?.message_template||'')+'</textarea><small class="vibe-extra-note">Variáveis disponíveis: <b>{title}</b> (nome do projeto, conteúdo ou tarefa) e <b>{status}</b> (estado atualizado, quando aplicável).</small></div><div class="vibe-extra-actions"><button class="primary small" type="submit">'+(editing?'Guardar alterações':'Criar automação')+'</button>'+(editing?'<button class="secondary small" id="vRuleCancel" type="button">Cancelar</button>':'')+'</div><span class="vibe-extra-status full" id="vRuleStatus"></span></form>';
+ const summary='<div class="vibe-extra-grid"><article class="vibe-extra-article"><h4>'+data.rules.length+'</h4><p>Regras configuradas</p></article><article class="vibe-extra-article"><h4>'+enabled+'</h4><p>Regras ativas</p></article><article class="vibe-extra-article"><h4>'+disabled+'</h4><p>Regras desativadas</p></article></div>';
+ const events='<div class="vibe-extra-article"><h4>Eventos suportados</h4><p>'+automationEventTypes.map(x=>esc(x.label)).join(' · ')+'</p><p class="vibe-extra-note">As notificações são processadas diretamente no Supabase, sem APIs pagas. Apenas a Administração pode gerir estas regras.</p></div>';
+ panel('view-settings','vibeRulesPanel','Automações','REGRAS E NOTIFICAÇÕES AUTOMÁTICAS',summary+events+form+'<div class="vibe-extra-list">'+(rows||'<div class="vibe-extra-empty">Ainda não existem automações. Cria a primeira no formulário acima.</div>')+'</div>',true);
 }
-async function setRule(id,patch){if(!isAdmin())return;const {error}=await db().from('automation_rules').update({...patch,updated_at:new Date().toISOString()}).eq('id',id);if(error)alert(error.message);else await load()}
-async function editRule(id){const r=data.rules.find(x=>x.id===id),t=prompt('Nome da regra:',r.title);if(t===null)return;const m=prompt('Mensagem (podes usar {title} e {status}):',r.message_template);if(m===null)return;if(t.trim().length<2||m.trim().length<3){alert('Texto inválido.');return}await setRule(id,{title:t.trim(),message_template:m.trim()})}
+async function saveRule(e){
+ e.preventDefault();if(!isAdmin())return;
+ const title=$('vRuleTitle').value.trim(),eventType=$('vRuleEvent').value,messageTemplate=$('vRuleMessage').value.trim();
+ if(title.length<2||messageTemplate.length<3){say('vRuleStatus','Preenche o nome e uma mensagem válida.');return}
+ if(!automationEventTypes.some(x=>x.value===eventType)){say('vRuleStatus','Seleciona um evento suportado.');return}
+ const wasEditing=Boolean(editingRule),payload={title,event_type:eventType,message_template:messageTemplate,updated_at:new Date().toISOString()};
+ const q=wasEditing?db().from('automation_rules').update(payload).eq('id',editingRule):db().from('automation_rules').insert({...payload,created_by:me().id});
+ const {error}=await q;if(error){say('vRuleStatus','Não foi possível guardar a automação: '+error.message);return}
+ editingRule=null;await activity(null,(wasEditing?'Automação atualizada: ':'Automação criada: ')+title,'automation_rule');await load();say('vRuleStatus',wasEditing?'Alterações guardadas.':'Automação criada com sucesso.');
+}
+function editRule(id){
+ if(!isAdmin())return;const rule=data.rules.find(x=>x.id===id);if(!rule)return;
+ editingRule=id;renderRules();$('vRuleTitle')?.focus();$('vibeRulesPanel')?.scrollIntoView({behavior:'smooth',block:'start'});
+}
+function cancelRuleEdit(){editingRule=null;renderRules()}
+async function setRule(id,patch){
+ if(!isAdmin())return;const rule=data.rules.find(x=>x.id===id);
+ const {error}=await db().from('automation_rules').update({...patch,updated_at:new Date().toISOString()}).eq('id',id);
+ if(error){alert('Não foi possível atualizar a automação: '+error.message);return}
+ if(Object.prototype.hasOwnProperty.call(patch,'is_enabled'))await activity(null,(patch.is_enabled?'Automação ativada: ':'Automação desativada: ')+(rule?.title||'Regra'),'automation_rule');
+ await load();
+}
+async function deleteRule(id){
+ if(!isAdmin())return;const rule=data.rules.find(x=>x.id===id);if(!rule||!confirm('Eliminar a automação "'+rule.title+'"? Esta ação não pode ser anulada.'))return;
+ const {error}=await db().from('automation_rules').delete().eq('id',id);
+ if(error){alert('Não foi possível eliminar a automação: '+error.message);return}
+ await activity(null,'Automação eliminada: '+rule.title,'automation_rule');if(editingRule===id)editingRule=null;await load();
+}
 function newCode(){const chars='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',a=new Uint8Array(8);crypto.getRandomValues(a);return Array.from(a,x=>chars[x%chars.length]).join('')}
 async function makeCode(renderNow=true){if(!clientId()||preview())return null;const {data:row,error}=await db().from('referral_codes').insert({client_id:clientId(),code:newCode()}).select().single();if(error){console.warn('Código:',error.message);return null}data.codes.push(row);if(renderNow)renderReferrals();return row}
 function renderReferrals(){
@@ -279,6 +317,7 @@ document.addEventListener('submit',e=>{
  if(e.target.id==='vTaskForm')createTask(e);
  if(e.target.id==='vTemplateForm')saveTemplate(e);
  if(e.target.id==='vGoalForm')saveGoal(e);
+ if(e.target.id==='vRuleForm')saveRule(e);
  if(e.target.id==='vReferralForm')submitReferral(e);
  if(e.target.id==='vHelpForm')saveHelp(e);
 });
@@ -318,7 +357,9 @@ document.addEventListener('click',async e=>{
  if(b.dataset.goalToggle)toggleGoal(b.dataset.goalToggle);
  if(b.dataset.goalDelete)deleteGoal(b.dataset.goalDelete);
  if(b.id==='vGoalCancel')cancelGoalEdit();
- if(b.dataset.ruleEdit){const r=data.rules.find(x=>x.id===b.dataset.ruleEdit),title=prompt('Nome da regra:',r.title);if(title!==null){const message=prompt('Mensagem (podes usar {title} e {status}):',r.message_template);if(message!==null)setRule(r.id,{title:title.trim(),message_template:message.trim()})}}
+ if(b.dataset.ruleEdit)editRule(b.dataset.ruleEdit);
+ if(b.dataset.ruleDelete)deleteRule(b.dataset.ruleDelete);
+ if(b.id==='vRuleCancel')cancelRuleEdit();
  if(b.dataset.refCopyAdmin){const code=data.codes.find(x=>x.client_id===b.dataset.refCopyAdmin);if(code){try{await navigator.clipboard.writeText(location.origin+'/?ref='+encodeURIComponent(code.code)+'#contacto');b.textContent='Copiada'}catch{alert('Não foi possível copiar a ligação.')}}}
  if(b.id==='vCopyCode'||b.dataset.refCopy){const c=data.codes.find(x=>x.client_id===clientId());try{await navigator.clipboard.writeText(location.origin+'/?ref='+encodeURIComponent(c.code)+'#contacto');b.textContent='Ligação copiada'}catch{alert('Não foi possível copiar a ligação.')}}
  if(b.id==='vCreateCode'){await makeCode();await load()}
