@@ -567,7 +567,10 @@ $('fileFolderCreate')?.addEventListener('click',async()=>{
   const marker=new Blob(['Vibe Digital folder'],{type:'text/plain'});
   const {error}=await supabase.storage.from(BUCKET).upload(path+'/.vibe-folder',marker,{upsert:false,contentType:'text/plain'});
   if(error)throw error;
-  currentFileFolder=parent; say('fileCenterStatus','Pasta criada com sucesso.');await loadData();
+  currentFileFolder=parent;
+  // Recarrega diretamente o Storage: loadData pode estar ocupado e apenas enfileirar a atualização.
+  await loadFiles();renderFileCenter();
+  say('fileCenterStatus','Pasta criada e apresentada na lista.');
  }catch(error){say('fileCenterStatus','Não foi possível criar a pasta: '+error.message)}
  finally{button.disabled=false}
 });
