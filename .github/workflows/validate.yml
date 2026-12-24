@@ -33,13 +33,13 @@ jobs:
           const vm = require('node:vm');
           for (const filename of ['index.html', 'portal.html']) {
             const html = fs.readFileSync(filename, 'utf8');
-            const scripts = /<script\\b([^>]*)>([\\s\\S]*?)<\\/script>/gi;
+            const scripts = /<script\b([^>]*)>([\s\S]*?)<\/script>/gi;
             let match;
             let count = 0;
             while ((match = scripts.exec(html))) {
               const attributes = match[1];
-              if (/\\bsrc\\s*=/.test(attributes)) continue;
-              if (/\\btype\\s*=\\s*["']application\\/ld\\+json["']/i.test(attributes)) continue;
+              if (/\bsrc\s*=/.test(attributes)) continue;
+              if (/\btype\s*=\s*["']application\/ld\+json["']/i.test(attributes)) continue;
               const code = match[2].trim();
               if (!code) continue;
               new vm.Script(code, { filename: filename + ':inline-' + (++count) });
