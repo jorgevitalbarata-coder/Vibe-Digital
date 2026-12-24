@@ -195,7 +195,7 @@ document.addEventListener('click',async e=>{
  if(b.dataset.goalEdit)editGoal(b.dataset.goalEdit);
  if(b.dataset.goalDelete)deleteGoal(b.dataset.goalDelete);
  if(b.dataset.ruleEdit){const r=data.rules.find(x=>x.id===b.dataset.ruleEdit),title=prompt('Nome da regra:',r.title);if(title!==null){const message=prompt('Mensagem (podes usar {title} e {status}):',r.message_template);if(message!==null)setRule(r.id,{title:title.trim(),message_template:message.trim()})}}
- if(b.id==='vCopyCode'||b.dataset.refCopy){const c=data.codes.find(x=>x.client_id===clientId());try{await navigator.clipboard.writeText(location.origin+'/?ref='+encodeURIComponent(c.code));b.textContent='Ligação copiada'}catch{alert('Não foi possível copiar a ligação.')}}
+ if(b.id==='vCopyCode'||b.dataset.refCopy){const c=data.codes.find(x=>x.client_id===clientId());try{await navigator.clipboard.writeText(location.origin+'/?ref='+encodeURIComponent(c.code)+'#contacto');b.textContent='Ligação copiada'}catch{alert('Não foi possível copiar a ligação.')}}
  if(b.id==='vCreateCode'){await makeCode();await load()}
  if(b.dataset.helpEdit)editHelp(b.dataset.helpEdit);
  if(b.dataset.helpToggle)toggleHelp(b.dataset.helpToggle);
