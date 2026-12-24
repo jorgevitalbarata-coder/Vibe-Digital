@@ -109,6 +109,42 @@ footer{border-color:#e9eef5}
 @media(max-width:850px){.service{min-height:230px}}
 @media(max-width:650px){.service{min-height:0}.service-link{margin-top:18px}}
 
+
+/* VIBE DIGITAL · REMODELAÇÃO VISUAL PÚBLICA */
+:root{--royal:#1A6BFF;--deep:#0A1B4D;--page:#F4F6FB;--surface:#fff;--line:#E4EAF4;--ink:#13264b;--muted:#71809a;--radius-card:22px;--radius-control:13px;--shadow-soft:0 14px 40px rgba(10,27,77,.065)}
+body{background:var(--surface);color:var(--ink);font-size:15px;line-height:1.6}
+.wrap{width:min(1200px,calc(100% - 48px))}
+header{height:78px;border-bottom:1px solid var(--line);box-shadow:0 5px 24px rgba(10,27,77,.035)}
+.brand{font-size:22px;color:var(--deep)}.brand img{width:42px;height:42px}
+.navlinks{gap:clamp(14px,2vw,27px);white-space:nowrap;font-size:13px}
+.nav-cta,.btn{background:var(--royal);border-radius:12px;padding:13px 21px;box-shadow:0 7px 18px rgba(26,107,255,.18);white-space:nowrap}
+.nav-cta:hover,.btn:hover{background:#0d59e0;transform:translateY(-1px)}
+.hero{padding:104px 0 90px;background:linear-gradient(180deg,#f7f9ff 0%,#fff 88%)}
+.hero:before{opacity:.7}.hero h1{color:var(--deep);font-size:clamp(44px,6vw,72px);line-height:1.04;letter-spacing:-3.8px}
+.hero h1 span{color:var(--royal)}.hero-copy{max-width:560px;font-size:16px;line-height:1.8;color:#64738d}
+.hero-art{filter:saturate(.94)}.social-window,.float-card{border:1px solid #e5ebf5;border-radius:22px;box-shadow:var(--shadow-soft)}
+.section{padding:100px 0}.section-head{max-width:760px;margin-bottom:38px}.kicker{font-size:11px;letter-spacing:2px;font-weight:900;color:var(--royal)}
+.section-head h2,.contact h2{color:var(--deep);font-size:clamp(30px,4vw,44px);line-height:1.12;letter-spacing:-1.7px}
+.section-head p{font-size:15px;line-height:1.8}
+.services{grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+.service{background:#fff;border:1px solid var(--line);border-radius:var(--radius-card);padding:28px;min-height:260px;box-shadow:0 6px 24px rgba(10,27,77,.035);transition:transform .2s,border-color .2s,box-shadow .2s}
+.service:hover{transform:translateY(-4px);border-color:#b8d0ff;box-shadow:0 16px 38px rgba(10,27,77,.08)}
+.service-icon{background:#edf3ff;color:var(--royal);border-radius:15px}
+.service h3{color:var(--deep);font-size:18px}.service p{font-size:13px;line-height:1.75;color:#687791}
+.process,.pricing{background:var(--page)}.steps{grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+.step{background:#fff;border:1px solid var(--line);border-radius:20px;padding:25px;min-height:190px}
+.step strong,.step b{color:var(--royal)}
+.showcase{gap:18px}.show-card{border-radius:22px;border:1px solid var(--line);box-shadow:var(--shadow-soft)}
+.plan{border:1px solid var(--line);border-radius:22px;padding:28px;box-shadow:0 8px 26px rgba(10,27,77,.04)}
+.plan.featured{border:2px solid #8bb5ff;box-shadow:0 18px 42px rgba(26,107,255,.11);transform:translateY(-5px)}
+.plan-name,.price{color:var(--deep)}.popular{background:#eaf1ff;color:var(--royal)}
+.contact{background:linear-gradient(135deg,#0A1B4D,#123d8c);padding:92px 0}
+.contact-grid{gap:clamp(28px,5vw,64px)}.form,.contact-login-gate{border-radius:22px;box-shadow:0 18px 50px rgba(0,0,0,.13)}
+.field input,.field textarea,.field select{border-radius:var(--radius-control);padding:13px 14px}
+footer{padding:32px 0}.footer-inner{font-size:12px}
+@media(max-width:850px){.steps{grid-template-columns:repeat(2,minmax(0,1fr))}.hero{padding:76px 0 60px}}
+@media(max-width:650px){.wrap{width:calc(100% - 32px)}.hero h1{font-size:clamp(39px,12vw,54px);letter-spacing:-2.7px}.section{padding:70px 0}.steps{grid-template-columns:1fr}.plan.featured{transform:none}.navlinks{white-space:normal}}
+
 </style>
 <script src="https://unpkg.com/lucide@latest"></script><script>document.addEventListener("DOMContentLoaded",()=>window.lucide?.createIcons());</script>
 </head>
