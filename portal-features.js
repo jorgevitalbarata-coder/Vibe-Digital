@@ -62,7 +62,7 @@ async function load(){
   if(a){
    const have=new Set(data.onboard.map(x=>x.client_id+'|'+x.step_key)),missing=[];
    customerRows().forEach(p=>defaults.forEach(([key,title,description,order])=>{if(!have.has(p.id+'|'+key))missing.push({client_id:p.id,step_key:key,title,description,sort_order:order})}));
-   if(missing.length){const {error}=await db().from('onboarding_steps').insert(missing);if(!error)data.onboard=await query('onboarding_steps',q=>q.order('sort_order'));else console.warn('Onboarding:',error.message)}
+   if(missing.length){const {error}=await db().from('onboarding_steps').upsert(missing,{onConflict:'client_id,step_key',ignoreDuplicates:true});if(!error)data.onboard=await query('onboarding_steps',q=>q.order('sort_order'));else{data.errors.onboarding_steps=error.message;console.warn('Onboarding:',error.message)}}
   }
   if(!a&&!preview()&&clientId()&&!data.codes.some(x=>x.client_id===clientId()))await makeCode(false);
   delete data.errors.module;
@@ -96,11 +96,21 @@ async function updateTask(id,status){if(!isAdmin())return;const t=data.tasks.fin
 async function deleteTask(id){if(!isAdmin()||!confirm('Eliminar esta tarefa interna?'))return;const {error}=await db().from('internal_tasks').delete().eq('id',id);if(error)alert(error.message);else await load()}
 function renderOnboarding(){
  if(!isAdmin()){
-  const items=data.onboard.filter(x=>x.client_id===clientId()).sort((a,b)=>a.sort_order-b.sort_order),done=items.filter(x=>x.is_completed).length,pc=items.length?Math.round(done/items.length*100):0;
-  panel('view-overview','vibeOnboardPanel','Primeiros passos','ONBOARDING DA TUA CONTA',featureError('onboarding_steps')+'<b>'+done+' de '+items.length+' etapas concluídas</b><div class="vibe-extra-progress"><span style="width:'+pc+'%"></span></div><small class="vibe-extra-note">'+pc+'% do processo concluído.</small><div class="vibe-extra-list">'+items.map(x=>'<div class="vibe-extra-check"><input type="checkbox" data-onboard="'+esc(x.id)+'" '+(x.is_completed?'checked':'')+' '+(preview()?'disabled':'')+'><label>'+esc(x.title)+'<small>'+esc(x.description)+'</small></label></div>').join('')+'</div>',true);
+  const items=data.onboard.filter(x=>x.client_id===clientId()).sort((a,b)=>a.sort_order-b.sort_order);
+  const done=items.filter(x=>x.is_completed).length,pc=items.length?Math.round(done/items.length*100):0;
+  const steps=items.map(x=>'<div class="vibe-extra-check"><input type="checkbox" data-onboard="'+esc(x.id)+'" '+(x.is_completed?'checked':'')+' '+(preview()?'disabled':'')+'><label>'+esc(x.title)+'<small>'+esc(x.description)+'</small></label><span class="vibe-extra-note">'+(x.is_completed?'Concluída':'Por concluir')+'</span></div>').join('');
+  const content=items.length?steps:'<div class="vibe-extra-empty">As etapas de integração ainda estão a ser preparadas. Atualiza o portal dentro de instantes.</div>';
+  panel('view-overview','vibeOnboardPanel','Primeiros passos','ACOMPANHAMENTO DA TUA INTEGRAÇÃO',featureError('onboarding_steps')+'<b>'+done+' de '+items.length+' etapas concluídas</b><div class="vibe-extra-progress"><span style="width:'+pc+'%"></span></div><small class="vibe-extra-note">'+pc+'% concluído</small><div class="vibe-extra-list">'+content+'</div>',true);
  }else{
-  const list=customerRows().map(p=>{const steps=data.onboard.filter(x=>x.client_id===p.id),done=steps.filter(x=>x.is_completed).length,pc=steps.length?Math.round(done/steps.length*100):0;return '<div class="vibe-extra-row"><div class="vibe-extra-main"><b>'+esc(p.full_name||p.email)+'</b><small>'+done+'/'+steps.length+' etapas concluídas</small><div class="vibe-extra-progress"><span style="width:'+pc+'%"></span></div></div></div>'}).join('');
-  panel('view-clients','vibeOnboardAdminPanel','Acompanhamento de onboarding','PROGRESSO DOS NOVOS CLIENTES',featureError('onboarding_steps')+(list||'<div class="vibe-extra-empty">Ainda não existem clientes para acompanhar.</div>'),true);
+  const clients=customerRows();
+  const list=clients.map(p=>{
+   const steps=data.onboard.filter(x=>x.client_id===p.id).sort((a,b)=>a.sort_order-b.sort_order);
+   const done=steps.filter(x=>x.is_completed).length,pc=steps.length?Math.round(done/steps.length*100):0;
+   const details=steps.map(x=>'<div class="vibe-extra-row"><div class="vibe-extra-main"><b>'+esc(x.title)+'</b><small>'+(x.is_completed?'Concluída':'Por concluir')+' · '+esc(x.description)+'</small></div></div>').join('');
+   return '<article class="vibe-extra-article"><h4>'+esc(p.full_name||p.email||'Cliente')+'</h4><p>'+done+' de '+steps.length+' etapas concluídas · '+pc+'%</p><div class="vibe-extra-progress"><span style="width:'+pc+'%"></span></div><div class="vibe-extra-list">'+(details||'<div class="vibe-extra-empty">A preparar as etapas de integração deste cliente.</div>')+'</div></article>';
+  }).join('');
+  const empty=clients.length?'':'<div class="vibe-extra-empty">Ainda não foram carregadas contas de cliente. O portal atualiza esta lista quando termina de carregar os perfis.</div>';
+  panel('view-clients','vibeOnboardAdminPanel','Acompanhamento de onboarding','PROGRESSO DOS NOVOS CLIENTES',featureError('onboarding_steps')+'<div class="vibe-extra-grid">'+list+empty+'</div>',true);
  }
 }
 async function toggleOnboard(id,checked){if(preview())return;const row=data.onboard.find(x=>x.id===id);if(!row||row.client_id!==clientId())return;const {error}=await db().from('onboarding_steps').update({is_completed:checked,completed_at:checked?new Date().toISOString():null,updated_at:new Date().toISOString()}).eq('id',id).eq('client_id',clientId());if(error)alert(error.message);else{await activity(clientId(),(checked?'Etapa concluída: ':'Etapa reaberta: ')+row.title,'onboarding');await load()}}
@@ -261,5 +271,6 @@ window.addEventListener('vibe:portal-data-updated',()=>{
  window.__vibeExtraRefresh=setTimeout(load,350);
 });
 window.addEventListener('vibe:client-ready',startVibeFeatures);
+window.addEventListener('vibe:portal-profiles-updated',()=>{if(started)load();else startVibeFeatures()});
 if(me()&&$('appView')&&!$('appView').classList.contains('hidden'))startVibeFeatures();
 })();
