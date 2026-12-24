@@ -127,11 +127,20 @@ where o.bucket_id='vibe-client-files'
 on conflict(storage_path) do nothing;
 
 
+-- Permite que cada cliente registe apenas a sua própria atividade.
+drop policy if exists "activity insert own or admin" on public.activity_logs;
+create policy "activity insert own or admin" on public.activity_logs
+ for insert to authenticated
+ with check (
+  (client_id=(select auth.uid()) and actor_id=(select auth.uid()))
+  or (select public.is_vibe_admin())
+);
+
 -- O registo de atividade valida o utilizador e o prefixo do cliente antes de escrever.
 create or replace function public.log_vibe_file_upload(p_client_id uuid, p_file_path text)
 returns void
 language plpgsql
-security definer
+security invoker
 set search_path to ''
 as $function$
 begin
