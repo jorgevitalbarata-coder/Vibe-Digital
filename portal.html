@@ -329,6 +329,13 @@ html[data-theme="dark"] .theme-choice[aria-pressed="true"]{background:#203b5a}
 <div class="section-view admin-only hidden" id="view-statistics">
  <section class="panel"><div class="panel-head"><div><h3>Estatísticas</h3><small>VISÃO GERAL DA VIBE DIGITAL</small></div><span class="stat-icon"><i data-lucide="chart-no-axes-combined"></i></span></div><div class="stats" id="businessStatistics"></div></section>
  <section class="panel"><div class="panel-head"><h3>Atividade dos últimos 6 meses</h3></div><div id="monthlyStatistics" class="table-wrap"></div></section>
+  <section class="panel" id="automaticReportPanel">
+   <div class="panel-head"><div><h3>Relatório automático</h3><small>GERADO A PARTIR DOS REGISTOS DA VIBE DIGITAL</small></div><div class="plan-admin-actions"><button type="button" class="secondary small" id="reportPrintBtn"><i data-lucide="printer"></i> Imprimir / PDF</button><button type="button" class="primary small" id="reportCsvBtn"><i data-lucide="download"></i> Exportar CSV</button></div></div>
+   <div class="toolbar"><label for="reportPeriod" style="align-self:center;color:var(--muted);font-size:11px;font-weight:800">Período do relatório</label><select id="reportPeriod"><option value="30">Últimos 30 dias</option><option value="90">Últimos 90 dias</option><option value="180" selected>Últimos 6 meses</option><option value="365">Últimos 12 meses</option><option value="all">Todo o histórico</option></select><span id="reportGeneratedAt" style="align-self:center;color:var(--muted);font-size:10px"></span></div>
+   <div id="automaticReportSummary" class="notice" aria-live="polite">O relatório será calculado automaticamente quando os dados forem carregados.</div>
+   <div class="stats" id="automaticReportMetrics"></div>
+   <div class="table-wrap" id="automaticReportDetails"></div>
+  </section>
 </div>
 <div class="section-view" id="view-settings">
  <section class="panel">
