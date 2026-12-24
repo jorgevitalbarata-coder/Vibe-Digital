@@ -190,6 +190,8 @@ loadPublicPortfolio();
 const contactForm=document.getElementById('contactForm'),contactGate=document.getElementById('contactLoginGate');
 const contactReturn='/index.html#contacto';
 const signInUrl='portal.html?returnTo='+encodeURIComponent(contactReturn);
+const incomingReferral=new URLSearchParams(location.search).get('ref');
+if(incomingReferral){try{sessionStorage.setItem('vibe_referral_code',incomingReferral.trim().toUpperCase())}catch{}}
 let contactSession=null;
 const contactAccessReady=(async()=>{
  if(!contactClient){contactGate.hidden=false;contactForm.hidden=true;return null;}
@@ -225,9 +227,11 @@ contactForm.addEventListener('submit',async e=>{
    email:session.user.email,
    business:values.business,
    service:values.service,
-   message:values.message
+   message:values.message,
+   referral_code:(new URLSearchParams(location.search).get('ref')||sessionStorage.getItem('vibe_referral_code')||'').trim().toUpperCase()||null
   });
   if(error)throw error;
+  try{sessionStorage.removeItem('vibe_referral_code')}catch{}
   fetch('https://formspree.io/f/mrpkobza',{method:'POST',body:new FormData(form),headers:{Accept:'application/json'}}).catch(()=>{});
   status.textContent='Pedido enviado com sucesso! Podes acompanhar a resposta no teu Espaço de Trabalho.';
   form.reset();
