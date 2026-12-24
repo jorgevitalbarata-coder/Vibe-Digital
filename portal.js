@@ -2282,13 +2282,70 @@ function renderFileCenter(){
  documentsBox.className=directFiles.length?'file-center-grid':'file-center-grid empty';
  documentsBox.innerHTML=directFiles.length?directFiles.map(file=>{
   const kind=fileKind(file),date=file.created_at?new Date(file.created_at).toLocaleString('pt-PT'):'Data indisponível';
-  return '<article class="file-card" data-file-id="'+escapeHtml(file.id)+'"><div class="file-card-top"><span class="file-type-icon"><i data-lucide="'+({image:'image',video:'video',archive:'archive',document:'file-text',other:'file'}[kind])+'"></i></span><span class="file-client-tag">'+fileKindLabel(kind)+'</span></div><div class="file-card-name" title="'+escapeHtml(file.name)+'">'+escapeHtml(file.name)+'</div><div class="file-card-meta">'+fileSizeLabel(Number(file.size)||0)+'<br>'+escapeHtml(date)+'</div><div class="file-card-actions"><button class="action" type="button" data-file-open="'+escapeHtml(file.id)+'">Abrir / transferir</button><button class="action danger" type="button" data-file-delete="'+escapeHtml(file.id)+'">Eliminar</button></div></article>';
+  return '<article class="file-card" draggable="true" data-file-id="'+escapeHtml(file.id)+'"><div class="file-card-top"><span class="file-type-icon"><i data-lucide="'+({image:'image',video:'video',archive:'archive',document:'file-text',other:'file'}[kind])+'"></i></span><span class="file-client-tag">'+fileKindLabel(kind)+'</span></div><div class="file-card-name" title="'+escapeHtml(file.name)+'">'+escapeHtml(file.name)+'</div><div class="file-card-meta">'+fileSizeLabel(Number(file.size)||0)+'<br>'+escapeHtml(date)+'</div><div class="file-card-actions"><button class="action" type="button" data-file-open="'+escapeHtml(file.id)+'">Abrir / transferir</button><button class="action danger" type="button" data-file-delete="'+escapeHtml(file.id)+'">Eliminar</button></div></article>';
  }).join(''):(current?'Esta pasta ainda não tem ficheiros.':'Ainda não existem ficheiros neste cliente.');
+
+ // Arrastar um ficheiro para uma pasta move o registo no mesmo cliente.
+ documentsBox.querySelectorAll('[data-file-id][draggable="true"]').forEach(card=>{
+  card.addEventListener('dragstart',event=>{
+   const file=files.find(item=>item.id===card.dataset.fileId);
+   if(!file||!event.dataTransfer)return;
+   event.dataTransfer.effectAllowed='move';
+   event.dataTransfer.setData('application/x-vibe-file-id',file.id);
+   event.dataTransfer.setData('text/plain',file.id);
+   card.classList.add('file-card-dragging');
+  });
+  card.addEventListener('dragend',()=>card.classList.remove('file-card-dragging'));
+ });
+ foldersBox.querySelectorAll('[data-folder-id]').forEach(card=>{
+  card.addEventListener('dragover',event=>{
+   if(!event.dataTransfer?.types?.includes('application/x-vibe-file-id'))return;
+   event.preventDefault();event.dataTransfer.dropEffect='move';card.classList.add('file-folder-drop-target');
+  });
+  card.addEventListener('dragleave',event=>{
+   if(!card.contains(event.relatedTarget))card.classList.remove('file-folder-drop-target');
+  });
+  card.addEventListener('drop',async event=>{
+   const fileId=event.dataTransfer?.getData('application/x-vibe-file-id')||event.dataTransfer?.getData('text/plain');
+   if(!fileId)return;
+   event.preventDefault();event.stopPropagation();card.classList.remove('file-folder-drop-target');
+   await moveClientFileToFolder(fileId,card.dataset.folderId);
+  });
+ });
+
  foldersBox.querySelectorAll('[data-folder-open]').forEach(button=>button.onclick=()=>{currentFileFolder=button.dataset.folderOpen;renderFileCenter()});
  documentsBox.querySelectorAll('[data-file-open]').forEach(button=>button.onclick=()=>openClientFile(button.dataset.fileOpen));
  documentsBox.querySelectorAll('[data-file-delete]').forEach(button=>button.onclick=()=>deleteClientFile(button.dataset.fileDelete));
  [foldersBox,documentsBox].forEach(box=>box.querySelectorAll('[data-file-retry]').forEach(button=>button.onclick=()=>loadFiles()));
  window.lucide?.createIcons();
+}
+async function moveClientFileToFolder(fileId,folderId){
+ const file=files.find(item=>String(item.id)===String(fileId));
+ const folder=fileFolders.find(item=>String(item.id)===String(folderId));
+ const clientId=fileFolderRoot();
+ if(!file||!folder||!clientId||String(file.client_id)!==String(clientId)||String(folder.client_id)!==String(clientId)){
+  say('fileCenterStatus','Não foi possível mover: o ficheiro e a pasta têm de pertencer ao mesmo cliente.');return;
+ }
+ if(String(file.folder_id||'')===String(folder.id)){
+  say('fileCenterStatus','Este ficheiro já está nesta pasta.');return;
+ }
+ const previousFolder=file.folder_id||null;
+ say('fileCenterStatus','A mover “'+file.name+'”…');
+ try{
+  const {data,error}=await supabase.from('client_file_documents')
+   .update({folder_id:folder.id})
+   .eq('id',file.id).eq('client_id',clientId).is('deleted_at',null)
+   .select('id,folder_id').maybeSingle();
+  if(error||!data?.id)throw new Error(error?.message||'A base de dados não confirmou a alteração.');
+  file.folder_id=data.folder_id;
+  writeFileCenterCache(clientId);
+  renderFileCenter();
+  say('fileCenterStatus','“'+file.name+'” foi movido para “'+folder.name+'”.');
+ }catch(error){
+  file.folder_id=previousFolder;
+  renderFileCenter();
+  say('fileCenterStatus','Não foi possível mover o ficheiro: '+(error?.message||'erro desconhecido'));
+ }
 }
 async function registerClientFile({client_id,folder_id=null,storage_path,name,mimetype='application/octet-stream',size=0,created_by=user?.id}){
  const row={client_id,folder_id,storage_path,name,mimetype,size:Number(size)||0,created_by};
