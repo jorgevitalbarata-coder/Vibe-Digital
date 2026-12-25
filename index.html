@@ -224,6 +224,62 @@ footer{padding:32px 0}.footer-inner{font-size:12px}
  .service:hover,.nav-cta:hover,.btn:hover{transform:none}
 }
 </style>
+<style id="vibe-mobile-layout-safety">
+/* Segurança de layout móvel: página pública, secções e componentes carregados dinamicamente. */
+@media(max-width:850px){
+ html,body{max-width:100%;overflow-x:hidden;overflow-x:clip}
+ body{min-width:0}
+ .wrap{width:calc(100% - 32px);max-width:100%}
+ header,.nav,main,footer,.section,.hero,.contact{max-width:100%;min-width:0}
+ .nav{gap:10px}
+ .brand{min-width:0;max-width:calc(100% - 52px)}
+ .brand>span{min-width:0;overflow-wrap:anywhere}
+ .navlinks{box-sizing:border-box;width:100%;max-width:100%;left:0;right:0}
+ .navlinks a{max-width:100%;white-space:normal;overflow-wrap:anywhere}
+ .hero-grid,.hero-grid>*,.services,.service,.steps,.step,.plans,.plan,.showcase,.show-card,.contact-grid,.contact-grid>*,.footer-inner,.footer-inner>*{min-width:0;max-width:100%}
+ .hero h1,.section h2,.contact h2{max-width:100%;overflow-wrap:break-word}
+ .hero-copy,.section-head,.section-head p,.service p,.step p,.plan p,.show-card p,.contact-copy,.contact-copy p{min-width:0;overflow-wrap:anywhere}
+ .hero-actions{max-width:100%;flex-wrap:wrap}
+ .hero-actions>*{min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+ .hero-art,.social-window,.post-preview,.post-preview>*,.post-copy,.post-graphic{min-width:0;max-width:100%}
+ .social-window{width:min(410px,100%)}
+ .float-card{max-width:calc(50% - 8px);white-space:normal;overflow-wrap:anywhere}
+ .form,.contact-login-gate,.form>*{min-width:0;max-width:100%}
+ .form input,.form select,.form textarea,.contact-login-gate input,.contact-login-gate select,.contact-login-gate textarea{box-sizing:border-box;width:100%;min-width:0;max-width:100%}
+ .public-feature,.public-feature>*,.public-feature form,.public-feature form>*,.public-news-grid>*,.public-portfolio-grid>*{min-width:0;max-width:100%}
+ .public-feature{overflow-wrap:anywhere}
+ .public-feature input,.public-feature select,.public-feature textarea,.public-feature button{box-sizing:border-box;max-width:100%;min-width:0}
+ .public-feature table{display:block;max-width:100%;overflow-x:auto}
+ .footer-links,.footer-links>*{min-width:0;max-width:100%;overflow-wrap:anywhere}
+ #vibeChatPanel{max-width:calc(100vw - 20px);max-height:calc(100dvh - 100px)}
+}
+@media(max-width:650px){
+ .wrap{width:calc(100% - 30px)}
+ .hero-grid{grid-template-columns:minmax(0,1fr)}
+ .hero-art{width:100%;margin-inline:auto}
+ .hero-actions{align-items:stretch}
+ .hero-actions .btn,.hero-actions .text-link{width:100%;justify-content:center;text-align:center}
+ .section-head{display:block}
+ .services,.steps,.plans,.showcase,.contact-grid{grid-template-columns:minmax(0,1fr)}
+ .plan,.service,.step,.show-card{width:100%}
+ .form{width:100%;grid-template-columns:minmax(0,1fr)}
+ .form .field,.form .field.full,.form .btn,.form-status{grid-column:1/-1;min-width:0}
+ .form .btn{white-space:normal;overflow-wrap:anywhere}
+ .public-feature form{grid-template-columns:minmax(0,1fr)}
+ .public-feature .wide{grid-column:1/-1}
+ .public-news-grid,.public-portfolio-grid{grid-template-columns:minmax(0,1fr)}
+ .footer-links{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #vibeChatPanel{left:10px;right:10px;width:auto}
+}
+@media(max-width:380px){
+ .wrap{width:calc(100% - 24px)}
+ .brand{font-size:17px}
+ .hero h1{font-size:clamp(35px,10.5vw,39px);letter-spacing:-1.8px}
+ .float-card{max-width:125px}
+ .post-preview{grid-template-columns:minmax(0,1fr) minmax(0,.85fr)}
+ .footer-links{gap:8px}
+}
+</style>
 </head>
 <body>
 <header><div class="wrap nav"><a class="brand" href="#inicio" aria-label="Vibe Digital, início"><img src="assets/vibe-mark.png" alt=""><span>vibe<span class="digital">digital</span>.</span></a><button class="menu-btn" id="menuBtn" aria-label="Abrir menu" aria-expanded="false"><i data-lucide="menu"></i></button><nav class="navlinks" id="navlinks"><a href="#servicos">Serviços</a><a href="#processo">Como funciona</a><a href="#portfolio">Conteúdo</a><a href="#planos">Planos</a><a href="portal.html">Login</a><a href="ajuda.html">Centro de Ajuda</a><a class="nav-cta" href="#contacto">Vamos conversar <i data-lucide="arrow-up-right"></i></a></nav></div></header>
