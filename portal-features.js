@@ -387,6 +387,7 @@ async function renderReferences(){
  '<button class="primary small" type="submit">Guardar referência</button><span id="vReferenceStatus" class="vibe-extra-status" role="status"></span></form>';
  const rows=await Promise.all(list.map(async item=>{
   const owner=clients.find(c=>String(c.id)===String(item.client_id));
+  const project=projectsFor(item.client_id).find(p=>String(p.id)===String(item.project_id));
   let fileUrl='';
   if(item.file_path){const {data:obj}=await db().storage.from('vibe-client-files').createSignedUrl(item.file_path,3600);fileUrl=obj?.signedUrl||''}
   return '<article class="vibe-extra-article"><h4>'+esc(item.title)+'</h4><p>'+esc(item.category)+' · '+date(item.created_at)+(admin?' · '+esc(owner?.full_name||owner?.email||'Cliente'):'')+'</p>'+
@@ -440,7 +441,7 @@ function renderBriefings(){
  const form='<form id="vBriefingForm" class="vibe-extra-form">'+(admin?'<div class="field"><label for="vBriefingClient">Cliente</label><select id="vBriefingClient" required><option value="">Seleciona um cliente</option>'+clientOptions+'</select></div>':'')+
  '<div class="field"><label for="vBriefingProject">Projeto (opcional)</label><select id="vBriefingProject"><option value="">Pedido / briefing geral</option>'+projectOptions+'</select></div>'+
  '<div class="field"><label for="vBriefingTitle">Nome do briefing</label><input id="vBriefingTitle" maxlength="180" required placeholder="Ex.: Campanha de lançamento"></div>'+
- '<div class="field"><label for="vBriefingService">Tipo de trabalho</label><select id="vBriefingService" required><option value="">Seleciona</option><option>Gestão de redes sociais</option><option>Criação de conteúdo</option><option>Estratégia digital</option><option>Identidade visual</option><option>Website</option><option>Campanha / lançamento</option><option>Outro</option></select></div>'+
+ '<div class="field"><label for="vBriefingService">Tipo de trabalho</label><select id="vBriefingService" required><option value="">Seleciona</option><option>Gestão de redes sociais</option><option>Criação de conteúdo</option><option>Estratégia digital</option><option>Identidade visual</option><option>Website</option><option>Campanha / lançamento</option><option>Outro</option></select><small class="vibe-extra-note" id="vBriefingSmartHint">Escolhe o serviço para receber orientações sobre o que incluir.</small></div>'+
  '<div class="field full"><label for="vBriefingObjective">Objetivo principal</label><textarea id="vBriefingObjective" required maxlength="3000" placeholder="O que queres alcançar com este trabalho?"></textarea></div>'+
  '<div class="field"><label for="vBriefingAudience">Público-alvo</label><textarea id="vBriefingAudience" maxlength="1500" placeholder="Quem queremos alcançar?"></textarea></div>'+
  '<div class="field"><label for="vBriefingPlatforms">Canais / plataformas</label><input id="vBriefingPlatforms" maxlength="500" placeholder="Instagram, TikTok, website…"></div>'+
@@ -506,6 +507,18 @@ document.addEventListener('input',e=>{
 document.addEventListener('change',e=>{
  const t=e.target;
  if(t.matches('[data-task-state]'))updateTask(t.dataset.taskState,t.value);
+ if(t.id==='vBriefingService'){
+  const hints={
+   'Gestão de redes sociais':'Indica as redes, a frequência pretendida, os temas e a ação que queres que o público realize.',
+   'Criação de conteúdo':'Explica os formatos, temas, quantidade aproximada e materiais que já tens.',
+   'Estratégia digital':'Partilha a situação atual, os principais desafios, os objetivos e como vais medir resultados.',
+   'Identidade visual':'Descreve a personalidade da marca, aplicações necessárias, referências e elementos a evitar.',
+   'Website':'Indica as páginas necessárias, funcionalidades, conteúdos disponíveis e exemplos de sites de que gostas.',
+   'Campanha / lançamento':'Indica o produto ou novidade, a data, a mensagem principal e o público a alcançar.',
+   'Outro':'Explica o contexto, o resultado esperado e qualquer requisito importante.'
+  };
+  const hint=$('vBriefingSmartHint');if(hint)hint.textContent=hints[t.value]||'Escolhe o serviço para receber orientações sobre o que incluir.';
+ }
  if(t.id==='vReferenceClient'||t.id==='vBriefingClient'){
   const projectId=t.id==='vReferenceClient'?'vReferenceProject':'vBriefingProject';
   const select=$(projectId),client=t.value;
