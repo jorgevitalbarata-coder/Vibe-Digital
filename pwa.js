@@ -56,17 +56,33 @@
     cursor: "pointer"
   });
 
-  // O convite de instalação fica no fluxo normal da página e nunca tapa controlos.
+  // O convite acompanha o ecrã ativo e fica sempre no fluxo normal da página.
   const workspaceMain = document.querySelector("#appView .main");
-  const welcome = workspaceMain?.querySelector(".welcome");
+  const authCard = document.querySelector("#authView .auth-card");
+  const authView = document.getElementById("authView");
   const publicActions = document.querySelector(".hero-actions");
-  if (workspaceMain) {
-    if (welcome) welcome.insertAdjacentElement("afterend", installButton);
-    else workspaceMain.prepend(installButton);
-  } else if (publicActions) {
-    publicActions.appendChild(installButton);
-  } else {
-    document.body.appendChild(installButton);
+
+  const placeInstallButton = () => {
+    const appVisible = workspaceMain &&
+      !document.getElementById("appView")?.classList.contains("hidden");
+
+    if (appVisible) {
+      const welcome = workspaceMain.querySelector(".welcome");
+      if (welcome) welcome.insertAdjacentElement("afterend", installButton);
+      else workspaceMain.prepend(installButton);
+    } else if (authCard) {
+      authCard.appendChild(installButton);
+    } else if (publicActions) {
+      publicActions.appendChild(installButton);
+    } else {
+      document.body.appendChild(installButton);
+    }
+  };
+
+  placeInstallButton();
+  if (authView && "MutationObserver" in window) {
+    const authObserver = new MutationObserver(placeInstallButton);
+    authObserver.observe(authView, { attributes: true, attributeFilter: ["class"] });
   }
 
   let installPrompt = null;
