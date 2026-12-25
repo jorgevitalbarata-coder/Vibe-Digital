@@ -936,7 +936,7 @@ async function renderVisualFeedback(){
  '<div><label>Nome da revisão</label><input id="vFeedbackTitle" maxlength="180" required placeholder="Ex.: Publicação de lançamento — revisão"></div>'+
  '<div><label>Tipo de conteúdo</label><select id="vFeedbackType"><option>Imagem</option><option>Peça gráfica</option><option>Vídeo</option><option>Página web</option><option>Outro</option></select></div>'+
  '<div class="full"><label>URL de referência (opcional)</label><input id="vFeedbackUrl" type="url" maxlength="1000" placeholder="https://..."></div>'+
- '<div class="full"><label>Ficheiro inicial (opcional se existir URL)</label><input id="vFeedbackFile" type="file" accept="image/*,video/mp4,video/webm,video/quicktime,.pdf"></div>'+
+ '<div class="full"><label>Ficheiro inicial (para páginas web, anexa uma captura de ecrã para colocar pins)</label><input id="vFeedbackFile" type="file" accept="image/*,video/mp4,video/webm,video/quicktime,.pdf"></div>'+
  '<div class="full"><label>Descrição</label><textarea id="vFeedbackDescription" maxlength="3000"></textarea></div><div class="full vw-actions"><button class="primary small" type="submit">Criar sessão</button><span id="vFeedbackCreateStatus" class="vw-muted"></span></div></form>';
  const sessionCards=await Promise.all(visible.map(async session=>{
   const versions=data.feedbackVersions.filter(v=>v.session_id===session.id).sort((a,b)=>b.version_number-a.version_number);
@@ -1006,7 +1006,7 @@ async function addFeedbackComment(e){
 async function makeFeedbackTask(pinId){
  if(!isAdmin())return;const pin=data.feedbackPins.find(p=>p.id===pinId);if(!pin)return;const session=data.feedbackSessions.find(s=>s.id===pin.session_id);if(!session)return;
  if(data.tasks.some(t=>t.source_visual_pin_id===pinId)){alert('Já existe uma tarefa ligada a este pin.');return}
- const {error}=await db().from('internal_tasks').insert({title:'Rever feedback: '+session.title+' · Pin '+pin.pin_number,description:pin.comment,client_id:session.client_id,project_id:session.project_id,assignee_name:'',priority:'Normal',status:'Por fazer',created_by:me().id,source_visual_pin_id:pinId});
+ const assignee=prompt('Responsável pela tarefa (opcional):','');if(assignee===null)return;const priority=prompt('Prioridade: Baixa, Normal, Alta ou Urgente','Normal');if(priority===null)return;const due=prompt('Prazo (AAAA-MM-DD, opcional):','');if(due===null)return;const dueDate=due.trim()||null;if(dueDate&&!/^\\d{4}-\\d{2}-\\d{2}$/.test(dueDate)){alert('Formato de prazo inválido.');return}const validPriority=['Baixa','Normal','Alta','Urgente'].includes(priority.trim())?priority.trim():'Normal';const {error}=await db().from('internal_tasks').insert({title:'Rever feedback: '+session.title+' · Pin '+pin.pin_number,description:pin.comment,client_id:session.client_id,project_id:session.project_id,assignee_name:assignee.trim(),priority:validPriority,due_date:dueDate, status:'Por fazer',created_by:me().id,source_visual_pin_id:pinId});
  if(error){alert('Não foi possível criar a tarefa: '+error.message);return}await activity(session.client_id,'Feedback visual convertido em tarefa: '+session.title+' · Pin '+pin.pin_number,'visual_feedback_task');await load();
 }
 
@@ -1127,6 +1127,9 @@ document.addEventListener('change',e=>{
  if(t.matches('[data-task-state]'))updateTask(t.dataset.taskState,t.value);
  if(t.id==='vLicenseComplianceProject')renderLicenseCompliance();
  if(t.matches('[data-feedback-version]')){selectedFeedbackSession=t.dataset.feedbackVersion;selectedFeedbackVersion=t.value;renderVisualFeedback()}
+ if(t.id==='vFeedbackClient'){const client=t.value,select=$('vFeedbackProject');if(select)select.innerHTML='<option value="">Seleciona um projeto</option>'+feedbackProjectsFor(client).map(p=>'<option value="'+esc(p.id)+'">'+esc(p.title)+'</option>').join('')}
+ if(t.id==='vResultClient'){const client=t.value,select=$('vResultProject');if(select)select.innerHTML='<option value="">Sem projeto</option>'+projectsFor(client).map(p=>'<option value="'+esc(p.id)+'">'+esc(p.title)+'</option>').join('')}
+
  if(t.matches('[data-feedback-status]')){if(!isAdmin())return;db().from('vibe_visual_feedback_pins').update({status:t.value,updated_at:new Date().toISOString()}).eq('id',t.dataset.feedbackStatus).then(({error})=>{if(error)alert(error.message);else load()})}
  if(t.id.startsWith('vDecisionFilter')&&t.id!=='vDecisionFilterOwner'){applyDecisionFilterUI();if(t.id==='vDecisionFilterSort')renderDecisions();}
  if(t.id==='vDecisionClient'){
