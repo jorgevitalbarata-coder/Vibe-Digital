@@ -1005,6 +1005,80 @@ async function makeFeedbackTask(pinId){
  if(error){alert('Não foi possível criar a tarefa: '+error.message);return}await activity(session.client_id,'Feedback visual convertido em tarefa: '+session.title+' · Pin '+pin.pin_number,'visual_feedback_task');await load();
 }
 
+
+let selectedResultClient='';
+function resultMetrics(raw){
+ return String(raw||'').split('\n').map(line=>line.trim()).filter(Boolean).map(line=>{const i=line.indexOf(':');return {label:(i<0?line:line.slice(0,i)).trim(),value:(i<0?'':line.slice(i+1)).trim()}})
+}
+async function renderResultsArchive(){
+ ensureWorkspaceStyles();
+ const admin=isAdmin(),clients=customerRows(),projects=B()?.getProjects?.()||[];
+ const visible=data.resultArchives.filter(a=>(admin||String(a.client_id)===String(clientId()))&&(a.status!=='arquivado'||admin));
+ const years=[...new Set(visible.map(a=>a.delivered_on?String(a.delivered_on).slice(0,4):String(a.created_at||'').slice(0,4)).filter(Boolean))].sort().reverse();
+ const channels=[...new Set(visible.map(a=>a.channel).filter(Boolean))].sort();
+ const clientOptions=clients.map(c=>'<option value="'+esc(c.id)+'" '+(selectedResultClient===c.id?'selected':'')+'>'+esc(c.full_name||c.email||'Cliente')+'</option>').join('');
+ const projectOptions=projects.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.title)+'</option>').join('');
+ const createForm=admin?'<form id="vResultCreate" class="vw-form"><div class="full"><b>Novo registo de resultado</b></div><div><label>Cliente</label><select id="vResultClient" required><option value="">Seleciona um cliente</option>'+clientOptions+'</select></div><div><label>Projeto associado</label><select id="vResultProject"><option value="">Sem projeto</option>'+projectOptions+'</select></div><div><label>Nome do trabalho</label><input id="vResultTitle" maxlength="180" required></div><div><label>Tipo de serviço</label><select id="vResultService">'+['Website','Redes sociais','Campanha','Identidade visual','Design','Vídeo','Outro'].map(x=>'<option>'+x+'</option>').join('')+'</select></div><div><label>Canal</label><input id="vResultChannel" maxlength="100" placeholder="Instagram, Website, Facebook…"></div><div><label>Data de início</label><input id="vResultStart" type="date"></div><div><label>Data de conclusão</label><input id="vResultCompleted" type="date"></div><div><label>Data de entrega</label><input id="vResultDelivered" type="date"></div><div class="full"><label>Resumo</label><textarea id="vResultSummary" maxlength="3000"></textarea></div><div class="full"><label>Métricas (uma por linha: Indicador: valor)</label><textarea id="vResultMetrics" placeholder="Alcance: 12 500&#10;Interações: 860&#10;Cliques: 230"></textarea></div><div class="full"><button class="primary small" type="submit">Guardar resultado</button><span id="vResultCreateStatus" class="vw-muted"></span></div></form>':'';
+ const toolbar='<div class="vw-toolbar"><input id="vResultSearch" type="search" value="'+esc(resultSearch)+'" placeholder="Pesquisar resultados…">'+
+ (admin?'<select id="vResultClientFilter"><option value="">Todos os clientes</option>'+clientOptions+'</select>':'')+
+ '<select id="vResultYear"><option value="">Todos os anos</option>'+years.map(y=>'<option '+(resultYear===y?'selected':'')+'>'+esc(y)+'</option>').join('')+'</select>'+
+ '<select id="vResultChannel"><option value="">Todos os canais</option>'+channels.map(c=>'<option '+(resultChannel===c?'selected':'')+'>'+esc(c)+'</option>').join('')+'</select></div>';
+ const filtered=visible.filter(a=>{
+  const c=clients.find(x=>x.id===a.client_id),project=projects.find(x=>x.id===a.project_id),term=resultSearch.toLowerCase();
+  const match=!term||(a.title+' '+a.description+' '+a.summary+' '+a.channel+' '+(c?.full_name||'')+' '+(project?.title||'')).toLowerCase().includes(term);
+  const year=String(a.delivered_on||a.created_at||'').slice(0,4);
+  return match&&(!resultYear||year===resultYear)&&(!resultChannel||a.channel===resultChannel)&&(!admin||!selectedResultClient||a.client_id===selectedResultClient);
+ });
+ const cards=filtered.map(a=>{
+  const versions=data.resultVersions.filter(v=>v.archive_id===a.id).sort((x,y)=>y.version_number-x.version_number),approved=versions.find(v=>v.is_approved),metrics=Array.isArray(a.metrics)?a.metrics:[];
+  const project=projects.find(p=>p.id===a.project_id),client=clients.find(c=>c.id===a.client_id);
+  const metricHtml=metrics.map(m=>'<span class="vw-metric">'+esc(m.label||'Indicador')+': <b>'+esc(m.value||'—')+'</b></span>').join('');
+  const versionRows=versions.map(v=>'<div class="vw-file"><span><b>V'+v.version_number+'</b> · '+esc(v.file_name)+' '+(v.is_approved?'<span class="vw-pill vw-status-ok">Aprovada</span>':'')+'</span><div class="vw-actions">'+(admin?'<button class="action" type="button" data-result-approve="'+esc(v.id)+'">Aprovar</button><button class="action" type="button" data-result-download-toggle="'+esc(v.id)+'">'+(v.allow_download?'Desativar download':'Permitir download')+'</button>':'')+((admin||(a.allow_download&&v.allow_download&&v.is_approved))?'<button class="action" type="button" data-result-open="'+esc(v.id)+'">Abrir / descarregar</button>':'<span class="vw-muted">Download indisponível</span>')+'</div></div>').join('');
+  const upload=admin?'<form data-result-version-form="'+esc(a.id)+'" class="vw-form"><div class="full"><b>Adicionar pacote / versão</b></div><div><label>Ficheiro</label><input type="file" name="file" required></div><div><label>Descrição da versão</label><input name="label" maxlength="120" placeholder="Versão final, pacote editável…"></div><div class="full"><label>Notas</label><input name="notes" maxlength="500"></div><div class="full"><button class="action" type="submit">Enviar versão</button></div></form>':'';
+  return '<article class="vw-card"><div class="vw-actions"><span class="vw-pill">'+esc(a.status)+'</span><span class="vw-pill">'+esc(a.service_type)+'</span></div><h4>'+esc(a.title)+'</h4><p>'+esc(client?.full_name||'Cliente')+' · '+esc(project?.title||'Sem projeto')+' · '+esc(a.channel||'Canal não indicado')+'</p><p>Entregue: '+date(a.delivered_on)+' · Aprovado: '+date(a.approved_on)+'</p><p>'+esc(a.summary||a.description||'Sem resumo.')+'</p>'+metricHtml+
+  '<div class="vw-section"><h4>Versões e entregáveis</h4>'+(versionRows||'<div class="vw-empty">Ainda não existem ficheiros associados.</div>')+'</div>'+upload+
+  (admin?'<div class="vw-actions"><button class="action" type="button" data-result-download-archive="'+esc(a.id)+'">'+(a.allow_download?'Bloquear downloads do cliente':'Permitir downloads do cliente')+'</button><button class="action" type="button" data-result-archive="'+esc(a.id)+'">'+(a.status==='arquivado'?'Restaurar':'Arquivar')+'</button></div>':'')+'</article>';
+ }).join('')||'<div class="vw-empty">Não existem resultados que correspondam à pesquisa.</div>';
+ const body=createForm+toolbar+'<div class="vw-grid">'+cards+'</div>';
+ panel('view-projects','vibeResultsArchivePanel','Arquivo de resultados','ENTREGÁVEIS FINAIS, VERSÕES APROVADAS E PORTFÓLIO',body,true);
+ $('vResultSearch')?.addEventListener('input',e=>{resultSearch=e.target.value;renderResultsArchive()});
+ $('vResultYear')?.addEventListener('change',e=>{resultYear=e.target.value;renderResultsArchive()});
+ $('vResultChannel')?.addEventListener('change',e=>{resultChannel=e.target.value;renderResultsArchive()});
+ $('vResultClientFilter')?.addEventListener('change',e=>{selectedResultClient=e.target.value;renderResultsArchive()});
+}
+async function createResultArchive(e){
+ e.preventDefault();if(!isAdmin())return;
+ const client=$('vResultClient').value,project=$('vResultProject').value||null;
+ if(project&&!projectsFor(client).some(p=>String(p.id)===String(project))){say('vResultCreateStatus','O projeto não pertence ao cliente selecionado.');return}
+ const payload={client_id:client,project_id:project,title:$('vResultTitle').value.trim(),service_type:$('vResultService').value,channel:$('vResultChannel').value.trim(),started_on:$('vResultStart').value||null,completed_on:$('vResultCompleted').value||null,delivered_on:$('vResultDelivered').value||null,summary:$('vResultSummary').value.trim(),metrics:resultMetrics($('vResultMetrics').value),status:'entregue',created_by:me().id,updated_by:me().id};
+ if(!payload.title){say('vResultCreateStatus','Indica o nome do trabalho.');return}
+ const {error}=await db().from('vibe_result_archives').insert(payload);if(error){say('vResultCreateStatus',error.message);return}
+ await activity(client,'Resultado adicionado ao arquivo: '+payload.title,'result_archive');await load();say('vResultCreateStatus','Resultado guardado.');
+}
+async function addResultVersion(e){
+ e.preventDefault();if(!isAdmin())return;const form=e.currentTarget,archiveId=form.dataset.resultVersionForm,archive=data.resultArchives.find(x=>x.id===archiveId),file=form.elements.file.files[0];if(!archive||!file)return;
+ if(file.size>50*1024*1024){alert('O ficheiro excede 50 MB.');return}
+ const versions=data.resultVersions.filter(v=>v.archive_id===archiveId),number=Math.max(0,...versions.map(v=>v.version_number))+1,safe=file.name.normalize('NFKD').replace(/[^\w.-]+/g,'_'),path=archive.client_id+'/results/'+archive.id+'/'+crypto.randomUUID()+'-'+safe;
+ const up=await db().storage.from('vibe-client-files').upload(path,file,{upsert:false,contentType:file.type||'application/octet-stream'});if(up.error){alert(up.error.message);return}
+ const {error}=await db().from('vibe_result_versions').insert({archive_id:archiveId,version_number:number,version_label:form.elements.label.value.trim(),storage_path:path,file_name:file.name,mime_type:file.type||'application/octet-stream',file_size:file.size,notes:form.elements.notes.value.trim(),uploaded_by:me().id});
+ if(error){alert('O ficheiro foi enviado, mas não ficou registado: '+error.message);return}
+ await activity(archive.client_id,'Nova versão adicionada ao arquivo: '+archive.title+' · V'+number,'result_version');await load();
+}
+async function approveResultVersion(id){
+ if(!isAdmin())return;const version=data.resultVersions.find(v=>v.id===id);if(!version)return;
+ const archive=data.resultArchives.find(a=>a.id===version.archive_id);if(!archive)return;
+ let {error}=await db().from('vibe_result_versions').update({is_approved:false}).eq('archive_id',archive.id);if(error){alert(error.message);return}
+ const approved=await db().from('vibe_result_versions').update({is_approved:true,approved_by:me().id,approved_at:new Date().toISOString()}).eq('id',id);if(approved.error){alert(approved.error.message);return}
+ const updated=await db().from('vibe_result_archives').update({status:'aprovado',approved_on:new Date().toISOString().slice(0,10),updated_by:me().id,updated_at:new Date().toISOString()}).eq('id',archive.id);if(updated.error){alert(updated.error.message);return}
+ await activity(archive.client_id,'Versão aprovada: '+archive.title+' · V'+version.version_number,'result_approved');await load();
+}
+async function openResultVersion(id){
+ const version=data.resultVersions.find(v=>v.id===id),archive=version&&data.resultArchives.find(a=>a.id===version.archive_id);if(!version||!archive)return;
+ if(!isAdmin()&&(!archive.allow_download||!version.allow_download||!version.is_approved)){alert('Esta versão não está disponível para download.');return}
+ const {data:obj,error}=await db().storage.from('vibe-client-files').createSignedUrl(version.storage_path,300,{download:version.file_name});if(error){alert(error.message);return}
+ if(obj?.signedUrl)window.open(obj.signedUrl,'_blank','noopener');
+}
+
 function render(){
  ensureViews();addStyles();
  if(!isAdmin())adminPanelIds.forEach(id=>{const el=$(id);if(el){el.hidden=true;el.replaceChildren()}});
@@ -1016,6 +1090,8 @@ document.addEventListener('submit',e=>{
  if(e.target.id==='vTaskForm')createTask(e);
  if(e.target.id==='vLicenseForm')saveLicense(e);
  if(e.target.id==='vFeedbackCreate')createFeedbackSession(e);
+ if(e.target.id==='vResultCreate')createResultArchive(e);
+ if(e.target.matches('[data-result-version-form]'))addResultVersion(e);
  if(e.target.matches('[data-feedback-comment-form]'))addFeedbackComment(e);
  if(e.target.matches('[data-feedback-version-form]'))addFeedbackVersion(e);
  if(e.target.id==='vBrandForm')saveBrandProfile(e);
@@ -1097,6 +1173,11 @@ document.addEventListener('click',async e=>{
  if(b.dataset.feedbackPinOpen){$('feedback-pin-'+b.dataset.feedbackPinOpen)?.scrollIntoView({behavior:'smooth',block:'center'})}
  if(b.dataset.feedbackReopen){const {error}=await db().rpc('reopen_vibe_visual_feedback_pin',{p_pin_id:b.dataset.feedbackReopen});if(error)alert(error.message);else await load()}
  if(b.dataset.feedbackTask)makeFeedbackTask(b.dataset.feedbackTask);
+ if(b.dataset.resultApprove)approveResultVersion(b.dataset.resultApprove);
+ if(b.dataset.resultOpen)openResultVersion(b.dataset.resultOpen);
+ if(b.dataset.resultDownloadToggle){const v=data.resultVersions.find(x=>x.id===b.dataset.resultDownloadToggle);if(isAdmin()&&v){const {error}=await db().from('vibe_result_versions').update({allow_download:!v.allow_download}).eq('id',v.id);if(error)alert(error.message);else await load()}}
+ if(b.dataset.resultDownloadArchive){const a=data.resultArchives.find(x=>x.id===b.dataset.resultDownloadArchive);if(isAdmin()&&a){const {error}=await db().from('vibe_result_archives').update({allow_download:!a.allow_download,updated_by:me().id,updated_at:new Date().toISOString()}).eq('id',a.id);if(error)alert(error.message);else await load()}}
+ if(b.dataset.resultArchive){const a=data.resultArchives.find(x=>x.id===b.dataset.resultArchive);if(isAdmin()&&a){const next=a.status==='arquivado'?'entregue':'arquivado';const {error}=await db().from('vibe_result_archives').update({status:next,updated_by:me().id,updated_at:new Date().toISOString()}).eq('id',a.id);if(error)alert(error.message);else await load()}}
  if(b.dataset.launchClientApprove)clientApproveLaunchItem(b.dataset.launchClientApprove);
  if(b.dataset.launchArchive)archiveLaunchItem(b.dataset.launchArchive);
  if(b.dataset.launchClientFinal)submitLaunchApproval(b.dataset.launchClientFinal,b.dataset.approved==='true');
