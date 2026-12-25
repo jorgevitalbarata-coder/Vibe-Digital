@@ -8,8 +8,8 @@ const $=id=>document.getElementById(id);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const date=v=>v?new Date(String(v).length===10?v+'T12:00:00':v).toLocaleDateString('pt-PT'):'—';
 const defaults=[['perfil','Confirma os teus dados','Revê o nome, o email e os contactos associados à tua conta.',10],['marca','Partilha a identidade da marca','Disponibiliza o logótipo, as cores e algumas referências da marca.',20],['briefing','Define os objetivos','Explica o público, os serviços e os resultados que pretendes alcançar.',30],['materiais','Disponibiliza materiais','Coloca os ficheiros essenciais no Centro de Ficheiros.',40],['arranque','Confirma o plano de trabalho','Revê o âmbito do projeto e os próximos passos com a Vibe Digital.',50]];
-let started=false,loading=false,queued=false,historyTerm='',historyType='',templateTerm='',templateCategory='',helpTerm='',historyClient='',goalSearch='',goalFilter='all',editingGoal=null,editingHelp=null,editingTemplate=null,editingRule=null;
-const data={tasks:[],onboard:[],templates:[],goals:[],rules:[],codes:[],referrals:[],articles:[],notifications:[],history:[],brands:[],errors:{}};
+let started=false,loading=false,queued=false,historyTerm='',historyType='',templateTerm='',templateCategory='',helpTerm='',historyClient='',goalSearch='',goalFilter='all',editingGoal=null,editingHelp=null,editingTemplate=null,editingRule=null,decisionFormOpen=false,editingDecisionId=null,viewingDecisionId=null;
+const data={tasks:[],onboard:[],templates:[],goals:[],rules:[],codes:[],referrals:[],articles:[],notifications:[],history:[],brands:[],references:[],briefings:[],decisions:[],decisionAudit:[],errors:{}};
 let selectedBrandClient='';
 function addStyles(){
  if($('vibeNewFeaturesCSS'))return;
@@ -21,7 +21,7 @@ function ensureViews(){
  const main=document.querySelector('#appView .main');if(!main)return;
  ['referrals','help'].forEach(id=>{if(!$('view-'+id)){const n=document.createElement('div');n.className='section-view';n.id='view-'+id;main.appendChild(n)}});
 }
-const adminPanelIds=['vibeTasksHomePanel','vibeTasksProjectPanel','vibeOnboardHomePanel','vibeOnboardAdminPanel','vibeGoalsPanel','vibeRulesPanel'];
+const adminPanelIds=['vibeTasksHomePanel','vibeTasksProjectPanel','vibeOnboardHomePanel','vibeOnboardAdminPanel','vibeGoalsPanel','vibeRulesPanel','vibeDecisionsPanel'];
 function panel(parent,id,title,sub,body,prepend){
  const p=$(parent);if(!p)return;
  let box=$(id);if(!box){box=document.createElement('section');box.id=id;box.className='panel vibe-extra';if(prepend)p.prepend(box);else p.appendChild(box)}
@@ -59,9 +59,11 @@ async function load(){
    query('activity_logs',q=>q.order('created_at',{ascending:false}).limit(500)),
    query('client_brand_profiles'),
    query('client_reference_items',q=>q.order('created_at',{ascending:false})),
-   query('client_briefings',q=>q.order('created_at',{ascending:false}))
+   query('client_briefings',q=>q.order('created_at',{ascending:false})),
+   a?query('project_decisions',q=>q.order('decision_date',{ascending:false}).order('created_at',{ascending:false})):Promise.resolve([]),
+   a?query('project_decision_audit',q=>q.order('created_at',{ascending:false}).limit(3000)):Promise.resolve([])
   ]);
-  [data.tasks,data.onboard,data.templates,data.goals,data.rules,data.codes,data.referrals,data.articles,data.notifications,data.history,data.brands,data.references,data.briefings]=result;
+  [data.tasks,data.onboard,data.templates,data.goals,data.rules,data.codes,data.referrals,data.articles,data.notifications,data.history,data.brands,data.references,data.briefings,data.decisions,data.decisionAudit]=result;
   if(!a)data.notifications=data.notifications.filter(n=>n.client_id===clientId());
   if(a){
    const have=new Set(data.onboard.map(x=>x.client_id+'|'+x.step_key)),missing=[];
@@ -479,18 +481,222 @@ async function updateBriefing(id,patch){
  await load();
 }
 
+
+const decisionCategories=['Estratégia','Design e identidade visual','Conteúdos','Redes sociais','Website','Orçamento e custos','Prazos e calendário','Alterações ao âmbito do projeto','Comunicação com o cliente','Outros'];
+const decisionStatuses=['Registada','Em implementação','Implementada','Substituída por outra decisão'];
+function todayISO(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+function decisionClientName(id){const p=customerRows().find(x=>String(x.id)===String(id));return p?.full_name||p?.email||'Cliente'}
+function decisionProjectName(id){const p=(B()?.getProjects?.()||[]).find(x=>String(x.id)===String(id));return p?.title||'Projeto'}
+function decisionOptionsMarkup(options){
+ const list=Array.isArray(options)&&options.length?options:[{}];
+ return list.map((o,i)=>'<div class="vibe-decision-option" data-decision-option><div class="vibe-decision-option-head"><b>Alternativa '+(i+1)+'</b><button type="button" class="action" data-decision-option-remove aria-label="Remover alternativa '+(i+1)+'">Remover</button></div>'+
+ '<div class="field"><label>Nome da alternativa</label><input data-option-name maxlength="160" value="'+esc(o.name||'')+'" placeholder="Ex.: Opção A"></div>'+
+ '<div class="field"><label>Descrição</label><textarea data-option-description maxlength="1500" placeholder="Em que consiste?">'+esc(o.description||'')+'</textarea></div>'+
+ '<div class="field"><label>Vantagens</label><textarea data-option-pros maxlength="1200">'+esc(o.pros||'')+'</textarea></div>'+
+ '<div class="field"><label>Desvantagens</label><textarea data-option-cons maxlength="1200">'+esc(o.cons||'')+'</textarea></div>'+
+ '<div class="field"><label>Resultado da avaliação</label><select data-option-result><option value="Por avaliar" '+((o.result||'Por avaliar')==='Por avaliar'?'selected':'')+'>Por avaliar</option><option value="Aprovada" '+(o.result==='Aprovada'?'selected':'')+'>Aprovada</option><option value="Rejeitada" '+(o.result==='Rejeitada'?'selected':'')+'>Rejeitada</option></select></div></div>').join('');
+}
+function decisionFormMarkup(record){
+ const edit=Boolean(record),clients=customerRows(),projects=B()?.getProjects?.()||[];
+ const clientOptions=clients.map(c=>'<option value="'+esc(c.id)+'" '+(record?.client_id===c.id?'selected':'')+'>'+esc(c.full_name||c.email||'Cliente')+'</option>').join('');
+ const projectOptions=projects.filter(p=>!record||p.client_id===record.client_id).map(p=>'<option value="'+esc(p.id)+'" '+(record?.project_id===p.id?'selected':'')+'>'+esc(p.title)+'</option>').join('');
+ const taskOptions=data.tasks.filter(t=>!record||t.project_id===record.project_id).map(t=>'<option value="'+esc(t.id)+'" '+(record?.related_task_id===t.id?'selected':'')+'>'+esc(t.title)+'</option>').join('');
+ const oldLinks=Array.isArray(record?.related_links)?record.related_links:[];
+ const linkFor=type=>oldLinks.find(x=>x.type===type)?.url||'';
+ const field=(label,id,value,attrs)=>'<div class="field"><label for="'+id+'">'+label+'</label><input id="'+id+'" value="'+esc(value||'')+'" '+(attrs||'')+'></div>';
+ const area=(label,id,value,attrs)=>'<div class="field"><label for="'+id+'">'+label+'</label><textarea id="'+id+'" '+(attrs||'')+'>'+esc(value||'')+'</textarea></div>';
+ return '<form id="vDecisionForm" class="vibe-decision-form" data-edit-id="'+esc(record?.id||'')+'">'+
+ '<div class="vibe-decision-form-top"><div><b>'+(edit?'Editar decisão':'Nova decisão')+'</b><small>'+(edit?'Todas as alterações ficam registadas no histórico de auditoria.':'Preenche os dados da decisão. O registo fica apenas disponível à Administração.')+'</small></div><button type="button" class="action" id="vDecisionCancel">Fechar</button></div>'+
+ '<details class="vibe-decision-section" open><summary>1. Identificação</summary><div class="vibe-decision-grid">'+
+ field('Título da decisão *','vDecisionTitle',record?.title,'required maxlength="180"')+
+ '<div class="field"><label for="vDecisionClient">Cliente *</label><select id="vDecisionClient" required><option value="">Seleciona um cliente</option>'+clientOptions+'</select></div>'+
+ '<div class="field"><label for="vDecisionProject">Projeto *</label><select id="vDecisionProject" required><option value="">Seleciona um projeto</option>'+projectOptions+'</select></div>'+
+ field('Data da decisão *','vDecisionDate',record?.decision_date||todayISO(),'type="date" required')+
+ '<div class="field"><label for="vDecisionCategory">Categoria *</label><select id="vDecisionCategory" required><option value="">Seleciona</option>'+decisionCategories.map(x=>'<option '+(record?.category===x?'selected':'')+'>'+esc(x)+'</option>').join('')+'</select></div>'+
+ field('Responsável interno *','vDecisionOwner',record?.internal_owner_name||(me()?.email||'Administração'),'required maxlength="160"')+
+ area('Participantes do lado do cliente','vDecisionParticipants',record?.client_participants,'maxlength="1500" placeholder="Nome e função de quem participou…')+
+ '</div></details>'+
+ '<details class="vibe-decision-section" open><summary>2. Contexto</summary><div class="vibe-decision-grid">'+
+ area('Contexto da situação *','vDecisionContext',record?.context,'required maxlength="5000"')+
+ area('Motivo da decisão *','vDecisionReason',record?.reason,'required maxlength="3000"')+
+ area('Problema ou necessidade identificada','vDecisionProblem',record?.problem,'maxlength="3000"')+
+ area('Objetivo pretendido','vDecisionObjective',record?.objective,'maxlength="3000"')+
+ '</div></details>'+
+ '<details class="vibe-decision-section"><summary>3. Opções avaliadas</summary><p class="vibe-extra-note">Adiciona as alternativas consideradas e regista as vantagens, desvantagens e avaliação.</p><div id="vDecisionOptions">'+decisionOptionsMarkup(record?.evaluated_options)+'</div><button type="button" class="action" id="vDecisionAddOption">+ Adicionar alternativa</button></details>'+
+ '<details class="vibe-decision-section" open><summary>4. Decisão final</summary><div class="vibe-decision-grid">'+
+ area('Decisão tomada *','vDecisionFinal',record?.final_decision,'required maxlength="5000"')+
+ area('Justificação da escolha *','vDecisionJustification',record?.justification,'required maxlength="3000"')+
+ area('Resultado esperado','vDecisionExpected',record?.expected_result,'maxlength="3000"')+
+ field('Data de entrada em vigor','vDecisionEffective',record?.effective_date,'type="date"')+
+ '<div class="field"><label for="vDecisionStatus">Estado</label><select id="vDecisionStatus">'+decisionStatuses.map(x=>'<option '+((record?.status||'Registada')===x?'selected':'')+'>'+esc(x)+'</option>').join('')+'</select></div>'+
+ '</div></details>'+
+ '<details class="vibe-decision-section" open><summary>5. Responsabilidades</summary><div class="vibe-decision-grid">'+
+ field('Responsável pela execução','vDecisionExecutionOwner',record?.execution_owner_name,'maxlength="160"')+
+ area('Ações necessárias','vDecisionActions',record?.required_actions,'maxlength="3000"')+
+ field('Data-limite de execução','vDecisionDue',record?.due_date,'type="date"')+
+ '</div></details>'+
+ '<details class="vibe-decision-section" open><summary>6. Impacto no projeto</summary><div class="vibe-decision-grid">'+
+ '<div class="field"><label for="vDecisionImpact">Impacto no projeto *</label><select id="vDecisionImpact" required><option '+((record?.project_impact||'')==='Sem impacto'?'selected':'')+'>Sem impacto</option><option '+(record?.project_impact==='Baixo'?'selected':'')+'>Baixo</option><option '+(record?.project_impact==='Médio'?'selected':'')+'>Médio</option><option '+(record?.project_impact==='Elevado'?'selected':'')+'>Elevado</option></select></div>'+
+ '<div class="field"><label for="vDecisionDeadlineImpact">Afeta o prazo? *</label><select id="vDecisionDeadlineImpact"><option value="false" '+(!record?.deadline_impact?'selected':'')+'>Não</option><option value="true" '+(record?.deadline_impact?'selected':'')+'>Sim</option></select></div>'+
+ field('Prazo anterior','vDecisionPreviousDeadline',record?.previous_deadline,'type="date"')+
+ field('Novo prazo','vDecisionNewDeadline',record?.new_deadline,'type="date"')+
+ area('Impacto no orçamento','vDecisionBudget',record?.budget_impact,'maxlength="1500" placeholder="Descreve alterações de custos, se existirem…')+
+ area('Descrição das consequências','vDecisionImpactDescription',record?.impact_description,'maxlength="3000"')+
+ '</div></details>'+
+ '<details class="vibe-decision-section"><summary>7. Elementos associados</summary><div class="vibe-decision-grid">'+
+ '<div class="field"><label for="vDecisionTask">Tarefa interna</label><select id="vDecisionTask"><option value="">Sem tarefa associada</option>'+taskOptions+'</select></div>'+
+ field('ID do ficheiro no Centro de Ficheiros','vDecisionFileId',record?.related_file_id,'maxlength="36" placeholder="UUID do ficheiro (opcional)')+
+ field('Ligação para entrega','vDecisionDeliveryUrl',linkFor('entrega'),'type="url" placeholder="https://…')+
+ field('Ligação para mensagem/conversa','vDecisionMessageUrl',linkFor('mensagem'),'type="url" placeholder="https://…')+
+ field('Ligação externa','vDecisionExternalUrl',linkFor('externa'),'type="url" placeholder="https://…')+
+ '<div class="field"><label for="vDecisionSupersedes">Substitui uma decisão anterior</label><select id="vDecisionSupersedes"><option value="">Não substitui outra decisão</option>'+data.decisions.filter(x=>x.id!==record?.id&&x.client_id===(record?.client_id||'')&&x.project_id===(record?.project_id||'')).map(x=>'<option value="'+esc(x.id)+'" '+(record?.supersedes_decision_id===x.id?'selected':'')+'>'+esc(x.title)+'</option>').join('')+'</select></div>'+
+ '</div></details>'+
+ (edit?'<div class="vibe-decision-change"><label for="vDecisionChangeReason">Motivo desta alteração * (fica no histórico)</label><textarea id="vDecisionChangeReason" required maxlength="2000" placeholder="Explica por que motivo estás a corrigir ou atualizar o registo."></textarea></div>':'')+
+ '<div class="vibe-decision-form-actions"><button class="primary small" type="submit">'+(edit?'Guardar alteração e registar no histórico':'Guardar decisão')+'</button><span class="vibe-extra-status" id="vDecisionStatusMessage" role="status" aria-live="polite"></span></div></form>';
+}
+function decisionExportRows(){
+ const clients=customerRows(),projects=B()?.getProjects?.()||[];
+ return data.decisions.filter(d=>{
+  const c=clients.find(x=>x.id===d.client_id),p=projects.find(x=>x.id===d.project_id);
+  const search=String(decisionFilters.search||'').trim().toLocaleLowerCase('pt-PT');
+  const searchable=[d.title,d.context,d.reason,d.problem,d.objective,d.final_decision,d.justification,d.internal_owner_name,c?.full_name,c?.email,p?.title].join(' ').toLocaleLowerCase('pt-PT');
+  return (!search||searchable.includes(search))&&(!decisionFilters.client||d.client_id===decisionFilters.client)&&(!decisionFilters.project||d.project_id===decisionFilters.project)&&(!decisionFilters.category||d.category===decisionFilters.category)&&(!decisionFilters.status||d.status===decisionFilters.status)&&(!decisionFilters.owner||String(d.internal_owner_name||'').toLocaleLowerCase('pt-PT').includes(decisionFilters.owner.toLocaleLowerCase('pt-PT')))&&(!decisionFilters.impact||d.project_impact===decisionFilters.impact)&&(!decisionFilters.from||d.decision_date>=decisionFilters.from)&&(!decisionFilters.to||d.decision_date<=decisionFilters.to);
+ }).sort((a,b)=>{
+  const mode=decisionFilters.sort||'date_desc';
+  if(mode==='title')return a.title.localeCompare(b.title,'pt-PT');
+  if(mode==='status')return a.status.localeCompare(b.status,'pt-PT');
+  if(mode==='impact')return ['Sem impacto','Baixo','Médio','Elevado'].indexOf(b.project_impact)-['Sem impacto','Baixo','Médio','Elevado'].indexOf(a.project_impact);
+  return String(b.decision_date).localeCompare(String(a.decision_date));
+ });
+}
+let decisionFilters={search:'',client:'',project:'',category:'',status:'',owner:'',impact:'',from:'',to:'',sort:'date_desc'};
+function decisionAuditHtml(id){
+ const history=data.decisionAudit.filter(x=>x.decision_id===id).sort((a,b)=>String(a.created_at).localeCompare(String(b.created_at)));
+ const names={title:'Título',category:'Categoria',decision_date:'Data',context:'Contexto',reason:'Motivo',problem:'Problema',objective:'Objetivo',final_decision:'Decisão final',justification:'Justificação',status:'Estado',internal_owner_name:'Responsável',execution_owner_name:'Responsável pela execução',due_date:'Prazo de execução',new_deadline:'Novo prazo',project_impact:'Impacto',budget_impact:'Orçamento',impact_description:'Consequências'};
+ return '<div class="vibe-decision-history">'+(history.map(h=>{
+  const changes=[];
+  if(h.previous_values&&h.new_values)Object.keys(names).forEach(k=>{if(JSON.stringify(h.previous_values[k]??null)!==JSON.stringify(h.new_values[k]??null))changes.push('<li><b>'+names[k]+':</b> '+esc(h.previous_values[k]??'—')+' → '+esc(h.new_values[k]??'—')+'</li>')});
+  return '<article class="vibe-decision-audit-item"><b>'+(h.action==='created'?'Decisão criada':h.action==='status_changed'?'Estado alterado':'Registo atualizado')+'</b><small>'+date(h.created_at)+' · '+esc(h.change_reason||'')+'</small>'+(changes.length?'<ul>'+changes.join('')+'</ul>':'')+'</article>';
+ }).join('')||'<div class="vibe-extra-empty">Sem alterações registadas.</div>')+'</div>';
+}
+function renderDecisionDetail(){
+ const d=data.decisions.find(x=>x.id===viewingDecisionId);if(!d)return '';
+ const options=Array.isArray(d.evaluated_options)?d.evaluated_options:[];
+ const links=Array.isArray(d.related_links)?d.related_links:[];
+ const row=(label,value)=>'<div class="vibe-decision-detail-row"><b>'+label+'</b><span>'+esc(value||'—')+'</span></div>';
+ return '<section class="vibe-decision-detail"><div class="vibe-decision-detail-head"><div><h4>'+esc(d.title)+'</h4><small>'+esc(decisionClientName(d.client_id))+' · '+esc(decisionProjectName(d.project_id))+'</small></div><div class="vibe-extra-actions"><button type="button" class="action" data-decision-edit="'+esc(d.id)+'">Editar com auditoria</button><button type="button" class="action" data-decision-close>Fechar</button></div></div>'+
+ '<div class="vibe-decision-detail-grid">'+row('Categoria',d.category)+row('Data',date(d.decision_date))+row('Estado',d.status)+row('Responsável interno',d.internal_owner_name)+row('Participantes',d.client_participants)+row('Contexto',d.context)+row('Motivo',d.reason)+row('Problema',d.problem)+row('Objetivo',d.objective)+row('Decisão final',d.final_decision)+row('Justificação',d.justification)+row('Resultado esperado',d.expected_result)+row('Responsável pela execução',d.execution_owner_name)+row('Ações necessárias',d.required_actions)+row('Prazo de execução',date(d.due_date))+row('Impacto no projeto',d.project_impact)+row('Afeta o prazo',d.deadline_impact?'Sim':'Não')+row('Prazo anterior',date(d.previous_deadline))+row('Novo prazo',date(d.new_deadline))+row('Impacto no orçamento',d.budget_impact)+row('Consequências',d.impact_description)+'</div>'+
+ '<h5>Opções avaliadas</h5>'+(options.map(o=>'<article class="vibe-decision-option-read"><b>'+esc(o.name||'Alternativa')+' · '+esc(o.result||'Por avaliar')+'</b><p>'+esc(o.description||'')+'</p><small>Vantagens: '+esc(o.pros||'—')+' · Desvantagens: '+esc(o.cons||'—')+'</small></article>').join('')||'<p class="vibe-extra-note">Não foram registadas alternativas.</p>')+
+ '<h5>Elementos associados</h5><div class="vibe-extra-actions">'+(d.related_task_id?'<span class="tag blue">Tarefa: '+esc(data.tasks.find(t=>t.id===d.related_task_id)?.title||d.related_task_id)+'</span>':'')+(d.related_file_id?'<span class="tag blue">Ficheiro: '+esc(d.related_file_id)+'</span>':'')+links.map(x=>'<a class="action" target="_blank" rel="noopener noreferrer" href="'+esc(x.url)+'">'+esc(x.label||x.type)+'</a>').join('')+'</div>'+
+ '<h5>Histórico imutável</h5>'+decisionAuditHtml(d.id)+'</section>';
+}
+function renderDecisions(){
+ if(!isAdmin())return;
+ const clients=customerRows(),projects=B()?.getProjects?.()||[];
+ const filtered=decisionExportRows();
+ const clientOptions=clients.map(c=>'<option value="'+esc(c.id)+'">'+esc(c.full_name||c.email||'Cliente')+'</option>').join('');
+ const projectOptions=projects.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.title)+'</option>').join('');
+ const selected=data.decisions.find(x=>x.id===editingDecisionId)||null;
+ const form=decisionFormOpen||selected?decisionFormMarkup(selected):'';
+ const rows=filtered.map(d=>'<tr data-decision-row data-search="'+esc([d.title,d.context,d.reason,d.final_decision,d.internal_owner_name,decisionClientName(d.client_id),decisionProjectName(d.project_id)].join(' ').toLocaleLowerCase('pt-PT'))+'" data-client="'+esc(d.client_id)+'" data-project="'+esc(d.project_id)+'" data-category="'+esc(d.category)+'" data-status="'+esc(d.status)+'" data-owner="'+esc(d.internal_owner_name||'')+'" data-impact="'+esc(d.project_impact)+'" data-date="'+esc(d.decision_date)+'"><td><b>'+esc(d.title)+'</b><small>'+esc(decisionClientName(d.client_id))+' · '+esc(decisionProjectName(d.project_id))+'</small></td><td>'+esc(d.category)+'</td><td>'+esc(d.internal_owner_name)+'</td><td>'+esc(d.status)+'</td><td>'+esc(date(d.decision_date))+'</td><td>'+esc(d.project_impact)+'</td><td><button type="button" class="action" data-decision-open="'+esc(d.id)+'">Ver</button></td></tr>').join('');
+ const panelBody='<div class="vibe-decision-intro"><p>Registo interno de decisões, responsáveis, prazos e consequências. Apenas a Administração tem acesso.</p><div class="vibe-extra-actions"><button type="button" class="primary small" id="vDecisionNew">+ Nova decisão</button><button type="button" class="action" id="vDecisionCsv">Exportar CSV</button><button type="button" class="action" id="vDecisionPdf">Exportar PDF</button></div></div>'+
+ form+
+ '<div class="vibe-decision-filters"><input id="vDecisionSearch" type="search" placeholder="Pesquisar título, contexto, decisão, cliente…" value="'+esc(decisionFilters.search)+'"><select id="vDecisionFilterClient"><option value="">Todos os clientes</option>'+clientOptions+'</select><select id="vDecisionFilterProject"><option value="">Todos os projetos</option>'+projectOptions+'</select><select id="vDecisionFilterCategory"><option value="">Todas as categorias</option>'+decisionCategories.map(x=>'<option>'+esc(x)+'</option>').join('')+'</select><select id="vDecisionFilterStatus"><option value="">Todos os estados</option>'+decisionStatuses.map(x=>'<option>'+esc(x)+'</option>').join('')+'</select><input id="vDecisionFilterOwner" placeholder="Responsável" value="'+esc(decisionFilters.owner)+'"><select id="vDecisionFilterImpact"><option value="">Todos os impactos</option><option>Sem impacto</option><option>Baixo</option><option>Médio</option><option>Elevado</option></select><label>De <input id="vDecisionFilterFrom" type="date" value="'+esc(decisionFilters.from)+'"></label><label>Até <input id="vDecisionFilterTo" type="date" value="'+esc(decisionFilters.to)+'"></label><select id="vDecisionFilterSort"><option value="date_desc">Mais recentes</option><option value="title">Título</option><option value="status">Estado</option><option value="impact">Impacto</option></select></div>'+
+ '<div class="vibe-decision-count">'+filtered.length+' decisão(ões)</div>'+
+ '<div class="vibe-decision-tablewrap"><table class="vibe-decision-table"><thead><tr><th>Decisão / projeto</th><th>Categoria</th><th>Responsável</th><th>Estado</th><th>Data</th><th>Impacto</th><th></th></tr></thead><tbody id="vDecisionRows">'+(rows||'<tr><td colspan="7"><div class="vibe-extra-empty">Ainda não existem decisões. Usa «Nova decisão» para começar.</div></td></tr>')+'</tbody></table></div>'+
+ (viewingDecisionId?renderDecisionDetail():'')+
+ '<p class="vibe-extra-note">Os registos não podem ser eliminados. Para corrigir uma decisão, utiliza «Editar com auditoria» e indica o motivo da alteração.</p>';
+ panel('view-projects','vibeDecisionsPanel','Registo de decisões','HISTÓRICO INTERNO, PESQUISÁVEL E AUDITÁVEL',panelBody,true);
+ const set=(id,value)=>{if($(id))$(id).value=value||''};
+ set('vDecisionFilterClient',decisionFilters.client);set('vDecisionFilterProject',decisionFilters.project);set('vDecisionFilterCategory',decisionFilters.category);set('vDecisionFilterStatus',decisionFilters.status);set('vDecisionFilterImpact',decisionFilters.impact);set('vDecisionFilterSort',decisionFilters.sort);
+}
+function applyDecisionFilterUI(){
+ const get=id=>$(id)?.value||'';
+ decisionFilters={search:get('vDecisionSearch'),client:get('vDecisionFilterClient'),project:get('vDecisionFilterProject'),category:get('vDecisionFilterCategory'),status:get('vDecisionFilterStatus'),owner:get('vDecisionFilterOwner'),impact:get('vDecisionFilterImpact'),from:get('vDecisionFilterFrom'),to:get('vDecisionFilterTo'),sort:get('vDecisionFilterSort')||'date_desc'};
+ const rows=decisionExportRows(),visible=new Set(rows.map(x=>x.id));
+ document.querySelectorAll('#vDecisionRows [data-decision-row]').forEach(row=>{row.hidden=!visible.has(row.querySelector('[data-decision-open]')?.dataset.decisionOpen)});
+ const count=$('vibeDecisionsPanel')?.querySelector('.vibe-decision-count');if(count)count.textContent=rows.length+' decisão(ões)';
+}
+function decisionReadForm(form){
+ const value=id=>$(id)?.value?.trim()||'';
+ const options=[...form.querySelectorAll('[data-decision-option]')].map(n=>({name:n.querySelector('[data-option-name]')?.value.trim()||'',description:n.querySelector('[data-option-description]')?.value.trim()||'',pros:n.querySelector('[data-option-pros]')?.value.trim()||'',cons:n.querySelector('[data-option-cons]')?.value.trim()||'',result:n.querySelector('[data-option-result]')?.value||'Por avaliar'})).filter(o=>o.name||o.description||o.pros||o.cons);
+ const links=[['entrega','Entrega',value('vDecisionDeliveryUrl')],['mensagem','Mensagem/conversa',value('vDecisionMessageUrl')],['externa','Ligação externa',value('vDecisionExternalUrl')]].filter(x=>x[2]).map(x=>({type:x[0],label:x[1],url:x[2]}));
+ return {client_id:value('vDecisionClient'),project_id:value('vDecisionProject'),title:value('vDecisionTitle'),category:value('vDecisionCategory'),decision_date:value('vDecisionDate'),internal_owner_name:value('vDecisionOwner'),client_participants:value('vDecisionParticipants'),context:value('vDecisionContext'),reason:value('vDecisionReason'),problem:value('vDecisionProblem'),objective:value('vDecisionObjective'),evaluated_options:options,final_decision:value('vDecisionFinal'),justification:value('vDecisionJustification'),expected_result:value('vDecisionExpected'),effective_date:value('vDecisionEffective')||null,status:value('vDecisionStatus'),execution_owner_name:value('vDecisionExecutionOwner'),required_actions:value('vDecisionActions'),due_date:value('vDecisionDue')||null,project_impact:value('vDecisionImpact'),deadline_impact:value('vDecisionDeadlineImpact')==='true',previous_deadline:value('vDecisionPreviousDeadline')||null,new_deadline:value('vDecisionNewDeadline')||null,budget_impact:value('vDecisionBudget'),impact_description:value('vDecisionImpactDescription'),related_task_id:value('vDecisionTask')||null,related_file_id:value('vDecisionFileId')||null,related_links:links,supersedes_decision_id:value('vDecisionSupersedes')||null};
+}
+async function saveDecision(e){
+ e.preventDefault();if(!isAdmin())return;
+ const form=e.currentTarget,editId=form.dataset.editId||null,p=decisionReadForm(form),msg=id=>say('vDecisionStatusMessage',id);
+ const project=(B()?.getProjects?.()||[]).find(x=>x.id===p.project_id);
+ if(!p.client_id||!p.project_id||!project||project.client_id!==p.client_id){msg('Seleciona um projeto que pertença ao cliente escolhido.');return}
+ if(!p.title||!p.decision_date||!p.category||!p.internal_owner_name||!p.context||!p.reason||!p.final_decision||!p.justification){msg('Preenche todos os campos obrigatórios assinalados com *.');return}
+ if(p.deadline_impact&&!p.new_deadline){msg('Indica o novo prazo, pois assinalaste que a decisão afeta o calendário.');return}
+ if(p.related_file_id&&!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(p.related_file_id)){msg('O ID do ficheiro deve ser um UUID válido.');return}
+ if(p.related_links.some(x=>!/^https?:\/\//i.test(x.url))){msg('As ligações devem começar por http:// ou https://.');return}
+ if(p.related_task_id&&!data.tasks.some(t=>t.id===p.related_task_id&&t.project_id===p.project_id&&t.client_id===p.client_id)){msg('A tarefa selecionada não pertence ao projeto e cliente indicados.');return}
+ if(p.supersedes_decision_id&&!data.decisions.some(d=>d.id===p.supersedes_decision_id&&d.project_id===p.project_id&&d.client_id===p.client_id)){msg('A decisão substituída tem de pertencer ao mesmo projeto e cliente.');return}
+ const existing=editId?data.decisions.find(x=>x.id===editId):null;
+ if(editId&&!existing){msg('Não foi possível encontrar a decisão que estás a editar.');return}
+ const reason=value=>$(value)?.value?.trim()||'';
+ if(editId&&!reason('vDecisionChangeReason')){msg('Indica o motivo da alteração para o histórico.');return}
+ const payload={...p,internal_owner_id:existing?.internal_owner_id||me().id,execution_owner_id:existing?.execution_owner_id||null,created_by:existing?.created_by||me().id,last_change_reason:editId?reason('vDecisionChangeReason'):'',updated_at:new Date().toISOString()};
+ let result;
+ if(editId)result=await db().from('project_decisions').update(payload).eq('id',editId).select().single();
+ else result=await db().from('project_decisions').insert(payload).select().single();
+ if(result.error){msg('Não foi possível guardar a decisão: '+result.error.message);return}
+ const saved=result.data;
+ if(!editId&&p.supersedes_decision_id){
+  const old=data.decisions.find(d=>d.id===p.supersedes_decision_id);
+  const {error}=await db().from('project_decisions').update({status:'Substituída por outra decisão',last_change_reason:'Substituída pela decisão "'+p.title+'".',updated_at:new Date().toISOString()}).eq('id',old.id);
+  if(error){msg('A nova decisão foi criada, mas a decisão anterior não mudou de estado: '+error.message);await load();return}
+ }
+ editingDecisionId=null;decisionFormOpen=false;viewingDecisionId=saved.id;
+ await load();
+}
+function renderDecisionsOptionControls(){
+ const box=$('vDecisionOptions');if(!box)return;
+ box.insertAdjacentHTML('beforeend',decisionOptionsMarkup([{}]));
+}
+function csvCell(value){
+ let v=String(value??'');
+ if(/^[\s]*[=+\-@]/.test(v))v="'"+v;
+ return '"'+v.replace(/"/g,'""').replace(/\r?\n/g,' ')+'"';
+}
+function exportDecisionsCSV(onlyId){
+ if(!isAdmin())return;
+ const rows=decisionExportRows().filter(d=>!onlyId||d.id===onlyId);
+ const fields=[['ID','id'],['Cliente','client_id'],['Projeto','project_id'],['Título','title'],['Categoria','category'],['Data','decision_date'],['Contexto','context'],['Motivo','reason'],['Problema','problem'],['Objetivo','objective'],['Opções avaliadas','evaluated_options'],['Decisão final','final_decision'],['Justificação','justification'],['Resultado esperado','expected_result'],['Data efetiva','effective_date'],['Estado','status'],['Responsável interno','internal_owner_name'],['Participantes','client_participants'],['Responsável execução','execution_owner_name'],['Ações','required_actions'],['Prazo','due_date'],['Impacto projeto','project_impact'],['Afeta prazo','deadline_impact'],['Prazo anterior','previous_deadline'],['Novo prazo','new_deadline'],['Impacto orçamento','budget_impact'],['Consequências','impact_description'],['Tarefa associada','related_task_id'],['Ficheiro associado','related_file_id'],['Ligações associadas','related_links'],['Substitui decisão','supersedes_decision_id'],['Criado em','created_at'],['Atualizado em','updated_at']];
+ const lines=[fields.map(x=>csvCell(x[0])).join(',')].concat(rows.map(d=>fields.map(x=>csvCell(x[1]==='client_id'?decisionClientName(d.client_id):x[1]==='project_id'?decisionProjectName(d.project_id):x[1]==='evaluated_options'||x[1]==='related_links'?JSON.stringify(d[x[1]]||[]):d[x[1]])).join(',')));
+ const blob=new Blob(['\uFEFF'+lines.join('\r\n')],{type:'text/csv;charset=utf-8'});
+ const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='vibe-registo-decisoes-'+todayISO()+'.csv';document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);
+}
+function exportDecisionsPDF(onlyId){
+ if(!isAdmin())return;
+ const rows=decisionExportRows().filter(d=>!onlyId||d.id===onlyId);
+ if(!rows.length){alert('Não existem decisões para exportar com os filtros atuais.');return}
+ const sections=rows.map(d=>{
+  const audit=data.decisionAudit.filter(x=>x.decision_id===d.id).sort((a,b)=>String(a.created_at).localeCompare(String(b.created_at)));
+  const options=(d.evaluated_options||[]).map(o=>'<li><b>'+esc(o.name||'Alternativa')+'</b> — '+esc(o.description||'')+'<br>Vantagens: '+esc(o.pros||'—')+'<br>Desvantagens: '+esc(o.cons||'—')+'<br>Avaliação: '+esc(o.result||'Por avaliar')+'</li>').join('');
+  const history=audit.map(x=>'<li>'+esc(date(x.created_at))+' — '+esc(x.action)+' — '+esc(x.change_reason)+'</li>').join('');
+  return '<article><h2>'+esc(d.title)+'</h2><p><b>Cliente:</b> '+esc(decisionClientName(d.client_id))+' · <b>Projeto:</b> '+esc(decisionProjectName(d.project_id))+'</p><p><b>Categoria:</b> '+esc(d.category)+' · <b>Data:</b> '+esc(date(d.decision_date))+' · <b>Estado:</b> '+esc(d.status)+'</p><h3>Contexto</h3><p>'+esc(d.context)+'</p><h3>Motivo</h3><p>'+esc(d.reason)+'</p><h3>Opções avaliadas</h3><ul>'+options+'</ul><h3>Decisão final</h3><p>'+esc(d.final_decision)+'</p><p><b>Justificação:</b> '+esc(d.justification)+'</p><p><b>Responsável:</b> '+esc(d.internal_owner_name)+' · <b>Execução:</b> '+esc(d.execution_owner_name)+'</p><h3>Impacto</h3><p>'+esc(d.project_impact)+' · Afeta prazo: '+(d.deadline_impact?'Sim':'Não')+' · Prazo anterior: '+esc(date(d.previous_deadline))+' · Novo prazo: '+esc(date(d.new_deadline))+'</p><p><b>Orçamento:</b> '+esc(d.budget_impact)+' · '+esc(d.impact_description)+'</p><h3>Histórico de alterações</h3><ul>'+history+'</ul><p class="foot">ID: '+esc(d.id)+' · Exportado em '+esc(new Date().toLocaleString('pt-PT'))+'</p></article>';
+ }).join('');
+ const win=window.open('','_blank');if(!win){alert('O navegador bloqueou a janela de impressão. Permite janelas de pop-up para exportar PDF.');return}
+ const title=onlyId?'Decisão individual':'Registo de decisões';
+ win.document.open();win.document.write('<!doctype html><html lang="pt-PT"><head><meta charset="utf-8"><title>'+title+'</title><style>body{font:12px Arial,sans-serif;color:#14243a;margin:28px;line-height:1.55}header{border-bottom:3px solid #1769e8;padding-bottom:12px;margin-bottom:24px}h1{color:#12345b;font-size:23px;margin:0}h2{font-size:19px;color:#164b91}h3{font-size:13px;color:#164b91;margin-bottom:4px}p{white-space:pre-wrap;margin:4px 0 12px}article{page-break-after:always;border-bottom:1px solid #dce5ef;padding-bottom:24px}article:last-child{page-break-after:auto}.foot{font-size:10px;color:#68788b}li{margin:5px 0}@media print{body{margin:12mm}}</style></head><body><header><h1>vibedigital. · '+title+'</h1><p>Exportado em '+esc(new Date().toLocaleString('pt-PT'))+' · '+rows.length+' decisão(ões)</p></header>'+sections+'</body></html>');win.document.close();win.focus();win.print();
+}
+
 function render(){
  ensureViews();addStyles();
  if(!isAdmin())adminPanelIds.forEach(id=>{const el=$(id);if(el){el.hidden=true;el.replaceChildren()}});
  if(data.errors.module)panel('view-overview','vibeFeatureModuleError','Funcionalidades adicionais','ESTADO DO CARREGAMENTO','<div class="vibe-extra-error">Ocorreu um erro ao iniciar as funcionalidades: '+esc(data.errors.module)+'</div>');
  else $('vibeFeatureModuleError')?.remove();
- renderTasks();renderBrandPortal();renderReferences();renderBriefings();renderOnboarding();renderHistory();renderTemplates();renderGoals();renderRules();renderReferrals();renderHelp();renderNotifications();window.lucide?.createIcons();
+ renderTasks();renderBrandPortal();renderReferences();renderBriefings();renderDecisions();renderOnboarding();renderHistory();renderTemplates();renderGoals();renderRules();renderReferrals();renderHelp();renderNotifications();window.lucide?.createIcons();
 }
 document.addEventListener('submit',e=>{
  if(e.target.id==='vTaskForm')createTask(e);
  if(e.target.id==='vBrandForm')saveBrandProfile(e);
  if(e.target.id==='vReferenceForm')saveReference(e);
  if(e.target.id==='vBriefingForm')saveBriefing(e);
+ if(e.target.id==='vDecisionForm')saveDecision(e);
  if(e.target.id==='vTemplateForm')saveTemplate(e);
  if(e.target.id==='vGoalForm')saveGoal(e);
  if(e.target.id==='vRuleForm')saveRule(e);
@@ -503,10 +709,22 @@ document.addEventListener('input',e=>{
  if(t.id==='vTemplateSearch'){templateTerm=t.value;applyTemplateFilters()}
  if(t.id==='vHelpSearch'){helpTerm=t.value;document.querySelectorAll('#vHelpArticles .vibe-extra-article').forEach(n=>n.hidden=!n.textContent.toLowerCase().includes(helpTerm.toLowerCase()))}
  if(t.id==='vGoalSearch'){goalSearch=t.value;applyGoalFilters()}
+ if(t.id==='vDecisionSearch'||t.id==='vDecisionFilterOwner')applyDecisionFilterUI();
 });
 document.addEventListener('change',e=>{
  const t=e.target;
  if(t.matches('[data-task-state]'))updateTask(t.dataset.taskState,t.value);
+ if(t.id.startsWith('vDecisionFilter')&&t.id!=='vDecisionFilterOwner')applyDecisionFilterUI();
+ if(t.id==='vDecisionClient'){
+  const client=t.value,projects=(B()?.getProjects?.()||[]).filter(p=>p.client_id===client);
+  const select=$('vDecisionProject');if(select)select.innerHTML='<option value="">Seleciona um projeto</option>'+projects.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.title)+'</option>').join('');
+  const previous=$('vDecisionSupersedes');if(previous)previous.innerHTML='<option value="">Não substitui outra decisão</option>'+data.decisions.filter(d=>d.client_id===client&&d.project_id===(select?.value||'')).map(d=>'<option value="'+esc(d.id)+'">'+esc(d.title)+'</option>').join('');
+ }
+ if(t.id==='vDecisionProject'){
+  const client=$('vDecisionClient')?.value,project=t.value,previous=$('vDecisionSupersedes');
+  if(previous)previous.innerHTML='<option value="">Não substitui outra decisão</option>'+data.decisions.filter(d=>d.client_id===client&&d.project_id===project).map(d=>'<option value="'+esc(d.id)+'">'+esc(d.title)+'</option>').join('');
+  const tasks=$('vDecisionTask');if(tasks)tasks.innerHTML='<option value="">Sem tarefa associada</option>'+data.tasks.filter(x=>x.client_id===client&&x.project_id===project).map(x=>'<option value="'+esc(x.id)+'">'+esc(x.title)+'</option>').join('');
+ }
  if(t.id==='vBriefingService'){
   const hints={
    'Gestão de redes sociais':'Indica as redes, a frequência pretendida, os temas e a ação que queres que o público realize.',
@@ -538,6 +756,17 @@ document.addEventListener('click',async e=>{
  const b=e.target.closest('button');if(!b)return;
  if(b.dataset.openView){document.querySelectorAll('.section-view').forEach(x=>x.classList.remove('active'));$('view-'+b.dataset.openView)?.classList.add('active');document.querySelectorAll('[data-view]').forEach(x=>x.classList.toggle('active',x.dataset.view===b.dataset.openView))}
  if(b.dataset.taskDelete)deleteTask(b.dataset.taskDelete);
+ if(b.id==='vDecisionNew'){editingDecisionId=null;decisionFormOpen=true;viewingDecisionId=null;renderDecisions();$('vibeDecisionsPanel')?.scrollIntoView({behavior:'smooth',block:'start'})}
+ if(b.id==='vDecisionCancel'){editingDecisionId=null;decisionFormOpen=false;renderDecisions()}
+ if(b.id==='vDecisionAddOption')renderDecisionsOptionControls();
+ if(b.hasAttribute('data-decision-option-remove')){const group=b.closest('[data-decision-option]');if(group){group.remove();document.querySelectorAll('#vDecisionOptions [data-decision-option]').forEach((el,i)=>{const label=el.querySelector('.vibe-decision-option-head b');if(label)label.textContent='Alternativa '+(i+1)})}}
+ if(b.dataset.decisionOpen){viewingDecisionId=b.dataset.decisionOpen;editingDecisionId=null;decisionFormOpen=false;renderDecisions()}
+ if(b.dataset.decisionEdit){editingDecisionId=b.dataset.decisionEdit;decisionFormOpen=true;viewingDecisionId=b.dataset.decisionEdit;renderDecisions();$('vibeDecisionsPanel')?.scrollIntoView({behavior:'smooth',block:'start'})}
+ if(b.hasAttribute('data-decision-close')){viewingDecisionId=null;renderDecisions()}
+ if(b.id==='vDecisionCsv')exportDecisionsCSV();
+ if(b.id==='vDecisionPdf')exportDecisionsPDF();
+ if(b.dataset.decisionExportCsv)exportDecisionsCSV(b.dataset.decisionExportCsv);
+ if(b.dataset.decisionExportPdf)exportDecisionsPDF(b.dataset.decisionExportPdf);
  if(b.dataset.referenceDelete)deleteReference(b.dataset.referenceDelete);
  if(b.dataset.briefingNote){const id=b.dataset.briefingNote;updateBriefing(id,{admin_note:$('vBriefingNote_'+id)?.value.trim()||''})}
  if(b.id==='vHistoryRefresh')load();
@@ -612,8 +841,8 @@ function startVibeFeatures(){
  if(!started){
   started=true;
   let channel=db().channel('vibe-extra-'+me().id);
-  ['onboarding_steps','content_templates','referral_codes','referral_leads','help_articles','client_brand_profiles'].forEach(table=>{channel=channel.on('postgres_changes',{event:'*',schema:'public',table},()=>load())});
-  if(isAdmin())['internal_tasks','business_goals','automation_rules','activity_logs'].forEach(table=>{channel=channel.on('postgres_changes',{event:'*',schema:'public',table},()=>load())});
+  ['onboarding_steps','content_templates','referral_codes','referral_leads','help_articles','client_brand_profiles','client_reference_items','client_briefings'].forEach(table=>{channel=channel.on('postgres_changes',{event:'*',schema:'public',table},()=>load())});
+  if(isAdmin())['internal_tasks','business_goals','automation_rules','activity_logs','project_decisions','project_decision_audit'].forEach(table=>{channel=channel.on('postgres_changes',{event:'*',schema:'public',table},()=>load())});
   else {channel=channel.on('postgres_changes',{event:'*',schema:'public',table:'activity_logs',filter:'client_id=eq.'+(clientId()||'')},()=>load());channel=channel.on('postgres_changes',{event:'*',schema:'public',table:'client_notifications',filter:'client_id=eq.'+(clientId()||'')},()=>load())}
   channel.subscribe();
  }
