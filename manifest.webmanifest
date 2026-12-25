@@ -4,7 +4,7 @@
   "short_name": "Vibe Digital",
   "description": "Vibe Digital — serviços digitais e área reservada de clientes.",
   "lang": "pt-PT",
-  "start_url": "/index.html?source=android-app",
+  "start_url": "/portal.html?source=installed-app",
   "scope": "/",
   "display": "standalone",
   "display_override": [
