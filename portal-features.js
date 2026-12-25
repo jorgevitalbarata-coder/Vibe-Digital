@@ -8,8 +8,8 @@ const $=id=>document.getElementById(id);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const date=v=>v?new Date(String(v).length===10?v+'T12:00:00':v).toLocaleDateString('pt-PT'):'—';
 const defaults=[['perfil','Confirma os teus dados','Revê o nome, o email e os contactos associados à tua conta.',10],['marca','Partilha a identidade da marca','Disponibiliza o logótipo, as cores e algumas referências da marca.',20],['briefing','Define os objetivos','Explica o público, os serviços e os resultados que pretendes alcançar.',30],['materiais','Disponibiliza materiais','Coloca os ficheiros essenciais no Centro de Ficheiros.',40],['arranque','Confirma o plano de trabalho','Revê o âmbito do projeto e os próximos passos com a Vibe Digital.',50]];
-let started=false,loading=false,queued=false,ideaSearch='',ideaCategory='',ideaTheme='',ideaChannel='',ideaStatus='',ideaSort='recent',selectedIdea='',historyTerm='',historyType='',templateTerm='',templateCategory='',helpTerm='',historyClient='',goalSearch='',goalFilter='all',editingGoal=null,editingHelp=null,editingTemplate=null,editingRule=null,decisionFormOpen=false,editingDecisionId=null,viewingDecisionId=null;
-const data={tasks:[],onboard:[],templates:[],goals:[],rules:[],codes:[],referrals:[],articles:[],notifications:[],history:[],brands:[],references:[],briefings:[],decisions:[],decisionAudit:[],launchChecklists:[],launchItems:[],launchActivity:[],ideas:[],ideaRefs:[],ideaVotes:[],ideaComments:[],ideaActivity:[],errors:{}};
+;
+const data={tasks:[],onboard:[],templates:[],goals:[],rules:[],codes:[],referrals:[],articles:[],notifications:[],history:[],brands:[],references:[],briefings:[],decisions:[],decisionAudit:[],launchChecklists:[],launchItems:[],launchActivity:[],errors:{}};
 let selectedBrandClient='';
 function addStyles(){
  if($('vibeNewFeaturesCSS'))return;
@@ -65,13 +65,8 @@ async function load(){
    query('project_launch_checklist_activity',q=>q.order('created_at',{ascending:false}).limit(1000)),
    a?query('project_decisions',q=>q.order('decision_date',{ascending:false}).order('created_at',{ascending:false})):Promise.resolve([]),
    a?query('project_decision_audit',q=>q.order('created_at',{ascending:false}).limit(3000)):Promise.resolve([]),
-   query('idea_bank',q=>q.order('created_at',{ascending:false})),
-   query('idea_bank_references',q=>q.order('created_at',{ascending:false})),
-   query('idea_bank_votes'),
-   query('idea_bank_comments',q=>q.order('created_at')),
-   query('idea_bank_activity',q=>q.order('created_at',{ascending:false}).limit(1000))
   ]);
-  [data.tasks,data.onboard,data.templates,data.goals,data.rules,data.codes,data.referrals,data.articles,data.notifications,data.history,data.brands,data.references,data.briefings,data.launchChecklists,data.launchItems,data.launchActivity,data.decisions,data.decisionAudit,data.ideas,data.ideaRefs,data.ideaVotes,data.ideaComments,data.ideaActivity]=result;
+  [data.tasks,data.onboard,data.templates,data.goals,data.rules,data.codes,data.referrals,data.articles,data.notifications,data.history,data.brands,data.references,data.briefings,data.launchChecklists,data.launchItems,data.launchActivity,data.decisions,data.decisionAudit]=result;
   if(!a)data.notifications=data.notifications.filter(n=>n.client_id===clientId());
   if(a){
    const have=new Set(data.onboard.map(x=>x.client_id+'|'+x.step_key)),missing=[];
@@ -820,149 +815,15 @@ async function authorizeLaunch(id){
 }
 
 
-const ideaCategories=['Publicações para redes sociais','Stories','Reels e vídeos','Campanhas digitais','Promoções e ofertas','Identidade visual','Website','Blog e artigos','Email marketing','Outras ideias'];
-const ideaThemes=['Institucional','Educativo','Comercial','Sazonal','Informativo','Entretenimento'];
-const ideaChannels=['Instagram','Facebook','TikTok','LinkedIn','Website','Blog','Email','Outros'];
-function ideaVisible(){return data.ideas.filter(x=>isAdmin()||String(x.client_id)===String(clientId()))}
-function applyIdeaFilters(){
- const term=ideaSearch.toLocaleLowerCase('pt-PT');
- document.querySelectorAll('#vIdeaCards [data-idea-card]').forEach(el=>{
-  const ok=(!term||(el.dataset.search||'').includes(term))&&(!ideaCategory||el.dataset.category===ideaCategory)&&(!ideaTheme||el.dataset.theme===ideaTheme)&&(!ideaChannel||el.dataset.channel===ideaChannel)&&(!ideaStatus||el.dataset.status===ideaStatus);
-  el.hidden=!ok;
- });
-}
-function renderIdeaBank(){
- const admin=isAdmin(),clients=customerRows(),clientOpts=clients.map(c=>'<option value="'+esc(c.id)+'">'+esc(c.full_name||c.email||'Cliente')+'</option>').join('');
- const rows=ideaVisible().slice();
- if(ideaSort==='votes')rows.sort((a,b)=>data.ideaVotes.filter(v=>v.idea_id===b.id).length-data.ideaVotes.filter(v=>v.idea_id===a.id).length);
- else if(ideaSort==='priority'){const rank={Urgente:4,Alta:3,Normal:2,Baixa:1};rows.sort((a,b)=>(rank[b.priority]||0)-(rank[a.priority]||0))}
- const catOpts=ideaCategories.map(x=>'<option>'+esc(x)+'</option>').join('');
- const form='<form id="vIdeaForm" class="vibe-extra-form">'+(admin?'<div class="field"><label for="vIdeaClient">Cliente</label><select id="vIdeaClient" required><option value="">Seleciona um cliente</option>'+clientOpts+'</select></div>':'')+
- '<div class="field"><label for="vIdeaTitle">Título</label><input id="vIdeaTitle" required maxlength="180" placeholder="Ex.: Série de dicas semanais"></div>'+
- '<div class="field"><label for="vIdeaCategory">Categoria</label><select id="vIdeaCategory" required>'+catOpts+'</select></div>'+
- '<div class="field"><label for="vIdeaTheme">Tema</label><select id="vIdeaTheme"><option value="">Sem tema</option>'+ideaThemes.map(x=>'<option>'+x+'</option>').join('')+'</select></div>'+
- '<div class="field"><label for="vIdeaChannel">Canal</label><select id="vIdeaChannel"><option value="">Sem canal definido</option>'+ideaChannels.map(x=>'<option>'+x+'</option>').join('')+'</select></div>'+
- '<div class="field"><label for="vIdeaSuggestedPriority">Prioridade sugerida</label><select id="vIdeaSuggestedPriority"><option>Normal</option><option>Baixa</option><option>Alta</option><option>Urgente</option></select></div><div class="field"><label for="vIdeaTags">Tags (separadas por vírgulas)</label><input id="vIdeaTags" maxlength="500" placeholder="ex.: verão, bastidores, dicas"></div>'+
- '<div class="field full"><label for="vIdeaDescription">Notas ou descrição</label><textarea id="vIdeaDescription" maxlength="3000" placeholder="Descreve a ideia, o formato ou o objetivo…"></textarea></div>'+
- '<div class="field"><label for="vIdeaUrl">Referência visual / ligação</label><input id="vIdeaUrl" type="url" maxlength="2000" placeholder="https://…"></div>'+
- '<div class="field"><label for="vIdeaFile">Imagem ou documento (opcional)</label><input id="vIdeaFile" type="file" accept="image/png,image/jpeg,image/webp,application/pdf"></div>'+
- '<button class="primary small" type="submit">Guardar ideia</button><span id="vIdeaStatus" class="vibe-extra-status" role="status"></span></form>';
- const cards=rows.map(x=>{
-  const owner=clients.find(c=>String(c.id)===String(x.client_id));
-  const votes=data.ideaVotes.filter(v=>v.idea_id===x.id),mine=votes.some(v=>v.user_id===me().id),voterNames=votes.map(v=>{const p=clients.find(c=>c.id===v.user_id);return p?.full_name||p?.email||(v.user_id===me().id?'Tu':'Administração')});
-  const comments=data.ideaComments.filter(c=>c.idea_id===x.id);
-  const refs=data.ideaRefs.filter(r=>r.idea_id===x.id);
-  const selected=selectedIdea===x.id;
-  const isOwner=String(x.created_by)===String(me().id);
-  const refHtml=refs.map(r=>'<div class="vibe-extra-actions">'+(r.url?'<a class="action" href="'+esc(r.url)+'" target="_blank" rel="noopener noreferrer">Abrir referência</a>':'')+(r.file_path?'<button class="action" type="button" data-idea-ref-open="'+esc(r.id)+'">Ver ficheiro</button>':'')+'<small>'+esc(r.description||r.reference_type)+'</small>'+(admin||isOwner?'<button class="action" type="button" data-idea-ref-delete="'+esc(r.id)+'">Remover</button>':'')+'</div>').join('');
-  const audit=data.ideaActivity.filter(a=>a.idea_id===x.id).slice(0,12).map(a=>'<div class="vibe-extra-row"><div class="vibe-extra-main"><small>'+date(a.created_at)+' · '+esc(a.action.replaceAll('_',' '))+'</small></div></div>').join('');
-  const commentHtml=comments.map(c=>{const p=clients.find(z=>z.id===c.user_id);return '<div class="vibe-extra-row"><div class="vibe-extra-main"><b>'+esc(p?.full_name||(c.user_id===me().id?'Tu':'Administração'))+'</b><small>'+date(c.created_at)+'</small><p>'+esc(c.content)+'</p></div></div>'}).join('');
-  const adminControls=admin?'<div class="vibe-extra-actions"><label class="vibe-extra-note">Estado <select data-idea-state="'+esc(x.id)+'"><option '+(x.status==='Nova'?'selected':'')+'>Nova</option><option '+(x.status==='Em análise'?'selected':'')+'>Em análise</option><option '+(x.status==='Aprovada'?'selected':'')+'>Aprovada</option><option '+(x.status==='Em preparação'?'selected':'')+'>Em preparação</option><option '+(x.status==='Rejeitada'?'selected':'')+'>Rejeitada</option><option '+(x.status==='Arquivada'?'selected':'')+'>Arquivada</option><option '+(x.status==='Convertida'?'selected':'')+'>Convertida</option></select></label><label class="vibe-extra-note">Prioridade <select data-idea-priority="'+esc(x.id)+'"><option '+(x.priority==='Baixa'?'selected':'')+'>Baixa</option><option '+(x.priority==='Normal'?'selected':'')+'>Normal</option><option '+(x.priority==='Alta'?'selected':'')+'>Alta</option><option '+(x.priority==='Urgente'?'selected':'')+'>Urgente</option></select></label></div>':'';
-  const edit=isOwner&&x.status==='Nova'&&!x.converted_at?'<button type="button" class="action" data-idea-edit="'+esc(x.id)+'">Editar</button>':'';
-  const conversion=admin&&['Aprovada','Em preparação'].includes(x.status)&&!x.converted_at?'<button type="button" class="action" data-idea-convert="'+esc(x.id)+'">Converter em tarefa/projeto</button>':'';
-  const detail=selected?'<div class="vibe-extra-body"><p>'+esc(x.description||'Sem notas adicionais.')+'</p><p><b>Tags:</b> '+esc((x.tags||[]).join(', ')||'—')+' · <b>Tema:</b> '+esc(x.theme||'—')+' · <b>Canal:</b> '+esc(x.channel||'—')+'</p><h5>Referências</h5>'+(refHtml||'<small class="vibe-extra-note">Sem referências anexadas.</small>')+'<h5>Comentários</h5>'+(commentHtml||'<small class="vibe-extra-note">Ainda sem comentários.</small>')+'<h5>Histórico</h5>'+(audit||'<small class="vibe-extra-note">Sem atividade registada.</small>')+'<form class="vibe-extra-form" data-idea-comment-form="'+esc(x.id)+'"><div class="field full"><label>Adicionar comentário</label><textarea name="content" required maxlength="3000" placeholder="Escreve um comentário ou sugestão…"></textarea></div><button class="action" type="submit">Comentar</button></form>'+adminControls+'<div class="vibe-extra-actions">'+edit+conversion+(admin?'<button type="button" class="action" data-idea-archive="'+esc(x.id)+'">Arquivar</button>':'')+'</div>'+(x.converted_to_id?'<p><b>Convertida:</b> '+esc(x.converted_to_type==='task'?'Tarefa interna':'Projeto')+' · '+esc(x.converted_to_id)+' <button type="button" class="action" data-idea-open-converted="'+esc(x.converted_to_type)+'">Abrir área associada</button>'+'</p>':'')+'</div>':'';
-  const search=[x.title,x.description,x.category,x.theme,x.channel,(x.tags||[]).join(' '),owner?.full_name||owner?.email].join(' ').toLocaleLowerCase('pt-PT');
-  return '<article class="vibe-extra-article" data-idea-card data-search="'+esc(search)+'" data-category="'+esc(x.category)+'" data-theme="'+esc(x.theme||'')+'" data-channel="'+esc(x.channel||'')+'"><div class="vibe-extra-head"><h4>'+esc(x.title)+'</h4><span class="tag blue">'+esc(x.status)+'</span></div><p>'+esc(x.category)+' · '+esc(x.priority)+' · '+date(x.created_at)+(admin?' · '+esc(owner?.full_name||owner?.email||'Cliente'):'')+'</p>'+(x.description?'<p>'+esc(x.description.slice(0,240))+'</p>':'')+'<div class="vibe-extra-actions"><span class="tag">'+votes.length+' voto(s)</span><button type="button" class="action" data-idea-vote="'+esc(x.id)+'">'+(mine?'Retirar voto':'Votar')+'</button><button type="button" class="action" data-idea-open="'+esc(x.id)+'">'+(selected?'Fechar detalhes':'Detalhes e comentários')+'</button></div>'+detail+'</article>';
- }).join('');
- const body=featureError('idea_bank','idea_bank_references','idea_bank_votes','idea_bank_comments')+form+
- '<div class="vibe-extra-toolbar"><input id="vIdeaSearch" placeholder="Pesquisar título, notas, tags ou autor…" value="'+esc(ideaSearch)+'"><select id="vIdeaCategory"><option value="">Todas as categorias</option>'+ideaCategories.map(x=>'<option '+(ideaCategory===x?'selected':'')+'>'+esc(x)+'</option>').join('')+'</select><select id="vIdeaTheme"><option value="">Todos os temas</option>'+ideaThemes.map(x=>'<option '+(ideaTheme===x?'selected':'')+'>'+esc(x)+'</option>').join('')+'</select><select id="vIdeaChannel"><option value="">Todos os canais</option>'+ideaChannels.map(x=>'<option '+(ideaChannel===x?'selected':'')+'>'+esc(x)+'</option>').join('')+'</select><select id="vIdeaSort"><option value="recent" '+(ideaSort==='recent'?'selected':'')+'>Mais recentes</option><option value="votes" '+(ideaSort==='votes'?'selected':'')+'>Mais votadas</option><option value="priority" '+(ideaSort==='priority'?'selected':'')+'>Maior prioridade</option></select></div>'+
- '<div class="vibe-extra-grid" id="vIdeaCards">'+(cards||'<div class="vibe-extra-empty">Ainda não existem ideias. Adiciona a primeira ideia para começar.</div>')+'</div>';
- panel('view-projects','vibeIdeaBankPanel','Banco de Ideias','IDEIAS, REFERÊNCIAS E OPORTUNIDADES PARA DESENVOLVER',body,true);
- applyIdeaFilters();
-}
-async function createIdea(e){
- e.preventDefault();const admin=isAdmin(),client=admin?$('vIdeaClient')?.value:clientId();
- if(!client){say('vIdeaStatus','Seleciona o cliente associado.');return}
- const title=$('vIdeaTitle').value.trim(),url=$('vIdeaUrl').value.trim(),file=$('vIdeaFile')?.files?.[0];
- if(!title){say('vIdeaStatus','Indica um título.');return}
- if(url&&!/^https?:\/\//i.test(url)){say('vIdeaStatus','A ligação deve começar por https:// ou http://.');return}
- if(file&&(file.size>10*1024*1024||!['image/png','image/jpeg','image/webp','application/pdf'].includes(file.type))){say('vIdeaStatus','Usa PNG, JPG, WebP ou PDF até 10 MB.');return}
- const payload={client_id:client,title,description:$('vIdeaDescription').value.trim(),category:$('vIdeaCategory').value,theme:$('vIdeaTheme').value||null,channel:$('vIdeaChannel').value||null,tags:$('vIdeaTags').value.split(',').map(x=>x.trim()).filter(Boolean).slice(0,20),priority:'Normal',suggested_priority:$('vIdeaSuggestedPriority')?.value||'Normal',created_by:me().id};
- const {data:created,error}=await db().from('idea_bank').insert(payload).select().single();
- if(error){say('vIdeaStatus','Não foi possível guardar a ideia: '+error.message);return}
- let filePath=null;
- if(url||file){
-  if(file){const safe=file.name.normalize('NFKD').replace(/[^a-zA-Z0-9._-]+/g,'-').slice(-80)||'referencia';filePath=client+'/idea-bank/'+created.id+'/'+Date.now()+'-'+safe;const up=await db().storage.from('vibe-client-files').upload(filePath,file,{upsert:false,contentType:file.type});if(up.error){say('vIdeaStatus','A ideia foi guardada, mas o ficheiro falhou: '+up.error.message);await load();return}}
-  const {error:refError}=await db().from('idea_bank_references').insert({idea_id:created.id,reference_type:file?(file.type.startsWith('image/')?'image':'document'):'link',file_path:filePath,url:url||null,description:file?.name||'Ligação de referência',created_by:me().id});
-  if(refError)say('vIdeaStatus','Ideia guardada; referência não foi associada: '+refError.message);
- }
- await activity(client,'Nova ideia no Banco de Ideias: '+title,'idea_created');
- e.currentTarget.reset();selectedIdea=created.id;await load();
-}
-async function updateIdea(id,patch){
- const idea=data.ideas.find(x=>x.id===id);if(!idea||!isAdmin())return;
- const {error}=await db().from('idea_bank').update({...patch,updated_at:new Date().toISOString()}).eq('id',id);
- if(error){alert(error.message);return}
- await load();
-}
-async function editIdea(id){
- const idea=data.ideas.find(x=>x.id===id);if(!idea||String(idea.created_by)!==String(me().id)||idea.status!=='Nova'||idea.converted_at)return;
- const title=prompt('Título da ideia:',idea.title);if(title===null)return;
- const description=prompt('Notas ou descrição:',idea.description||'');if(description===null)return;
- const {error}=await db().from('idea_bank').update({title:title.trim(),description:description.trim(),updated_at:new Date().toISOString()}).eq('id',id);
- if(error)alert(error.message);else await load();
-}
-async function toggleIdeaVote(id){
- const existing=data.ideaVotes.find(v=>v.idea_id===id&&v.user_id===me().id);
- if(existing){const {error}=await db().from('idea_bank_votes').delete().eq('id',existing.id);if(error){alert(error.message);return}}
- else{const {error}=await db().from('idea_bank_votes').insert({idea_id:id,user_id:me().id});if(error){alert(error.message);return}}
- await load();
-}
-async function addIdeaComment(e){
- e.preventDefault();const ideaId=e.currentTarget.dataset.ideaCommentForm,content=e.currentTarget.elements.content.value.trim();if(!content)return;
- const {error}=await db().from('idea_bank_comments').insert({idea_id:ideaId,user_id:me().id,content});
- if(error){alert(error.message);return}await load();
-}
-async function deleteIdeaReference(id){
- const ref=data.ideaRefs.find(x=>x.id===id);if(!ref)return;
- if(!isAdmin()&&String(data.ideas.find(x=>x.id===ref.idea_id)?.created_by)!==String(me().id))return;
- if(!confirm('Remover esta referência?'))return;
- const {error}=await db().from('idea_bank_references').delete().eq('id',id);if(error){alert(error.message);return}
- if(ref.file_path)await db().storage.from('vibe-client-files').remove([ref.file_path]);await load();
-}
-async function archiveIdea(id){
- if(!isAdmin()||!confirm('Arquivar esta ideia?'))return;
- const {error}=await db().from('idea_bank').update({status:'Arquivada',archived_at:new Date().toISOString(),updated_at:new Date().toISOString()}).eq('id',id);
- if(error){alert(error.message);return}await load();
-}
-function openIdeaConversion(id){
- if(!isAdmin())return;const idea=data.ideas.find(x=>x.id===id);if(!idea||idea.converted_at)return;
- const projects=projectsFor(idea.client_id),projectOpts=projects.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.title)+'</option>').join('');
- const panelBody='<form id="vIdeaConvertForm" class="vibe-extra-form" data-idea-id="'+esc(id)+'"><div class="field"><label>Tipo de conversão</label><select name="type"><option value="task">Tarefa interna</option><option value="project">Novo projeto</option></select></div><div class="field"><label>Projeto (para tarefa)</label><select name="project_id"><option value="">Sem projeto</option>'+projectOpts+'</select></div><div class="field"><label>Responsável</label><input name="assignee" maxlength="120"></div><div class="field"><label>Prioridade</label><select name="priority"><option>Normal</option><option>Baixa</option><option>Alta</option><option>Urgente</option></select></div><div class="field"><label>Prazo</label><input name="due_date" type="date"></div><div class="field full"><label>Descrição adicional</label><textarea name="description" maxlength="3000">'+esc(idea.description||'')+'</textarea></div><button class="primary small" type="submit">Criar e associar</button><button class="action" type="button" data-idea-open="'+esc(id)+'">Cancelar</button></form>';
- const p=$('vibeIdeaBankPanel');if(p){let old=$('vIdeaConvertArea');if(!old){old=document.createElement('div');old.id='vIdeaConvertArea';p.appendChild(old)}old.innerHTML='<h4>Converter: '+esc(idea.title)+'</h4>'+panelBody;old.scrollIntoView({behavior:'smooth',block:'center'})}
-}
-async function convertIdea(e){
- e.preventDefault();if(!isAdmin())return;
- const form=e.currentTarget,id=form.dataset.ideaId,idea=data.ideas.find(x=>x.id===id);if(!idea||idea.converted_at)return;
- const type=form.elements.type.value,description=form.elements.description.value.trim()||idea.description||idea.title;
- let convertedId=null;
- if(type==='task'){
-  const projectId=form.elements.project_id.value||null;
-  if(projectId&&!projectsFor(idea.client_id).some(p=>String(p.id)===String(projectId))){alert('O projeto não pertence ao cliente da ideia.');return}
-  const {data:task,error}=await db().from('internal_tasks').insert({title:idea.title,description,client_id:idea.client_id,project_id:projectId,assignee_name:form.elements.assignee.value.trim(),priority:form.elements.priority.value,due_date:form.elements.due_date.value||null,created_by:me().id}).select().single();
-  if(error){alert('Não foi possível criar a tarefa: '+error.message);return}convertedId=task.id;
- }else{
-  const {data:project,error}=await db().from('projects').insert({client_id:idea.client_id,title:idea.title,description,status:'Em preparação',is_monthly:false}).select().single();
-  if(error){alert('Não foi possível criar o projeto: '+error.message);return}convertedId=project.id;
- }
- const {error:updateError}=await db().from('idea_bank').update({status:'Convertida',converted_to_type:type,converted_to_id:convertedId,converted_at:new Date().toISOString(),updated_at:new Date().toISOString()}).eq('id',id);
- if(updateError){alert('O elemento foi criado, mas não foi possível ligar à ideia: '+updateError.message+' ID criado: '+convertedId);return}
- await activity(idea.client_id,'Ideia convertida em '+(type==='task'?'tarefa interna':'pedido de projeto')+': '+idea.title,'idea_converted');
- selectedIdea=id;await load();$('vIdeaConvertArea')?.remove();
-}
-
 function render(){
  ensureViews();addStyles();
  if(!isAdmin())adminPanelIds.forEach(id=>{const el=$(id);if(el){el.hidden=true;el.replaceChildren()}});
  if(data.errors.module)panel('view-overview','vibeFeatureModuleError','Funcionalidades adicionais','ESTADO DO CARREGAMENTO','<div class="vibe-extra-error">Ocorreu um erro ao iniciar as funcionalidades: '+esc(data.errors.module)+'</div>');
  else $('vibeFeatureModuleError')?.remove();
- renderTasks();renderIdeaBank();renderBrandPortal();renderReferences();renderBriefings();renderLaunchChecklists();renderDecisions();renderOnboarding();renderHistory();renderTemplates();renderGoals();renderRules();renderReferrals();renderHelp();renderNotifications();window.lucide?.createIcons();
+ renderTasks();renderBrandPortal();renderReferences();renderBriefings();renderLaunchChecklists();renderDecisions();renderOnboarding();renderHistory();renderTemplates();renderGoals();renderRules();renderReferrals();renderHelp();renderNotifications();window.lucide?.createIcons();
 }
 document.addEventListener('submit',e=>{
  if(e.target.id==='vTaskForm')createTask(e);
- if(e.target.id==='vIdeaForm')createIdea(e);
- if(e.target.matches('[data-idea-comment-form]'))addIdeaComment(e);
- if(e.target.id==='vIdeaConvertForm')convertIdea(e);
  if(e.target.id==='vBrandForm')saveBrandProfile(e);
  if(e.target.id==='vReferenceForm')saveReference(e);
  if(e.target.id==='vBriefingForm')saveBriefing(e);
@@ -977,7 +838,6 @@ document.addEventListener('submit',e=>{
 });
 document.addEventListener('input',e=>{
  const t=e.target;
- if(t.id==='vIdeaSearch'){ideaSearch=t.value;applyIdeaFilters()}
  if(t.id==='vHistorySearch'){historyTerm=t.value;applyHistoryFilters()}
  if(t.id==='vTemplateSearch'){templateTerm=t.value;applyTemplateFilters()}
  if(t.id==='vHelpSearch'){helpTerm=t.value;document.querySelectorAll('#vHelpArticles .vibe-extra-article').forEach(n=>n.hidden=!n.textContent.toLowerCase().includes(helpTerm.toLowerCase()))}
@@ -1017,17 +877,10 @@ document.addEventListener('change',e=>{
  }
  if(t.matches('[data-briefing-status]'))updateBriefing(t.dataset.briefingStatus,{status:t.value});
  if(t.matches('[data-launch-status]'))updateLaunchItem(t.dataset.launchStatus,t.value);
- if(t.matches('[data-idea-state]'))updateIdea(t.dataset.ideaState,{status:t.value});
- if(t.matches('[data-idea-priority]'))updateIdea(t.dataset.ideaPriority,{priority:t.value});
  if(t.id==='vTaskClient'){const client=t.value,project=$('vTaskProject');project?.querySelectorAll('option[data-client]').forEach(o=>o.hidden=Boolean(client)&&o.dataset.client!==client);if(project?.selectedOptions[0]?.hidden)project.value=''}
  if(t.matches('[data-onboard]'))toggleOnboard(t.dataset.onboard,t.checked);
  if(t.matches('[data-rule-toggle]'))setRule(t.dataset.ruleToggle,{is_enabled:t.checked});
  if(t.matches('[data-ref-status]'))updateReferral(t.dataset.refStatus,t.value);
- if(t.id==='vIdeaCategory'){ideaCategory=t.value;applyIdeaFilters()}
- if(t.id==='vIdeaTheme'){ideaTheme=t.value;applyIdeaFilters()}
- if(t.id==='vIdeaChannel'){ideaChannel=t.value;applyIdeaFilters()}
- if(t.id==='vIdeaStatus'){ideaStatus=t.value;applyIdeaFilters()}
- if(t.id==='vIdeaSort'){ideaSort=t.value;renderIdeaBank()}
  if(t.id==='vHistoryClient'){historyClient=t.value;renderHistory()}
  if(t.id==='vHistoryType'){historyType=t.value;applyHistoryFilters()}
  if(t.id==='vTemplateCategoryFilter'){templateCategory=t.value;applyTemplateFilters()}
@@ -1037,14 +890,6 @@ document.addEventListener('click',async e=>{
  const b=e.target.closest('button');if(!b)return;
  if(b.dataset.openView){document.querySelectorAll('.section-view').forEach(x=>x.classList.remove('active'));$('view-'+b.dataset.openView)?.classList.add('active');document.querySelectorAll('[data-view]').forEach(x=>x.classList.toggle('active',x.dataset.view===b.dataset.openView))}
  if(b.dataset.taskDelete)deleteTask(b.dataset.taskDelete);
- if(b.dataset.ideaVote)toggleIdeaVote(b.dataset.ideaVote);
- if(b.dataset.ideaOpenConverted){if(b.dataset.ideaOpenConverted==='task')$('vibeTasksProjectPanel')?.scrollIntoView({behavior:'smooth',block:'start'});else $('view-projects')?.scrollIntoView({behavior:'smooth',block:'start'});}
- if(b.dataset.ideaRefOpen){const ref=data.ideaRefs.find(r=>r.id===b.dataset.ideaRefOpen);if(ref?.file_path){const {data:obj,error}=await db().storage.from('vibe-client-files').createSignedUrl(ref.file_path,3600);if(error)alert(error.message);else if(obj?.signedUrl)window.open(obj.signedUrl,'_blank','noopener')}}
- if(b.dataset.ideaOpen){selectedIdea=selectedIdea===b.dataset.ideaOpen?'':b.dataset.ideaOpen;renderIdeaBank()}
- if(b.dataset.ideaEdit)editIdea(b.dataset.ideaEdit);
-  if(b.dataset.ideaConvert)openIdeaConversion(b.dataset.ideaConvert);
- if(b.dataset.ideaArchive)archiveIdea(b.dataset.ideaArchive);
- if(b.dataset.ideaRefDelete)deleteIdeaReference(b.dataset.ideaRefDelete);
  if(b.dataset.launchClientApprove)clientApproveLaunchItem(b.dataset.launchClientApprove);
  if(b.dataset.launchArchive)archiveLaunchItem(b.dataset.launchArchive);
  if(b.dataset.launchClientFinal)submitLaunchApproval(b.dataset.launchClientFinal,b.dataset.approved==='true');
@@ -1135,7 +980,7 @@ function startVibeFeatures(){
  if(!started){
   started=true;
   let channel=db().channel('vibe-extra-'+me().id);
-  ['onboarding_steps','content_templates','referral_codes','referral_leads','help_articles','client_brand_profiles','client_reference_items','client_briefings','project_launch_checklists','project_launch_checklist_items','project_launch_checklist_activity','idea_bank','idea_bank_references','idea_bank_votes','idea_bank_comments','idea_bank_activity'].forEach(table=>{channel=channel.on('postgres_changes',{event:'*',schema:'public',table},()=>load())});
+  ['onboarding_steps','content_templates','referral_codes','referral_leads','help_articles','client_brand_profiles','client_reference_items','client_briefings','project_launch_checklists','project_launch_checklist_items','project_launch_checklist_activity'].forEach(table=>{channel=channel.on('postgres_changes',{event:'*',schema:'public',table},()=>load())});
   if(isAdmin())['internal_tasks','business_goals','automation_rules','activity_logs','project_decisions','project_decision_audit','project_launch_checklist_templates'].forEach(table=>{channel=channel.on('postgres_changes',{event:'*',schema:'public',table},()=>load())});
   else {channel=channel.on('postgres_changes',{event:'*',schema:'public',table:'activity_logs',filter:'client_id=eq.'+(clientId()||'')},()=>load());channel=channel.on('postgres_changes',{event:'*',schema:'public',table:'client_notifications',filter:'client_id=eq.'+(clientId()||'')},()=>load())}
   channel.subscribe();
