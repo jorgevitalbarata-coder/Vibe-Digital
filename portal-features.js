@@ -580,6 +580,17 @@ function decisionExportRows(){
  });
 }
 let decisionFilters={search:'',client:'',project:'',category:'',status:'',owner:'',impact:'',from:'',to:'',sort:'date_desc'};
+
+function decisionSortedRows(rows){
+ const mode=decisionFilters.sort||'date_desc';
+ return rows.slice().sort((a,b)=>{
+  if(mode==='title')return a.title.localeCompare(b.title,'pt-PT');
+  if(mode==='status')return a.status.localeCompare(b.status,'pt-PT');
+  if(mode==='impact')return ['Sem impacto','Baixo','Médio','Elevado'].indexOf(b.project_impact)-['Sem impacto','Baixo','Médio','Elevado'].indexOf(a.project_impact);
+  return String(b.decision_date).localeCompare(String(a.decision_date));
+ });
+}
+
 function decisionAuditHtml(id){
  const history=data.decisionAudit.filter(x=>x.decision_id===id).sort((a,b)=>String(a.created_at).localeCompare(String(b.created_at)));
  const names={title:'Título',client_id:'Cliente',project_id:'Projeto',category:'Categoria',decision_date:'Data da decisão',context:'Contexto',reason:'Motivo',problem:'Problema',objective:'Objetivo',evaluated_options:'Opções avaliadas',final_decision:'Decisão final',justification:'Justificação',expected_result:'Resultado esperado',effective_date:'Entrada em vigor',status:'Estado',internal_owner_name:'Responsável interno',client_participants:'Participantes',execution_owner_name:'Responsável pela execução',required_actions:'Ações necessárias',due_date:'Prazo de execução',project_impact:'Impacto',deadline_impact:'Afeta o prazo',previous_deadline:'Prazo anterior',new_deadline:'Novo prazo',budget_impact:'Orçamento',impact_description:'Consequências',related_task_id:'Tarefa associada',related_file_id:'Ficheiro associado',related_links:'Ligações',supersedes_decision_id:'Decisão substituída'};
@@ -604,12 +615,12 @@ function renderDecisions(){
  if(!isAdmin())return;
  addDecisionStyles();
  const clients=customerRows(),projects=B()?.getProjects?.()||[];
- const filtered=decisionExportRows();
+ const filtered=decisionExportRows(),allRows=decisionSortedRows(data.decisions);
  const clientOptions=clients.map(c=>'<option value="'+esc(c.id)+'">'+esc(c.full_name||c.email||'Cliente')+'</option>').join('');
  const projectOptions=projects.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.title)+'</option>').join('');
  const selected=data.decisions.find(x=>x.id===editingDecisionId)||null;
  const form=decisionFormOpen||selected?decisionFormMarkup(selected):'';
- const rows=filtered.map(d=>'<tr data-decision-row data-search="'+esc([d.title,d.context,d.reason,d.final_decision,d.internal_owner_name,decisionClientName(d.client_id),decisionProjectName(d.project_id)].join(' ').toLocaleLowerCase('pt-PT'))+'" data-client="'+esc(d.client_id)+'" data-project="'+esc(d.project_id)+'" data-category="'+esc(d.category)+'" data-status="'+esc(d.status)+'" data-owner="'+esc(d.internal_owner_name||'')+'" data-impact="'+esc(d.project_impact)+'" data-date="'+esc(d.decision_date)+'"><td><b>'+esc(d.title)+'</b><small>'+esc(decisionClientName(d.client_id))+' · '+esc(decisionProjectName(d.project_id))+'</small></td><td>'+esc(d.category)+'</td><td>'+esc(d.internal_owner_name)+'</td><td>'+esc(d.status)+'</td><td>'+esc(date(d.decision_date))+'</td><td>'+esc(d.project_impact)+'</td><td><button type="button" class="action" data-decision-open="'+esc(d.id)+'">Ver</button></td></tr>').join('');
+ const rows=allRows.map(d=>'<tr data-decision-row data-search="'+esc([d.title,d.context,d.reason,d.final_decision,d.internal_owner_name,decisionClientName(d.client_id),decisionProjectName(d.project_id)].join(' ').toLocaleLowerCase('pt-PT'))+'" data-client="'+esc(d.client_id)+'" data-project="'+esc(d.project_id)+'" data-category="'+esc(d.category)+'" data-status="'+esc(d.status)+'" data-owner="'+esc(d.internal_owner_name||'')+'" data-impact="'+esc(d.project_impact)+'" data-date="'+esc(d.decision_date)+'"><td><b>'+esc(d.title)+'</b><small>'+esc(decisionClientName(d.client_id))+' · '+esc(decisionProjectName(d.project_id))+'</small></td><td>'+esc(d.category)+'</td><td>'+esc(d.internal_owner_name)+'</td><td>'+esc(d.status)+'</td><td>'+esc(date(d.decision_date))+'</td><td>'+esc(d.project_impact)+'</td><td><button type="button" class="action" data-decision-open="'+esc(d.id)+'">Ver</button></td></tr>').join('');
  const panelBody='<div class="vibe-decision-intro"><p>Registo interno de decisões, responsáveis, prazos e consequências. Apenas a Administração tem acesso.</p><div class="vibe-extra-actions"><button type="button" class="primary small" id="vDecisionNew">+ Nova decisão</button><button type="button" class="action" id="vDecisionCsv">Exportar CSV</button><button type="button" class="action" id="vDecisionPdf">Exportar PDF</button></div></div>'+
  form+
  '<div class="vibe-decision-filters"><input id="vDecisionSearch" type="search" placeholder="Pesquisar título, contexto, decisão, cliente…" value="'+esc(decisionFilters.search)+'"><select id="vDecisionFilterClient"><option value="">Todos os clientes</option>'+clientOptions+'</select><select id="vDecisionFilterProject"><option value="">Todos os projetos</option>'+projectOptions+'</select><select id="vDecisionFilterCategory"><option value="">Todas as categorias</option>'+decisionCategories.map(x=>'<option>'+esc(x)+'</option>').join('')+'</select><select id="vDecisionFilterStatus"><option value="">Todos os estados</option>'+decisionStatuses.map(x=>'<option>'+esc(x)+'</option>').join('')+'</select><input id="vDecisionFilterOwner" placeholder="Responsável" value="'+esc(decisionFilters.owner)+'"><select id="vDecisionFilterImpact"><option value="">Todos os impactos</option><option>Sem impacto</option><option>Baixo</option><option>Médio</option><option>Elevado</option></select><label>De <input id="vDecisionFilterFrom" type="date" value="'+esc(decisionFilters.from)+'"></label><label>Até <input id="vDecisionFilterTo" type="date" value="'+esc(decisionFilters.to)+'"></label><select id="vDecisionFilterSort"><option value="date_desc">Mais recentes</option><option value="title">Título</option><option value="status">Estado</option><option value="impact">Impacto</option></select></div>'+
@@ -619,7 +630,7 @@ function renderDecisions(){
  '<p class="vibe-extra-note">Os registos não podem ser eliminados. Para corrigir uma decisão, utiliza «Editar com auditoria» e indica o motivo da alteração.</p>';
  panel('view-projects','vibeDecisionsPanel','Registo de decisões','HISTÓRICO INTERNO, PESQUISÁVEL E AUDITÁVEL',panelBody,true);
  const set=(id,value)=>{if($(id))$(id).value=value||''};
- set('vDecisionFilterClient',decisionFilters.client);set('vDecisionFilterProject',decisionFilters.project);set('vDecisionFilterCategory',decisionFilters.category);set('vDecisionFilterStatus',decisionFilters.status);set('vDecisionFilterImpact',decisionFilters.impact);set('vDecisionFilterSort',decisionFilters.sort);
+ set('vDecisionFilterClient',decisionFilters.client);set('vDecisionFilterProject',decisionFilters.project);set('vDecisionFilterCategory',decisionFilters.category);set('vDecisionFilterStatus',decisionFilters.status);set('vDecisionFilterImpact',decisionFilters.impact);set('vDecisionFilterSort',decisionFilters.sort);applyDecisionFilterUI();
 }
 function applyDecisionFilterUI(){
  const get=id=>$(id)?.value||'';
@@ -627,6 +638,7 @@ function applyDecisionFilterUI(){
  const rows=decisionExportRows(),visible=new Set(rows.map(x=>x.id));
  document.querySelectorAll('#vDecisionRows [data-decision-row]').forEach(row=>{row.hidden=!visible.has(row.querySelector('[data-decision-open]')?.dataset.decisionOpen)});
  const count=$('vibeDecisionsPanel')?.querySelector('.vibe-decision-count');if(count)count.textContent=rows.length+' decisão(ões)';
+ const none=$('vDecisionNoResults');if(none)none.hidden=!(rows.length===0&&data.decisions.length>0);
 }
 function decisionReadForm(form){
  const value=id=>$(id)?.value?.trim()||'';
