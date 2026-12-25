@@ -640,7 +640,6 @@ function applyDecisionFilterUI(){
  const count=$('vibeDecisionsPanel')?.querySelector('.vibe-decision-count');if(count)count.textContent=rows.length+' decisão(ões)';
  const none=$('vDecisionNoResults');if(none)none.hidden=!(rows.length===0&&data.decisions.length>0);
  const empty=$('vDecisionEmpty');if(empty)empty.hidden=data.decisions.length>0;
- const none=$('vDecisionNoResults');if(none)none.hidden=!(rows.length===0&&data.decisions.length>0);
 }
 function decisionReadForm(form){
  const value=id=>$(id)?.value?.trim()||'';
