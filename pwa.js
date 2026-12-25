@@ -51,6 +51,23 @@
     boxShadow: "0 8px 24px rgba(7,29,58,.25)",
     cursor: "pointer"
   });
+  // No Espaço de Trabalho, mantém o botão acima da navegação inferior e atrás do menu Mais.
+  if (document.getElementById("mobileNav")) {
+    const installPositionStyle = document.createElement("style");
+    installPositionStyle.id = "vibe-install-app-positioning";
+    installPositionStyle.textContent = `
+      @media (max-width: 900px) {
+        .vibe-install-app {
+          right: 12px !important;
+          bottom: calc(82px + env(safe-area-inset-bottom)) !important;
+          z-index: 997 !important;
+          max-width: calc(100vw - 24px);
+        }
+      }
+    `;
+    document.head.appendChild(installPositionStyle);
+  }
+
   document.body.appendChild(installButton);
 
   let installPrompt = null;
