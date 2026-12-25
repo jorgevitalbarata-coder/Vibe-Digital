@@ -9,8 +9,8 @@ const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const date=v=>v?new Date(String(v).length===10?v+'T12:00:00':v).toLocaleDateString('pt-PT'):'—';
 const defaults=[['perfil','Confirma os teus dados','Revê o nome, o email e os contactos associados à tua conta.',10],['marca','Partilha a identidade da marca','Disponibiliza o logótipo, as cores e algumas referências da marca.',20],['briefing','Define os objetivos','Explica o público, os serviços e os resultados que pretendes alcançar.',30],['materiais','Disponibiliza materiais','Coloca os ficheiros essenciais no Centro de Ficheiros.',40],['arranque','Confirma o plano de trabalho','Revê o âmbito do projeto e os próximos passos com a Vibe Digital.',50]];
 ;
-const data={tasks:[],onboard:[],templates:[],goals:[],rules:[],codes:[],referrals:[],articles:[],notifications:[],history:[],brands:[],references:[],briefings:[],decisions:[],decisionAudit:[],launchChecklists:[],launchItems:[],launchActivity:[],errors:{}};
-let selectedBrandClient='';
+const data={tasks:[],onboard:[],templates:[],goals:[],rules:[],codes:[],referrals:[],articles:[],notifications:[],history:[],brands:[],references:[],briefings:[],decisions:[],decisionAudit:[],launchChecklists:[],launchItems:[],launchActivity:[],licenses:[],licenseProjects:[],licenseFiles:[],licenseAlerts:[],feedbackSessions:[],feedbackVersions:[],feedbackPins:[],feedbackComments:[],feedbackNotifications:[],feedbackActivity:[],resultArchives:[],resultVersions:[],errors:{}};
+let selectedBrandClient='',editingLicenseId=null,selectedFeedbackSession='',selectedFeedbackVersion='',selectedResultId='',resultSearch='',resultYear='',resultChannel='';
 function addStyles(){
  if($('vibeNewFeaturesCSS'))return;
  const s=document.createElement('style');s.id='vibeNewFeaturesCSS';
@@ -65,8 +65,20 @@ async function load(){
    query('project_launch_checklist_activity',q=>q.order('created_at',{ascending:false}).limit(1000)),
    a?query('project_decisions',q=>q.order('decision_date',{ascending:false}).order('created_at',{ascending:false})):Promise.resolve([]),
    a?query('project_decision_audit',q=>q.order('created_at',{ascending:false}).limit(3000)):Promise.resolve([]),
+   a?query('vibe_asset_licenses',q=>q.order('updated_at',{ascending:false})):Promise.resolve([]),
+   a?query('vibe_asset_license_projects'):Promise.resolve([]),
+   a?query('vibe_asset_license_files',q=>q.order('created_at',{ascending:false})):Promise.resolve([]),
+   a?query('vibe_asset_license_alerts',q=>q.order('created_at',{ascending:false})):Promise.resolve([]),
+   query('vibe_visual_feedback_sessions',q=>q.order('updated_at',{ascending:false})),
+   query('vibe_visual_feedback_versions',q=>q.order('version_number',{ascending:false})),
+   query('vibe_visual_feedback_pins',q=>q.order('created_at')),
+   query('vibe_visual_feedback_comments',q=>q.order('created_at')),
+   query('vibe_visual_feedback_notifications',q=>q.order('created_at',{ascending:false})),
+   query('vibe_visual_feedback_activity',q=>q.order('created_at',{ascending:false}).limit(1000)),
+   query('vibe_result_archives',q=>q.order('delivered_on',{ascending:false,nullsFirst:false}).order('created_at',{ascending:false})),
+   query('vibe_result_versions',q=>q.order('version_number',{ascending:false})),
   ]);
-  [data.tasks,data.onboard,data.templates,data.goals,data.rules,data.codes,data.referrals,data.articles,data.notifications,data.history,data.brands,data.references,data.briefings,data.launchChecklists,data.launchItems,data.launchActivity,data.decisions,data.decisionAudit]=result;
+  [data.tasks,data.onboard,data.templates,data.goals,data.rules,data.codes,data.referrals,data.articles,data.notifications,data.history,data.brands,data.references,data.briefings,data.launchChecklists,data.launchItems,data.launchActivity,data.decisions,data.decisionAudit,data.licenses,data.licenseProjects,data.licenseFiles,data.licenseAlerts,data.feedbackSessions,data.feedbackVersions,data.feedbackPins,data.feedbackComments,data.feedbackNotifications,data.feedbackActivity,data.resultArchives,data.resultVersions]=result;
   if(!a)data.notifications=data.notifications.filter(n=>n.client_id===clientId());
   if(a){
    const have=new Set(data.onboard.map(x=>x.client_id+'|'+x.step_key)),missing=[];
@@ -815,15 +827,94 @@ async function authorizeLaunch(id){
 }
 
 
+
+function ensureWorkspaceStyles(){
+ if($('vibeWorkspaceStyles'))return;
+ const st=document.createElement('style');st.id='vibeWorkspaceStyles';
+ st.textContent='.vw-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.vw-card{border:1px solid var(--line);border-radius:13px;padding:13px;background:var(--white);min-width:0}.vw-card h4{margin:0 0 5px;color:var(--navy);font-size:13px;overflow-wrap:anywhere}.vw-card p,.vw-muted{font-size:11px;line-height:1.55;color:var(--muted);margin:5px 0;overflow-wrap:anywhere}.vw-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:12px 0}.vw-kpi{padding:12px;border:1px solid var(--line);border-radius:11px;background:var(--pale)}.vw-kpi b{display:block;font:800 19px Manrope;color:var(--navy)}.vw-kpi span{font-size:10px;color:var(--muted)}.vw-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:12px 0}.vw-form .full{grid-column:1/-1}.vw-form label{display:block;font-size:10px;font-weight:800;color:var(--muted);margin-bottom:4px}.vw-form input,.vw-form select,.vw-form textarea,.vw-toolbar input,.vw-toolbar select{width:100%;min-width:0;border:1px solid var(--line);border-radius:9px;padding:9px 10px;background:#fff;color:var(--ink);font:inherit;font-size:11px}.vw-form textarea{min-height:68px;resize:vertical}.vw-toolbar{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}.vw-toolbar>*{flex:1;min-width:130px}.vw-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:9px}.vw-pill{display:inline-flex;padding:4px 8px;border-radius:99px;background:var(--pale);color:var(--navy);font-size:10px;font-weight:800}.vw-status-ok{background:#e8f7ef;color:#13734d}.vw-status-warn{background:#fff5e8;color:#92580c}.vw-status-bad{background:#fff0f0;color:#a52a2a}.vw-empty{border:1px dashed var(--line);border-radius:11px;padding:14px;text-align:center;color:var(--muted);font-size:11px}.vw-file{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line);font-size:11px}.vw-pin-stage{position:relative;display:inline-block;max-width:100%;line-height:0;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--pale)}.vw-pin-stage img,.vw-pin-stage video{display:block;max-width:100%;max-height:520px;object-fit:contain}.vw-pin{position:absolute;transform:translate(-50%,-50%);width:25px;height:25px;border:2px solid #fff;border-radius:50%;background:#087bf0;color:#fff;font-size:10px;font-weight:900;box-shadow:0 2px 9px #0004;cursor:pointer}.vw-pin-stage.pin-mode{cursor:crosshair;outline:2px dashed var(--blue);outline-offset:3px}.vw-thread{border:1px solid var(--line);border-radius:11px;padding:10px;margin:8px 0}.vw-thread textarea{width:100%;min-height:55px;border:1px solid var(--line);border-radius:8px;padding:8px;font:inherit;font-size:11px}.vw-thread small{font-size:10px;color:var(--muted)}.vw-thread p{font-size:11px;white-space:pre-wrap;overflow-wrap:anywhere}.vw-preview{max-width:100%;border-radius:10px;border:1px solid var(--line)}.vw-metric{display:inline-block;margin:3px;padding:5px 8px;border-radius:8px;background:var(--pale);font-size:10px}@media(max-width:700px){.vw-grid,.vw-form{grid-template-columns:1fr}.vw-form .full{grid-column:1}.vw-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.vw-toolbar>*{min-width:100%}.vw-pin-stage img,.vw-pin-stage video{max-height:360px}}';
+ document.head.appendChild(st);
+}
+function licenseState(item){
+ if(item.status==='suspenso'||item.status==='descontinuado')return {label:item.status==='suspenso'?'Suspenso':'Arquivado',kind:'warn'};
+ if(item.expires_on&&item.expires_on<new Date().toISOString().slice(0,10))return {label:'Expirado',kind:'bad'};
+ if(item.usage_limit!==null&&item.usage_limit!==undefined&&Number(item.usage_count)>=Number(item.usage_limit))return {label:'Limite atingido',kind:'bad'};
+ if(item.expires_on&&(new Date(item.expires_on+'T12:00:00')-new Date())/86400000<=30)return {label:'Atenção',kind:'warn'};
+ if(!item.license_type||!item.rights_holder||!item.acquired_on)return {label:'Por verificar',kind:'warn'};
+ return {label:'Conforme',kind:'ok'};
+}
+function renderLicenseManagement(){
+ if(!isAdmin()){$('vibeLicensesPanel')?.remove();return}
+ ensureWorkspaceStyles();
+ const active=data.licenses.filter(x=>x.status!=='descontinuado'),states=active.map(licenseState);
+ const expiring=active.filter(x=>x.expires_on&&x.expires_on>=new Date().toISOString().slice(0,10)&&(new Date(x.expires_on+'T12:00:00')-new Date())/86400000<=30).length;
+ const bad=states.filter(x=>x.kind==='bad').length,cost=active.reduce((n,x)=>n+Number(x.acquisition_cost||0),0),projects=B()?.getProjects?.()||[];
+ const editing=data.licenses.find(x=>x.id===editingLicenseId)||{},selectedProjects=data.licenseProjects.filter(x=>x.license_id===editingLicenseId).map(x=>x.project_id);
+ const projectOptions=projects.map(p=>'<option value="'+esc(p.id)+'" '+(selectedProjects.includes(p.id)?'selected':'')+'>'+esc(p.title)+'</option>').join('');
+ const form='<form id="vLicenseForm" class="vw-form"><div class="full"><b>'+(editingLicenseId?'Editar recurso':'Registar recurso')+'</b></div>'+
+ '<div><label>Nome do recurso</label><input id="vLicenseName" maxlength="180" required value="'+esc(editing.name||'')+'"></div>'+
+ '<div><label>Categoria</label><select id="vLicenseCategory">'+['Fonte','Imagem','Vídeo','Plugin','Elemento gráfico','Template','Outro'].map(v=>'<option '+((editing.category||'Fonte')===v?'selected':'')+'>'+v+'</option>').join('')+'</select></div>'+
+ '<div><label>Fornecedor</label><input id="vLicenseSupplier" maxlength="180" value="'+esc(editing.supplier||'')+'"></div><div><label>Titular dos direitos</label><input id="vLicenseHolder" maxlength="180" value="'+esc(editing.rights_holder||'')+'"></div>'+
+ '<div><label>Tipo de licença</label><input id="vLicenseType" maxlength="180" required value="'+esc(editing.license_type||'')+'"></div><div><label>Estado</label><select id="vLicenseStatus"><option value="ativo">Ativo</option><option value="suspenso" '+(editing.status==='suspenso'?'selected':'')+'>Suspenso</option><option value="descontinuado" '+(editing.status==='descontinuado'?'selected':'')+'>Arquivado</option></select></div>'+
+ '<div><label>Data de aquisição</label><input id="vLicenseAcquired" type="date" value="'+esc(editing.acquired_on||'')+'"></div><div><label>Início da licença</label><input id="vLicenseStarts" type="date" value="'+esc(editing.starts_on||'')+'"></div>'+
+ '<div><label>Validade / expiração</label><input id="vLicenseExpires" type="date" value="'+esc(editing.expires_on||'')+'"></div><div><label>Próxima renovação</label><input id="vLicenseRenewal" type="date" value="'+esc(editing.renewal_on||'')+'"></div>'+
+ '<div><label>Custo de aquisição (€)</label><input id="vLicenseCost" type="number" min="0" step="0.01" value="'+esc(editing.acquisition_cost??'')+'"></div><div><label>Custo de renovação (€)</label><input id="vLicenseRenewCost" type="number" min="0" step="0.01" value="'+esc(editing.renewal_cost??'')+'"></div>'+
+ '<div><label>Limite de utilização</label><input id="vLicenseLimit" type="number" min="0" step="1" value="'+esc(editing.usage_limit??'')+'"></div><div><label>Utilizações atuais</label><input id="vLicenseUsage" type="number" min="0" step="1" value="'+esc(editing.usage_count??0)+'"></div>'+
+ '<div><label>Unidade de utilização</label><input id="vLicenseUnit" maxlength="60" value="'+esc(editing.usage_unit||'utilizações')+'"></div><div><label>Alertas (dias antes)</label><input id="vLicenseAlerts" value="'+esc((editing.alert_days||[30,15,7,1]).join(', '))+'"></div>'+
+ '<div class="full"><label>Projetos associados</label><select id="vLicenseProjects" multiple size="4">'+projectOptions+'</select></div><div class="full"><label>Notas internas</label><textarea id="vLicenseNotes">'+esc(editing.internal_notes||'')+'</textarea></div>'+
+ '<div class="full"><label>Faturas, recibos ou contratos (até 50 MB por ficheiro)</label><input id="vLicenseFiles" type="file" multiple accept=".pdf,.png,.jpg,.jpeg,.webp,.txt,.docx,.xlsx"></div>'+
+ '<div class="full vw-actions"><button class="primary small" type="submit">'+(editingLicenseId?'Guardar alterações':'Adicionar recurso')+'</button><button class="action" id="vLicenseCancel" type="button">Limpar</button><span id="vLicenseStatus" class="vw-muted"></span></div></form>';
+ const cards=active.map(x=>{const st=licenseState(x),links=data.licenseProjects.filter(y=>y.license_id===x.id).map(y=>projects.find(p=>p.id===y.project_id)?.title).filter(Boolean),files=data.licenseFiles.filter(y=>y.license_id===x.id);
+ return '<article class="vw-card"><div class="vw-actions" style="justify-content:space-between"><span class="vw-pill vw-status-'+st.kind+'">'+st.label+'</span><span class="vw-muted">'+esc(x.category)+'</span></div><h4>'+esc(x.name)+'</h4><p>'+esc(x.supplier||'Fornecedor não indicado')+' · '+esc(x.license_type||'Licença por definir')+'</p><p>Titular: '+esc(x.rights_holder||'Por indicar')+' · Expira: '+date(x.expires_on)+' · Renovação: '+date(x.renewal_on)+'</p><p>Utilização: '+esc(x.usage_count)+' / '+(x.usage_limit===null?'Sem limite':esc(x.usage_limit)+' '+esc(x.usage_unit))+' · Custo: '+esc(x.acquisition_cost??'—')+' €</p><p>Projetos: '+esc(links.join(', ')||'Sem projeto associado')+'</p>'+
+ (files.length?files.map(f=>'<div class="vw-file"><span>'+esc(f.file_name)+' · '+esc(f.document_type)+'</span><button class="action" type="button" data-license-file="'+esc(f.id)+'">Abrir</button></div>').join(''):'')+
+ '<div class="vw-actions"><button class="action" type="button" data-license-edit="'+esc(x.id)+'">Editar</button><button class="action" type="button" data-license-archive="'+esc(x.id)+'">Arquivar</button></div></article>'}).join('')||'<div class="vw-empty">Ainda não existem recursos registados.</div>';
+ const alerts=data.licenseAlerts.filter(a=>!a.resolved_at).slice(0,12).map(a=>'<div class="vw-file"><span>'+esc(a.message)+' · '+date(a.due_on)+'</span><span class="vw-pill vw-status-warn">'+esc(a.alert_type)+'</span></div>').join('')||'<div class="vw-empty">Sem alertas pendentes.</div>';
+ const body='<div class="vw-kpis"><div class="vw-kpi"><b>'+active.length+'</b><span>Recursos ativos</span></div><div class="vw-kpi"><b>'+expiring+'</b><span>Expiram em 30 dias</span></div><div class="vw-kpi"><b>'+bad+'</b><span>Não conformes</span></div><div class="vw-kpi"><b>'+cost.toFixed(2)+' €</b><span>Custos de aquisição</span></div></div>'+
+ '<div class="vw-section"><h4>Verificação de conformidade antes de publicar</h4><div class="vw-toolbar"><select id="vLicenseComplianceProject"><option value="">Seleciona um projeto</option>'+projects.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.title)+'</option>').join('')+'</select></div><div id="vLicenseComplianceResult" class="vw-empty">Seleciona um projeto para verificar as licenças associadas.</div></div><div class="vw-section"><h4>Alertas de validade e renovação</h4>'+alerts+'</div>'+form+
+ '<div class="vw-section"><h4>Catálogo de recursos</h4><div class="vw-toolbar"><input id="vLicenseSearch" type="search" placeholder="Pesquisar recurso, fornecedor ou titular…"></div><div id="vLicenseCards" class="vw-grid">'+cards+'</div></div>';
+ panel('view-overview','vibeLicensesPanel','Gestão de licenças e recursos','CATÁLOGO INTERNO · DIREITOS DE UTILIZAÇÃO E CONFORMIDADE',body,true);
+ $('vLicenseSearch')?.addEventListener('input',()=>{const term=$('vLicenseSearch').value.toLowerCase();$('vLicenseCards')?.querySelectorAll('.vw-card').forEach(card=>card.hidden=!card.textContent.toLowerCase().includes(term))});
+}
+async function saveLicense(e){
+ e.preventDefault();if(!isAdmin())return;const val=id=>$(id)?.value||'';
+ const alertDays=val('vLicenseAlerts').split(',').map(x=>Number(x.trim())).filter(x=>Number.isInteger(x)&&x>=0&&x<=365),limit=val('vLicenseLimit')===''?null:Number(val('vLicenseLimit'));
+ const payload={name:val('vLicenseName').trim(),category:val('vLicenseCategory'),supplier:val('vLicenseSupplier').trim(),rights_holder:val('vLicenseHolder').trim(),license_type:val('vLicenseType').trim(),status:val('vLicenseStatus'),acquired_on:val('vLicenseAcquired')||null,starts_on:val('vLicenseStarts')||null,expires_on:val('vLicenseExpires')||null,renewal_on:val('vLicenseRenewal')||null,acquisition_cost:val('vLicenseCost')===''?null:Number(val('vLicenseCost')),renewal_cost:val('vLicenseRenewCost')===''?null:Number(val('vLicenseRenewCost')),usage_limit:limit,usage_count:Number(val('vLicenseUsage')||0),usage_unit:val('vLicenseUnit').trim()||'utilizações',alert_days:alertDays.length?alertDays:[30,15,7,1],internal_notes:val('vLicenseNotes').trim(),updated_at:new Date().toISOString()};
+ if(!payload.name||!payload.license_type){say('vLicenseStatus','Indica o nome do recurso e o tipo de licença.');return}
+ if((payload.acquisition_cost!==null&&payload.acquisition_cost<0)||(payload.renewal_cost!==null&&payload.renewal_cost<0)||payload.usage_count<0||(limit!==null&&limit<0)){say('vLicenseStatus','Os custos e limites não podem ser negativos.');return}
+ let id=editingLicenseId;
+ if(id){const {error}=await db().from('vibe_asset_licenses').update(payload).eq('id',id);if(error){say('vLicenseStatus',error.message);return}}
+ else{const {data:created,error}=await db().from('vibe_asset_licenses').insert({...payload,created_by:me().id}).select('id').single();if(error){say('vLicenseStatus',error.message);return}id=created.id}
+ const projectIds=Array.from($('vLicenseProjects')?.selectedOptions||[]).map(o=>o.value);
+ let {error}=await db().from('vibe_asset_license_projects').delete().eq('license_id',id);if(error){say('vLicenseStatus','Recurso guardado, mas não foi possível atualizar os projetos: '+error.message);return}
+ if(projectIds.length){const res=await db().from('vibe_asset_license_projects').insert(projectIds.map(project_id=>({license_id:id,project_id})));error=res.error;if(error){say('vLicenseStatus','Recurso guardado, mas falhou a associação a projetos: '+error.message);return}}
+ for(const file of Array.from($('vLicenseFiles')?.files||[])){
+  if(file.size>50*1024*1024){say('vLicenseStatus','O ficheiro '+file.name+' excede 50 MB.');continue}
+  const safe=file.name.normalize('NFKD').replace(/[^\w.-]+/g,'_'),path=me().id+'/license-management/'+id+'/'+crypto.randomUUID()+'-'+safe;
+  const up=await db().storage.from('vibe-client-files').upload(path,file,{upsert:false,contentType:file.type||'application/octet-stream'});
+  if(up.error){say('vLicenseStatus','Recurso guardado. Falhou o anexo '+file.name+': '+up.error.message);continue}
+  const meta=await db().from('vibe_asset_license_files').insert({license_id:id,storage_path:path,file_name:file.name,mime_type:file.type||'application/octet-stream',file_size:file.size,document_type:/fatura|factura/i.test(file.name)?'Fatura':'Comprovativo',uploaded_by:me().id});
+  if(meta.error)say('vLicenseStatus','O ficheiro foi enviado, mas não ficou registado: '+meta.error.message);
+ }
+ editingLicenseId=null;await load();say('vLicenseStatus','Recurso guardado com sucesso.');
+}
+function renderLicenseCompliance(){
+ if(!isAdmin())return;const projectId=$('vLicenseComplianceProject')?.value,box=$('vLicenseComplianceResult');if(!box)return;
+ if(!projectId){box.className='vw-empty';box.textContent='Seleciona um projeto para verificar as licenças associadas.';return}
+ const items=data.licenseProjects.filter(x=>x.project_id===projectId).map(x=>data.licenses.find(l=>l.id===x.license_id)).filter(Boolean);
+ if(!items.length){box.className='vw-empty';box.textContent='Por verificar — não existem recursos/licenças associados a este projeto.';return}
+ const states=items.map(x=>({item:x,state:licenseState(x)})),bad=states.filter(x=>x.state.kind==='bad'),warn=states.filter(x=>x.state.kind==='warn'),status=bad.length?'Não conforme':warn.length?'Atenção':'Conforme';
+ box.className='vw-card';box.innerHTML='<span class="vw-pill '+(bad.length?'vw-status-bad':warn.length?'vw-status-warn':'vw-status-ok')+'">'+status+'</span><p>'+items.length+' recurso(s) associado(s). '+(bad.length?'A publicação não deve avançar enquanto existirem recursos não conformes.':warn.length?'Revê os recursos com informação incompleta ou renovação próxima.':'Todos os recursos associados cumprem os dados registados.')+'</p>'+states.map(x=>'<div class="vw-file"><span>'+esc(x.item.name)+'</span><span class="vw-pill vw-status-'+x.state.kind+'">'+x.state.label+'</span></div>').join('');
+}
+
 function render(){
  ensureViews();addStyles();
  if(!isAdmin())adminPanelIds.forEach(id=>{const el=$(id);if(el){el.hidden=true;el.replaceChildren()}});
  if(data.errors.module)panel('view-overview','vibeFeatureModuleError','Funcionalidades adicionais','ESTADO DO CARREGAMENTO','<div class="vibe-extra-error">Ocorreu um erro ao iniciar as funcionalidades: '+esc(data.errors.module)+'</div>');
  else $('vibeFeatureModuleError')?.remove();
- renderTasks();renderBrandPortal();renderReferences();renderBriefings();renderLaunchChecklists();renderDecisions();renderOnboarding();renderHistory();renderTemplates();renderGoals();renderRules();renderReferrals();renderHelp();renderNotifications();window.lucide?.createIcons();
+ renderTasks();renderBrandPortal();renderReferences();renderBriefings();renderLaunchChecklists();renderDecisions();renderOnboarding();renderHistory();renderTemplates();renderGoals();renderRules();renderReferrals();renderHelp();renderNotifications();renderLicenseManagement();renderVisualFeedback();renderResultsArchive();window.lucide?.createIcons();
 }
 document.addEventListener('submit',e=>{
  if(e.target.id==='vTaskForm')createTask(e);
+ if(e.target.id==='vLicenseForm')saveLicense(e);
  if(e.target.id==='vBrandForm')saveBrandProfile(e);
  if(e.target.id==='vReferenceForm')saveReference(e);
  if(e.target.id==='vBriefingForm')saveBriefing(e);
@@ -847,6 +938,7 @@ document.addEventListener('input',e=>{
 document.addEventListener('change',e=>{
  const t=e.target;
  if(t.matches('[data-task-state]'))updateTask(t.dataset.taskState,t.value);
+ if(t.id==='vLicenseComplianceProject')renderLicenseCompliance();
  if(t.id.startsWith('vDecisionFilter')&&t.id!=='vDecisionFilterOwner'){applyDecisionFilterUI();if(t.id==='vDecisionFilterSort')renderDecisions();}
  if(t.id==='vDecisionClient'){
   const client=t.value,projects=(B()?.getProjects?.()||[]).filter(p=>p.client_id===client);
@@ -890,6 +982,10 @@ document.addEventListener('click',async e=>{
  const b=e.target.closest('button');if(!b)return;
  if(b.dataset.openView){document.querySelectorAll('.section-view').forEach(x=>x.classList.remove('active'));$('view-'+b.dataset.openView)?.classList.add('active');document.querySelectorAll('[data-view]').forEach(x=>x.classList.toggle('active',x.dataset.view===b.dataset.openView))}
  if(b.dataset.taskDelete)deleteTask(b.dataset.taskDelete);
+ if(b.dataset.licenseEdit){editingLicenseId=b.dataset.licenseEdit;renderLicenseManagement();$('vLicenseName')?.focus();$('vibeLicensesPanel')?.scrollIntoView({behavior:'smooth',block:'start'})}
+ if(b.id==='vLicenseCancel'){editingLicenseId=null;renderLicenseManagement()}
+ if(b.dataset.licenseArchive){if(isAdmin()&&confirm('Arquivar este recurso? O histórico e os comprovativos serão preservados.')){const {error}=await db().from('vibe_asset_licenses').update({status:'descontinuado',updated_at:new Date().toISOString()}).eq('id',b.dataset.licenseArchive);if(error)alert(error.message);else await load()}}
+ if(b.dataset.licenseFile){const f=data.licenseFiles.find(x=>x.id===b.dataset.licenseFile);if(f&&isAdmin()){const {data:obj,error}=await db().storage.from('vibe-client-files').createSignedUrl(f.storage_path,300);if(error)alert(error.message);else if(obj?.signedUrl)window.open(obj.signedUrl,'_blank','noopener')}}
  if(b.dataset.launchClientApprove)clientApproveLaunchItem(b.dataset.launchClientApprove);
  if(b.dataset.launchArchive)archiveLaunchItem(b.dataset.launchArchive);
  if(b.dataset.launchClientFinal)submitLaunchApproval(b.dataset.launchClientFinal,b.dataset.approved==='true');
@@ -980,8 +1076,8 @@ function startVibeFeatures(){
  if(!started){
   started=true;
   let channel=db().channel('vibe-extra-'+me().id);
-  ['onboarding_steps','content_templates','referral_codes','referral_leads','help_articles','client_brand_profiles','client_reference_items','client_briefings','project_launch_checklists','project_launch_checklist_items','project_launch_checklist_activity'].forEach(table=>{channel=channel.on('postgres_changes',{event:'*',schema:'public',table},()=>load())});
-  if(isAdmin())['internal_tasks','business_goals','automation_rules','activity_logs','project_decisions','project_decision_audit','project_launch_checklist_templates'].forEach(table=>{channel=channel.on('postgres_changes',{event:'*',schema:'public',table},()=>load())});
+  ['onboarding_steps','content_templates','referral_codes','referral_leads','help_articles','client_brand_profiles','client_reference_items','client_briefings','project_launch_checklists','project_launch_checklist_items','project_launch_checklist_activity','vibe_visual_feedback_sessions','vibe_visual_feedback_versions','vibe_visual_feedback_pins','vibe_visual_feedback_comments','vibe_visual_feedback_notifications','vibe_result_archives','vibe_result_versions'].forEach(table=>{channel=channel.on('postgres_changes',{event:'*',schema:'public',table},()=>load())});
+  if(isAdmin())['internal_tasks','business_goals','automation_rules','activity_logs','project_decisions','project_decision_audit','project_launch_checklist_templates','vibe_asset_licenses','vibe_asset_license_projects','vibe_asset_license_files','vibe_asset_license_alerts','vibe_visual_feedback_activity','vibe_result_audit'].forEach(table=>{channel=channel.on('postgres_changes',{event:'*',schema:'public',table},()=>load())});
   else {channel=channel.on('postgres_changes',{event:'*',schema:'public',table:'activity_logs',filter:'client_id=eq.'+(clientId()||'')},()=>load());channel=channel.on('postgres_changes',{event:'*',schema:'public',table:'client_notifications',filter:'client_id=eq.'+(clientId()||'')},()=>load())}
   channel.subscribe();
  }
