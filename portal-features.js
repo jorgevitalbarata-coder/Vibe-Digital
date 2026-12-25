@@ -686,14 +686,30 @@ function exportDecisionsPDF(onlyId){
  const sections=rows.map(d=>{
   const audit=data.decisionAudit.filter(x=>x.decision_id===d.id).sort((a,b)=>String(a.created_at).localeCompare(String(b.created_at)));
   const options=(d.evaluated_options||[]).map(o=>'<li><b>'+esc(o.name||'Alternativa')+'</b> — '+esc(o.description||'')+'<br>Vantagens: '+esc(o.pros||'—')+'<br>Desvantagens: '+esc(o.cons||'—')+'<br>Avaliação: '+esc(o.result||'Por avaliar')+'</li>').join('');
-  const history=audit.map(x=>{const before=x.previous_values||{},after=x.new_values||{},keys=['title','category','status','decision_date','final_decision','justification','internal_owner_name','execution_owner_name','due_date','new_deadline','project_impact','budget_impact'];const changes=keys.filter(k=>JSON.stringify(before[k]??null)!==JSON.stringify(after[k]??null)).map(k=>k+': '+String(before[k]??'—')+' → '+String(after[k]??'—')).join(' | ');return '<li>'+esc(date(x.created_at))+' — '+esc(x.action)+' — '+esc(x.change_reason)+(changes?'<br>'+esc(changes):'')+'</li>'}).join('');
-  return '<article><h2>'+esc(d.title)+'</h2><p><b>Cliente:</b> '+esc(decisionClientName(d.client_id))+' · <b>Projeto:</b> '+esc(decisionProjectName(d.project_id))+'</p><p><b>Categoria:</b> '+esc(d.category)+' · <b>Data:</b> '+esc(date(d.decision_date))+' · <b>Estado:</b> '+esc(d.status)+'</p><h3>Contexto</h3><p>'+esc(d.context)+'</p><h3>Motivo</h3><p>'+esc(d.reason)+'</p><h3>Opções avaliadas</h3><ul>'+options+'</ul><h3>Decisão final</h3><p>'+esc(d.final_decision)+'</p><p><b>Justificação:</b> '+esc(d.justification)+'</p><p><b>Responsável:</b> '+esc(d.internal_owner_name)+' · <b>Execução:</b> '+esc(d.execution_owner_name)+'</p><h3>Impacto</h3><p>'+esc(d.project_impact)+' · Afeta prazo: '+(d.deadline_impact?'Sim':'Não')+' · Prazo anterior: '+esc(date(d.previous_deadline))+' · Novo prazo: '+esc(date(d.new_deadline))+'</p><p><b>Orçamento:</b> '+esc(d.budget_impact)+' · '+esc(d.impact_description)+'</p><h3>Histórico de alterações</h3><ul>'+history+'</ul><p class="foot">ID: '+esc(d.id)+' · Exportado em '+esc(new Date().toLocaleString('pt-PT'))+'</p></article>';
+  const history=audit.map(x=>{
+   const before=x.previous_values||{},after=x.new_values||{};
+   const keys=['title','category','status','decision_date','context','reason','final_decision','justification','internal_owner_name','execution_owner_name','due_date','new_deadline','project_impact','budget_impact'];
+   const changes=keys.filter(k=>JSON.stringify(before[k]??null)!==JSON.stringify(after[k]??null)).map(k=>k+': '+String(before[k]??'—')+' → '+String(after[k]??'—')).join(' | ');
+   return '<li>'+esc(date(x.created_at))+' — '+esc(x.action)+' — '+esc(x.change_reason)+(changes?'<br>'+esc(changes):'')+'</li>';
+  }).join('');
+  const links=(d.related_links||[]).map(x=>'<li>'+esc(x.label||x.type)+': '+esc(x.url)+'</li>').join('');
+  return '<article><h2>'+esc(d.title)+'</h2>'+
+   '<p><b>Cliente:</b> '+esc(decisionClientName(d.client_id))+' · <b>Projeto:</b> '+esc(decisionProjectName(d.project_id))+'</p>'+
+   '<p><b>Categoria:</b> '+esc(d.category)+' · <b>Data:</b> '+esc(date(d.decision_date))+' · <b>Estado:</b> '+esc(d.status)+'</p>'+
+   '<h3>Contexto e enquadramento</h3><p>'+esc(d.context)+'</p><p><b>Motivo:</b> '+esc(d.reason)+'</p><p><b>Problema:</b> '+esc(d.problem||'—')+'</p><p><b>Objetivo:</b> '+esc(d.objective||'—')+'</p>'+
+   '<h3>Opções avaliadas</h3><ul>'+options+'</ul>'+
+   '<h3>Decisão final</h3><p>'+esc(d.final_decision)+'</p><p><b>Justificação:</b> '+esc(d.justification)+'</p><p><b>Resultado esperado:</b> '+esc(d.expected_result||'—')+'</p><p><b>Entrada em vigor:</b> '+esc(date(d.effective_date))+'</p>'+
+   '<h3>Responsáveis e execução</h3><p><b>Responsável interno:</b> '+esc(d.internal_owner_name)+' · <b>Participantes do cliente:</b> '+esc(d.client_participants||'—')+'</p><p><b>Responsável pela execução:</b> '+esc(d.execution_owner_name||'—')+' · <b>Ações:</b> '+esc(d.required_actions||'—')+'</p><p><b>Prazo de execução:</b> '+esc(date(d.due_date))+'</p>'+
+   '<h3>Impacto no projeto</h3><p><b>Nível:</b> '+esc(d.project_impact)+' · <b>Afeta prazo:</b> '+(d.deadline_impact?'Sim':'Não')+'</p><p><b>Prazo anterior:</b> '+esc(date(d.previous_deadline))+' · <b>Novo prazo:</b> '+esc(date(d.new_deadline))+'</p><p><b>Impacto no orçamento:</b> '+esc(d.budget_impact||'—')+'</p><p><b>Consequências:</b> '+esc(d.impact_description||'—')+'</p>'+
+   '<h3>Elementos associados</h3><p><b>Tarefa:</b> '+esc(data.tasks.find(t=>t.id===d.related_task_id)?.title||d.related_task_id||'—')+' · <b>ID do ficheiro:</b> '+esc(d.related_file_id||'—')+' · <b>Decisão substituída:</b> '+esc(d.supersedes_decision_id||'—')+'</p><ul>'+links+'</ul>'+
+   '<h3>Histórico de alterações</h3><ul>'+history+'</ul><p class="foot">ID da decisão: '+esc(d.id)+' · Exportado em '+esc(new Date().toLocaleString('pt-PT'))+'</p></article>';
  }).join('');
  const win=window.open('','_blank');if(!win){alert('O navegador bloqueou a janela de impressão. Permite janelas de pop-up para exportar PDF.');return}
  const title=onlyId?'Decisão individual':'Registo de decisões';
- win.document.open();win.document.write('<!doctype html><html lang="pt-PT"><head><meta charset="utf-8"><title>'+title+'</title><style>body{font:12px Arial,sans-serif;color:#14243a;margin:28px;line-height:1.55}header{border-bottom:3px solid #1769e8;padding-bottom:12px;margin-bottom:24px}h1{color:#12345b;font-size:23px;margin:0}h2{font-size:19px;color:#164b91}h3{font-size:13px;color:#164b91;margin-bottom:4px}p{white-space:pre-wrap;margin:4px 0 12px}article{page-break-after:always;border-bottom:1px solid #dce5ef;padding-bottom:24px}article:last-child{page-break-after:auto}.foot{font-size:10px;color:#68788b}li{margin:5px 0}@media print{body{margin:12mm}}</style></head><body><header><h1>vibedigital. · '+title+'</h1><p>Exportado em '+esc(new Date().toLocaleString('pt-PT'))+' · '+rows.length+' decisão(ões)</p><p>Filtros aplicados: '+esc(onlyId?'Exportação individual':filtersUsed)+'</p></header>'+sections+'</body></html>');win.document.close();win.focus();win.print();
+ win.document.open();
+ win.document.write('<!doctype html><html lang="pt-PT"><head><meta charset="utf-8"><title>'+title+'</title><style>body{font:12px Arial,sans-serif;color:#14243a;margin:28px;line-height:1.55}header{border-bottom:3px solid #1769e8;padding-bottom:12px;margin-bottom:24px}h1{color:#12345b;font-size:23px;margin:0}h2{font-size:19px;color:#164b91}h3{font-size:13px;color:#164b91;margin-bottom:4px}p{white-space:pre-wrap;margin:4px 0 12px}article{page-break-after:always;border-bottom:1px solid #dce5ef;padding-bottom:24px}article:last-child{page-break-after:auto}.foot{font-size:10px;color:#68788b}li{margin:5px 0}@media print{body{margin:12mm}}</style></head><body><header><h1>vibedigital. · '+title+'</h1><p>Exportado em '+esc(new Date().toLocaleString('pt-PT'))+' · '+rows.length+' decisão(ões)</p><p>Filtros aplicados: '+esc(onlyId?'Exportação individual':filtersUsed)+'</p></header>'+sections+'</body></html>');
+ win.document.close();win.focus();win.print();
 }
-
 function render(){
  ensureViews();addStyles();
  if(!isAdmin())adminPanelIds.forEach(id=>{const el=$(id);if(el){el.hidden=true;el.replaceChildren()}});
@@ -724,7 +740,7 @@ document.addEventListener('input',e=>{
 document.addEventListener('change',e=>{
  const t=e.target;
  if(t.matches('[data-task-state]'))updateTask(t.dataset.taskState,t.value);
- if(t.id.startsWith('vDecisionFilter')&&t.id!=='vDecisionFilterOwner')applyDecisionFilterUI();
+ if(t.id.startsWith('vDecisionFilter')&&t.id!=='vDecisionFilterOwner'){applyDecisionFilterUI();if(t.id==='vDecisionFilterSort')renderDecisions();}
  if(t.id==='vDecisionClient'){
   const client=t.value,projects=(B()?.getProjects?.()||[]).filter(p=>p.client_id===client);
   const select=$('vDecisionProject');if(select)select.innerHTML='<option value="">Seleciona um projeto</option>'+projects.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.title)+'</option>').join('');
