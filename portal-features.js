@@ -115,7 +115,7 @@ async function createTask(e){
  const {error}=await db().from('internal_tasks').insert(payload);if(error){say('vTaskStatus',error.message);return}
  e.currentTarget.reset();await activity(c,'Tarefa interna criada: '+payload.title,'task_created');await load();say('vTaskStatus','Tarefa criada.');
 }
-async function updateTask(id,status){if(!isAdmin())return;const t=data.tasks.find(x=>x.id===id);const {error}=await db().from('internal_tasks').update({status,updated_at:new Date().toISOString()}).eq('id',id);if(error){alert(error.message);return}if(status==='Concluída'&&t)await activity(t.client_id,'Tarefa concluída: '+t.title,'task_completed');await load()}
+async function updateTask(id,status){if(!isAdmin())return;const t=data.tasks.find(x=>x.id===id);const {error}=await db().from('internal_tasks').update({status,updated_at:new Date().toISOString()}).eq('id',id);if(error){alert(error.message);return}if(status==='Concluída'&&t){if(t.source_visual_pin_id){const pinUpdate=await db().from('vibe_visual_feedback_pins').update({status:'em_analise',updated_at:new Date().toISOString()}).eq('id',t.source_visual_pin_id);if(pinUpdate.error)console.warn('Não foi possível atualizar o pin ligado à tarefa:',pinUpdate.error.message)}await activity(t.client_id,'Tarefa concluída: '+t.title,'task_completed')}await load()}
 async function deleteTask(id){if(!isAdmin()||!confirm('Eliminar esta tarefa interna?'))return;const {error}=await db().from('internal_tasks').delete().eq('id',id);if(error)alert(error.message);else await load()}
 function renderOnboarding(){
  if(!isAdmin()){
@@ -955,7 +955,7 @@ async function renderVisualFeedback(){
    return '<div class="vw-thread" id="feedback-pin-'+esc(pin.id)+'"><div><b>Pin '+pin.pin_number+'</b> '+pinStatus+' <small> · '+date(pin.created_at)+'</small></div><p>'+esc(pin.comment)+'</p>'+
     threadRows.map(c=>'<div class="vw-file"><span><b>'+(c.user_id===session.client_id?'Cliente':'Administração')+'</b></span><small>'+date(c.created_at)+'</small></div><p>'+esc(c.body)+'</p>').join('')+
     '<form data-feedback-comment-form="'+esc(pin.id)+'"><textarea name="body" required maxlength="2000" placeholder="Escreve uma resposta…"></textarea><div class="vw-actions">'+feedbackMentionOptions(session).map(m=>'<label class="vw-muted"><input type="checkbox" name="mention" value="'+esc(m.id)+'"> Mencionar '+esc(m.label)+'</label>').join('')+'<button class="action" type="submit">Responder</button>'+
-    (admin?'<select data-feedback-status="'+esc(pin.id)+'"><option value="aberto" '+(pin.status==='aberto'?'selected':'')+'>Aberto</option><option value="em_analise" '+(pin.status==='em_analise'?'selected':'')+'>Em análise</option><option value="resolvido" '+(pin.status==='resolvido'?'selected':'')+'>Resolvido</option><option value="reaberto" '+(pin.status==='reaberto'?'selected':'')+'>Reaberto</option></select><button type="button" class="action" data-feedback-task="'+esc(pin.id)+'">Criar tarefa</button>':pin.status==='resolvido'?'<button type="button" class="action" data-feedback-reopen="'+esc(pin.id)+'">Reabrir</button>':'')+'</div></form></div>';
+    (admin?'<select data-feedback-status="'+esc(pin.id)+'"><option value="aberto" '+(pin.status==='aberto'?'selected':'')+'>Aberto</option><option value="em_analise" '+(pin.status==='em_analise'?'selected':'')+'>Em análise</option><option value="resolvido" '+(pin.status==='resolvido'?'selected':'')+'>Resolvido</option><option value="reaberto" '+(pin.status==='reaberto'?'selected':'')+'>Reaberto</option></select><button type="button" class="action" data-feedback-task="'+esc(pin.id)+'">Criar tarefa</button>':pin.status==='resolvido'?'<button type="button" class="action" data-feedback-reopen="'+esc(pin.id)+'">Reabrir</button>':pin.status==='em_analise'?'<button type="button" class="action" data-feedback-resolve="'+esc(pin.id)+'">Confirmar resolução</button>':'')+'</div></form></div>';
   }).join('');
   const addVersion='<form data-feedback-version-form="'+esc(session.id)+'" class="vw-form"><div class="full"><b>Adicionar versão</b></div><div><label>Ficheiro</label><input type="file" name="file" accept="image/*,video/mp4,video/webm,video/quicktime,.pdf"></div><div><label>URL alternativa</label><input name="url" type="url" placeholder="https://..."></div><div class="full"><label>Notas</label><input name="notes" maxlength="500" placeholder="O que mudou nesta versão?"></div><div class="full"><button class="action" type="submit">Adicionar versão</button></div></form>';
   return '<article class="vw-card"><div class="vw-actions"><span class="vw-pill">'+esc(session.source_type)+'</span><span class="vw-pill">'+esc(session.status)+'</span></div><h4>'+esc(session.title)+'</h4><p>'+esc(session.description||'')+' · '+esc((B()?.getProjects?.()||[]).find(p=>p.id===session.project_id)?.title||'Projeto')+'</p>'+
@@ -1018,7 +1018,7 @@ function resultMetrics(raw){
 async function renderResultsArchive(){
  ensureWorkspaceStyles();
  const admin=isAdmin(),clients=customerRows(),projects=B()?.getProjects?.()||[];
- const visible=data.resultArchives.filter(a=>(admin||String(a.client_id)===String(clientId()))&&(a.status!=='arquivado'||admin));
+ const visible=data.resultArchives.filter(a=>admin||String(a.client_id)===String(clientId()));
  const years=[...new Set(visible.map(a=>a.delivered_on?String(a.delivered_on).slice(0,4):String(a.created_at||'').slice(0,4)).filter(Boolean))].sort().reverse();
  const channels=[...new Set(visible.map(a=>a.channel).filter(Boolean))].sort();
  const editingResult=data.resultArchives.find(a=>a.id===selectedResultId)||{};
@@ -1181,6 +1181,7 @@ document.addEventListener('click',async e=>{
  if(b.dataset.feedbackPinMode){feedbackPinModeSession=feedbackPinModeSession===b.dataset.feedbackPinMode?'':b.dataset.feedbackPinMode;renderVisualFeedback()}
  if(b.dataset.feedbackPinOpen){$('feedback-pin-'+b.dataset.feedbackPinOpen)?.scrollIntoView({behavior:'smooth',block:'center'})}
  if(b.dataset.feedbackReopen){const {error}=await db().rpc('reopen_vibe_visual_feedback_pin',{p_pin_id:b.dataset.feedbackReopen});if(error)alert(error.message);else await load()}
+ if(b.dataset.feedbackResolve){const {error}=await db().rpc('resolve_vibe_visual_feedback_pin',{p_pin_id:b.dataset.feedbackResolve});if(error)alert(error.message);else await load()}
  if(b.dataset.feedbackTask)makeFeedbackTask(b.dataset.feedbackTask);
  if(b.hasAttribute('data-feedback-notifications-read')){const ids=data.feedbackNotifications.filter(n=>!n.read_at).map(n=>n.id);if(ids.length){const {error}=await db().from('vibe_visual_feedback_notifications').update({read_at:new Date().toISOString()}).in('id',ids).eq('user_id',me().id);if(error)alert(error.message);else await load()}}
 
