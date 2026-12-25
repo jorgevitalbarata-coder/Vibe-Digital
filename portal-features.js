@@ -747,7 +747,7 @@ function renderLaunchChecklists(){
   const items=data.launchItems.filter(i=>i.checklist_id===c.id&&!i.is_archived).sort((a,b)=>a.position-b.position);
   const approved=items.filter(i=>i.status==='Aprovado').length,pc=items.length?Math.round(approved/items.length*100):0;
   const critical=items.filter(i=>i.is_critical&&i.status!=='Aprovado');
-  const itemHtml=items.map(i=>'<div class="vibe-launch-item"><div><b>'+esc(i.title)+(i.is_critical?' · <span style="color:#b45309">Crítico</span>':'')+'</b><small>'+esc(i.category)+' · '+esc(i.responsible_name||'Sem responsável')+(i.notes?' · '+esc(i.notes):'')+'</small></div>'+(admin?'<select data-launch-status="'+esc(i.id)+'"><option '+(i.status==='Pendente'?'selected':'')+'>Pendente</option><option '+(i.status==='Em revisão'?'selected':'')+'>Em revisão</option><option '+(i.status==='Aprovado'?'selected':'')+'>Aprovado</option><option '+(i.status==='Bloqueado'?'selected':'')+'>Bloqueado</option></select>':(i.client_can_approve&&i.status!=='Aprovado'?'<button type="button" class="action" data-launch-client-approve="'+esc(i.id)+'">Aprovar</button>':'<span class="tag blue">'+esc(i.status)+'</span>'))+'</div>').join('');
+  const itemHtml=items.map(i=>'<div class="vibe-launch-item"><div><b>'+esc(i.title)+(i.is_critical?' · <span style="color:#b45309">Crítico</span>':'')+'</b><small>'+esc(i.category)+' · '+esc(i.responsible_name||'Sem responsável')+(i.notes?' · '+esc(i.notes):'')+'</small></div>'+(admin?'<div class="vibe-extra-actions"><select data-launch-status="'+esc(i.id)+'"><option '+(i.status==='Pendente'?'selected':'')+'>Pendente</option><option '+(i.status==='Em revisão'?'selected':'')+'>Em revisão</option><option '+(i.status==='Aprovado'?'selected':'')+'>Aprovado</option><option '+(i.status==='Bloqueado'?'selected':'')+'>Bloqueado</option></select><button type="button" class="action" data-launch-archive="'+esc(i.id)+'">Arquivar</button></div>':(i.client_can_approve&&i.status!=='Aprovado'?'<button type="button" class="action" data-launch-client-approve="'+esc(i.id)+'">Aprovar</button>':'<span class="tag blue">'+esc(i.status)+'</span>'))+'</div>').join('');
   const activity=data.launchActivity.filter(a=>a.checklist_id===c.id).slice(0,8).map(a=>'<div class="vibe-extra-row"><div class="vibe-extra-main"><small>'+date(a.created_at)+' · '+esc(a.action.replaceAll('_',' '))+(a.comment?' · '+esc(a.comment):'')+'</small></div></div>').join('');
   const block=critical.length?'<div class="vibe-launch-alert"><b>Lançamento bloqueado.</b> '+critical.length+' verificação(ões) crítica(s) por concluir: '+critical.map(i=>esc(i.title)).join(', ')+'.</div>':'<div class="vibe-launch-ok">Todos os requisitos críticos estão aprovados.</div>';
   const approval=admin?'<div class="vibe-extra-actions"><button type="button" class="action" data-launch-authorize="'+esc(c.id)+'" '+(critical.length||c.client_approval_status!=='Aprovado'?'disabled':'')+'>Autorizar lançamento</button><span class="vibe-extra-note">Aprovação do cliente: '+esc(c.client_approval_status)+'</span></div>':
@@ -776,7 +776,23 @@ async function updateLaunchItem(id,status){
  const payload={status,completed_at:status==='Aprovado'?new Date().toISOString():null,approved_by:status==='Aprovado'?me().id:null,approved_at:status==='Aprovado'?new Date().toISOString():null,updated_at:new Date().toISOString()};
  const {error}=await db().from('project_launch_checklist_items').update(payload).eq('id',id);
  if(error){alert(error.message);return}
+ const checklist=data.launchChecklists.find(c=>c.id===item.checklist_id);
+ if(checklist?.client_approval_status==='Aprovado'&&status!=='Aprovado'){
+  await db().from('project_launch_checklists').update({client_approval_status:'Pendente',client_approved_by:null,client_approved_at:null,approved_version:null,status:'Em preparação',updated_at:new Date().toISOString()}).eq('id',item.checklist_id);
+  await db().from('project_launch_checklist_activity').insert({checklist_id:item.checklist_id,action:'client_approval_invalidated',comment:'Uma verificação foi alterada após a aprovação.',actor_id:me().id});
+ }else if(checklist?.client_approval_status==='Aprovado'){
+  const remaining=data.launchItems.filter(x=>x.checklist_id===item.checklist_id&&!x.is_archived&&x.id!==id&&x.is_critical&&x.status!=='Aprovado');
+  if(!remaining.length)await db().from('project_launch_checklists').update({status:'Pronto para lançamento',updated_at:new Date().toISOString()}).eq('id',item.checklist_id);
+ }
  await db().from('project_launch_checklist_activity').insert({checklist_id:item.checklist_id,item_id:id,action:'item_status_changed',previous_values:{status:item.status},new_values:{status},actor_id:me().id});
+ await load();
+}
+async function archiveLaunchItem(id){
+ if(!isAdmin()||!confirm('Arquivar esta verificação? O histórico será preservado.'))return;
+ const item=data.launchItems.find(x=>x.id===id);if(!item)return;
+ const {error}=await db().from('project_launch_checklist_items').update({is_archived:true,updated_at:new Date().toISOString()}).eq('id',id);
+ if(error){alert(error.message);return}
+ await db().from('project_launch_checklist_activity').insert({checklist_id:item.checklist_id,item_id:id,action:'item_archived',previous_values:{is_archived:false},new_values:{is_archived:true},actor_id:me().id});
  await load();
 }
 async function addLaunchItem(e){
@@ -874,6 +890,7 @@ document.addEventListener('click',async e=>{
  if(b.dataset.openView){document.querySelectorAll('.section-view').forEach(x=>x.classList.remove('active'));$('view-'+b.dataset.openView)?.classList.add('active');document.querySelectorAll('[data-view]').forEach(x=>x.classList.toggle('active',x.dataset.view===b.dataset.openView))}
  if(b.dataset.taskDelete)deleteTask(b.dataset.taskDelete);
  if(b.dataset.launchClientApprove)clientApproveLaunchItem(b.dataset.launchClientApprove);
+ if(b.dataset.launchArchive)archiveLaunchItem(b.dataset.launchArchive);
  if(b.dataset.launchClientFinal)submitLaunchApproval(b.dataset.launchClientFinal,b.dataset.approved==='true');
  if(b.dataset.launchAuthorize)authorizeLaunch(b.dataset.launchAuthorize);
  if(b.id==='vDecisionNew'){editingDecisionId=null;decisionFormOpen=true;viewingDecisionId=null;renderDecisions();$('vibeDecisionsPanel')?.scrollIntoView({behavior:'smooth',block:'start'})}
