@@ -1047,9 +1047,11 @@ async function renderResultsArchive(){
   '<div class="vw-section"><h4>Versões e entregáveis</h4>'+(versionRows||'<div class="vw-empty">Ainda não existem ficheiros associados.</div>')+'</div>'+upload+
   (admin?'<div class="vw-actions"><button class="action" type="button" data-result-edit="'+esc(a.id)+'">Editar registo</button><button class="action" type="button" data-result-download-archive="'+esc(a.id)+'">'+(a.allow_download?'Bloquear downloads do cliente':'Permitir downloads do cliente')+'</button><button class="action" type="button" data-result-archive="'+esc(a.id)+'">'+(a.status==='arquivado'?'Restaurar':'Arquivar')+'</button></div>':'')+'</article>';
  }))).join('')||'<div class="vw-empty">Não existem resultados que correspondam à pesquisa.</div>';
- const body=createForm+toolbar+'<div class="vw-grid">'+cards+'</div>';
+ const rows=filtered.map(a=>{const c=clients.find(x=>x.id===a.client_id),p=projects.find(x=>x.id===a.project_id),v=data.resultVersions.find(x=>x.archive_id===a.id&&x.is_approved);return '<tr><td>'+esc(a.title)+'</td><td>'+esc(c?.full_name||'Cliente')+'</td><td>'+esc(p?.title||'—')+'</td><td>'+date(a.delivered_on)+'</td><td>'+esc(a.channel||'—')+'</td><td>'+esc(v?'V'+v.version_number:'Por aprovar')+'</td><td>'+(admin?'<button class="action" type="button" data-result-edit="'+esc(a.id)+'">Editar</button> ':'')+(v&&(admin||(a.allow_download&&v.allow_download))?'<button class="action" type="button" data-result-open="'+esc(v.id)+'">Abrir</button>':'—')+'</td></tr>'}).join('');
+ const listHtml='<div class="table-wrap"><table><thead><tr><th>Trabalho</th><th>Cliente</th><th>Projeto</th><th>Entrega</th><th>Canal</th><th>Versão</th><th>Ações</th></tr></thead><tbody>'+rows+'</tbody></table></div>';
+ const body=createForm+toolbar+'<div class="vw-toolbar"><button class="action" type="button" data-result-view="cards">Cartões</button><button class="action" type="button" data-result-view="list">Lista</button></div><div id="vResultItems" class="'+(resultViewMode==='cards'?'vw-grid':'')+'">'+(resultViewMode==='cards'?cards:listHtml)+'</div>';
  panel('view-projects','vibeResultsArchivePanel','Arquivo de resultados','ENTREGÁVEIS FINAIS, VERSÕES APROVADAS E PORTFÓLIO',body,true);
- $('vResultSearch')?.addEventListener('input',e=>{resultSearch=e.target.value;const term=resultSearch.toLowerCase();$('vibeResultsArchivePanel')?.querySelectorAll('.vw-card').forEach(card=>card.hidden=!card.textContent.toLowerCase().includes(term))});
+ $('vResultSearch')?.addEventListener('input',e=>{resultSearch=e.target.value;const term=resultSearch.toLowerCase();$('vibeResultsArchivePanel')?.querySelectorAll('.vw-card,tbody tr').forEach(card=>card.hidden=!card.textContent.toLowerCase().includes(term))});
  $('vResultYear')?.addEventListener('change',e=>{resultYear=e.target.value;renderResultsArchive()});
  $('vResultChannel')?.addEventListener('change',e=>{resultChannel=e.target.value;renderResultsArchive()});
  $('vResultClientFilter')?.addEventListener('change',e=>{selectedResultClient=e.target.value;renderResultsArchive()});
@@ -1190,6 +1192,7 @@ document.addEventListener('click',async e=>{
  if(b.dataset.feedbackTask)makeFeedbackTask(b.dataset.feedbackTask);
  if(b.hasAttribute('data-feedback-notifications-read')){const ids=data.feedbackNotifications.filter(n=>!n.read_at).map(n=>n.id);if(ids.length){const {error}=await db().from('vibe_visual_feedback_notifications').update({read_at:new Date().toISOString()}).in('id',ids).eq('user_id',me().id);if(error)alert(error.message);else await load()}}
 
+ if(b.dataset.resultView){resultViewMode=b.dataset.resultView;renderResultsArchive()}
  if(b.dataset.resultApprove)approveResultVersion(b.dataset.resultApprove);
  if(b.dataset.resultEdit){selectedResultId=b.dataset.resultEdit;renderResultsArchive();$('vResultTitle')?.focus();$('vibeResultsArchivePanel')?.scrollIntoView({behavior:'smooth',block:'start'})}
  if(b.id==='vResultCancelEdit'){selectedResultId='';renderResultsArchive()}
