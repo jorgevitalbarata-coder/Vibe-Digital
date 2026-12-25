@@ -32,7 +32,7 @@ function panel(parent,id,title,sub,body,prepend){
 }
 function say(id,t){if($(id))$(id).textContent=t}
 function featureError(...tables){
- const labels={internal_tasks:'tarefas internas',onboarding_steps:'onboarding',activity_logs:'histórico de atividade',content_templates:'modelos de conteúdo',business_goals:'objetivos e métricas',automation_rules:'automações',client_notifications:'notificações'};
+ const labels={client_brand_profiles:'portal de marca',internal_tasks:'tarefas internas',onboarding_steps:'onboarding',activity_logs:'histórico de atividade',content_templates:'modelos de conteúdo',business_goals:'objetivos e métricas',automation_rules:'automações',client_notifications:'notificações'};
  const issues=tables.filter(table=>data.errors[table]).map(table=>labels[table]+' — '+data.errors[table]);
  return issues.length?'<div class="vibe-extra-error">Não foi possível carregar '+esc(issues.join(' · '))+'. Os restantes dados continuam disponíveis.</div>':'';
 }
@@ -479,7 +479,7 @@ function startVibeFeatures(){
  if(!started){
   started=true;
   let channel=db().channel('vibe-extra-'+me().id);
-  ['onboarding_steps','content_templates','referral_codes','referral_leads','help_articles'].forEach(table=>{channel=channel.on('postgres_changes',{event:'*',schema:'public',table},()=>load())});
+  ['onboarding_steps','content_templates','referral_codes','referral_leads','help_articles','client_brand_profiles'].forEach(table=>{channel=channel.on('postgres_changes',{event:'*',schema:'public',table},()=>load())});
   if(isAdmin())['internal_tasks','business_goals','automation_rules','activity_logs'].forEach(table=>{channel=channel.on('postgres_changes',{event:'*',schema:'public',table},()=>load())});
   else {channel=channel.on('postgres_changes',{event:'*',schema:'public',table:'activity_logs',filter:'client_id=eq.'+(clientId()||'')},()=>load());channel=channel.on('postgres_changes',{event:'*',schema:'public',table:'client_notifications',filter:'client_id=eq.'+(clientId()||'')},()=>load())}
   channel.subscribe();
