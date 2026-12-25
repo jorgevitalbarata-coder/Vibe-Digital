@@ -46,6 +46,7 @@ async function load(){
  if(!db()||!me())return;if(loading){queued=true;return}loading=true;
  try{
   const a=isAdmin();
+  if(a){const alertResult=await db().rpc('generate_vibe_license_alerts');if(alertResult.error)console.warn('Alertas de licenças:',alertResult.error.message)}
   const result=await Promise.all([
    a?query('internal_tasks',q=>q.order('due_date',{ascending:true,nullsFirst:false})):Promise.resolve([]),
    query('onboarding_steps',q=>q.order('sort_order')),
@@ -1041,7 +1042,8 @@ async function renderResultsArchive(){
  }).join('')||'<div class="vw-empty">Não existem resultados que correspondam à pesquisa.</div>';
  const body=createForm+toolbar+'<div class="vw-grid">'+cards+'</div>';
  panel('view-projects','vibeResultsArchivePanel','Arquivo de resultados','ENTREGÁVEIS FINAIS, VERSÕES APROVADAS E PORTFÓLIO',body,true);
- $('vResultSearch')?.addEventListener('input',e=>{resultSearch=e.target.value;renderResultsArchive()});
+ $('vResultSearch')?.addEventListener('input',e=>{resultSearch=e.target.value;const term=resultSearch.toLowerCase();$('vibeResultsArchivePanel')?.querySelectorAll('.vw-card').forEach(card=>card.hidden=!card.textContent.toLowerCase().includes(term))});
+ $('vResultYear')?.addEventListener('change',e=>{resultYear=e.target.value;renderResultsArchive()});
  $('vResultYear')?.addEventListener('change',e=>{resultYear=e.target.value;renderResultsArchive()});
  $('vResultChannel')?.addEventListener('change',e=>{resultChannel=e.target.value;renderResultsArchive()});
  $('vResultClientFilter')?.addEventListener('change',e=>{selectedResultClient=e.target.value;renderResultsArchive()});
