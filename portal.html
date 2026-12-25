@@ -523,6 +523,84 @@ html[data-theme="dark"] .mobile-nav-drawer-head{color:#e3edf8}
 html[data-theme="dark"] .mobile-nav-more-grid .side-link{background:#1b2c43;color:#c5d3e2;border-color:#34465d}
 html[data-theme="dark"] .mobile-nav-more-grid .side-link.active{background:var(--vibe-soft);color:var(--vibe-accent)}
 </style>
+<style id="vibe-mobile-layout-safety">
+/* Segurança de layout móvel para todas as secções: cliente, administração e modais. */
+@media(max-width:900px){
+ html,body{max-width:100%;overflow-x:hidden;overflow-x:clip}
+ body{min-width:0}
+ #authView,#appView,.topbar,.layout,.main,.section-view,.section-view>*,.panel,.panel>*{min-width:0;max-width:100%}
+ .layout{width:100%}
+ .main{width:100%;padding-left:clamp(10px,3vw,18px);padding-right:clamp(10px,3vw,18px)}
+ .section-view{width:100%}
+ .section-view .panel,.section-view .panel>*,.panel-head,.panel-head>*,.welcome,.welcome>*{min-width:0;max-width:100%}
+ .panel-head{flex-wrap:wrap}
+ .stats,.content-grid,.quick,.client-plans-grid,.crm-summary,.file-center-stats,.file-center-grid,.file-center-toolbar,.file-center-toolbar-top,.crm-form-grid,.vibe-extra-grid,.vibe-goal-summary{min-width:0}
+ .stats>*,.content-grid>*,.quick>*,.client-plans-grid>*,.crm-summary>*,.file-center-stats>*,.file-center-grid>*,.crm-form-grid>*,.vibe-extra-grid>*,.vibe-goal-summary>*{min-width:0;max-width:100%}
+ .toolbar,.plan-admin-actions,.notification-actions,.project-actions,.file-tools,.modal-actions,.crm-entry-actions{min-width:0;max-width:100%;flex-wrap:wrap}
+ .toolbar>*,.file-tools>*,.modal-actions>*,.crm-entry-actions>*,.plan-admin-actions>*,.notification-actions>*{min-width:0;max-width:100%}
+ input,select,textarea,button{max-width:100%}
+ .field,.field>*{min-width:0;max-width:100%}
+ .field input,.field select,.field textarea,.toolbar input,.toolbar select,.crm-toolbar input,.crm-toolbar select{box-sizing:border-box;width:100%;min-width:0;max-width:100%}
+ .item,.notification-item,.activity-entry,.crm-entry,.plan-client-card,.portfolio-admin-card{min-width:0;max-width:100%;flex-wrap:wrap}
+ .item>*,.notification-item>*,.activity-entry>*,.crm-entry>*,.plan-client-card>*,.portfolio-admin-card>*{min-width:0;max-width:100%}
+ .item b,.item small,.notification-copy,.notification-copy b,.notification-copy small,.crm-entry-copy,.file-card-name,.file-client-copy{overflow-wrap:anywhere}
+ .tag{max-width:100%;white-space:normal;overflow-wrap:anywhere}
+ .action,.primary,.secondary,.logout{max-width:100%;white-space:normal;overflow-wrap:anywhere}
+ .table-wrap{width:100%;max-width:100%;overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}
+ .table-wrap table{min-width:590px;width:max-content;max-width:none}
+ .panel img,.panel video,.panel iframe,.panel canvas{height:auto;max-width:100%}
+ .panel pre,.panel code,.panel p,.panel a{overflow-wrap:anywhere}
+ .modal-back{width:100%;max-width:100%;overflow-x:hidden}
+ .modal{box-sizing:border-box;width:min(100%,560px);max-width:100%;min-width:0}
+ .modal form,.modal form>*{min-width:0;max-width:100%}
+ .modal input,.modal select,.modal textarea{box-sizing:border-box;width:100%;min-width:0;max-width:100%}
+ .crm-client-modal,.vibe-email-options-card{box-sizing:border-box;width:min(100%,560px);max-width:100%;min-width:0}
+ .chat-layout,.chat-main,.chat-client-list,.chat-thread,.chat-send-form{min-width:0;max-width:100%}
+ .chat-message{max-width:min(92%,100%);overflow-wrap:anywhere}
+ .chat-send-form textarea{box-sizing:border-box;width:100%;min-width:0;max-width:100%}
+ .file-center-upload,.file-center-toolbar-top,.file-center-toolbar,.file-center-breadcrumb,.file-client-picker,.file-client-picker-list{min-width:0;max-width:100%}
+ .file-center-toolbar-top .file-tools>*{min-width:0;max-width:100%}
+ .file-folder,.file-card,.file-client-choice{min-width:0;max-width:100%}
+ .file-card-name,.file-folder-name{overflow-wrap:anywhere;word-break:break-word}
+ .file-client-select{box-sizing:border-box;width:100%;min-width:0;max-width:100%}
+ .mobile-nav-drawer{max-width:calc(100vw - 16px)}
+}
+@media(max-width:600px){
+ .topbar{width:100%;max-width:100%;min-width:0}
+ .userbox{min-width:0;max-width:100%;flex-wrap:wrap}
+ .global-client-search{box-sizing:border-box;min-width:0;max-width:100%}
+ .welcome h1{max-width:100%;overflow-wrap:anywhere}
+ .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .stat-top{min-width:0;flex-wrap:wrap}
+ .stat strong{overflow-wrap:anywhere}
+ .toolbar{display:grid;grid-template-columns:minmax(0,1fr)}
+ .toolbar>*{width:100%}
+ .panel-head>div{min-width:0}
+ .panel-head small{white-space:normal;overflow-wrap:anywhere}
+ .notification-actions,.plan-admin-actions,.project-actions{display:flex;flex-wrap:wrap}
+ .notification-actions>*,.plan-admin-actions>*,.project-actions>*{flex:1 1 120px}
+ .file-center-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .file-card-actions{grid-template-columns:minmax(0,1fr)}
+ .file-card-actions>*{min-width:0}
+ .chat-client-list{grid-template-columns:minmax(0,1fr)}
+ .chat-send-form{display:flex;flex-direction:column;align-items:stretch}
+ .chat-send-form>*{width:100%;max-width:100%}
+ .modal-actions{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .modal-actions>*{min-width:0}
+}
+@media(max-width:420px){
+ .main{padding-left:10px;padding-right:10px}
+ .stats,.crm-summary,.file-center-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .stat{padding:10px;min-width:0}
+ .stat-top{font-size:9px}
+ .stat strong{font-size:21px}
+ .file-center-grid{grid-template-columns:minmax(0,1fr)}
+ .file-card-actions{grid-template-columns:minmax(0,1fr)}
+ .modal-actions{grid-template-columns:minmax(0,1fr)}
+ .mobile-nav-more-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .welcome h1{font-size:clamp(22px,7vw,28px)}
+}
+</style>
 </head>
 <body>
 <section class="auth" id="authView"><div class="auth-brand"><a class="brand" href="index.html"><img src="assets/vibe-mark.png" alt=""><span>vibe<span>digital</span>.</span></a><div class="brand-copy"><small>VIBE DIGITAL / ESPAÇO DE TRABALHO</small><h1>As boas ideias<br>também precisam<br>de <span style="color:#55d4f5">um lugar.</span></h1><p>Um espaço simples para acompanhar projetos, organizar conteúdos e manter tudo em sintonia.</p></div><div class="brand-foot">© Vibe Digital · Espaço de Trabalho</div></div><div class="auth-side"><div class="auth-card"><div class="eyebrow">Área reservada</div><h2 id="authTitle">Bem-vindo.</h2><p class="sub">Entra na tua conta para acompanhares o teu trabalho com a Vibe Digital.</p><div class="tabs"><button class="active" id="loginTab">Iniciar sessão</button><button id="signupTab">Criar conta</button></div><form id="authForm"><div class="field hidden" id="nameField"><label for="fullName">Nome</label><input id="fullName" autocomplete="name" placeholder="O teu nome"></div><div class="field"><label for="authEmail"><i data-lucide="mail"></i> Email</label><input id="authEmail" type="email" autocomplete="email" required placeholder="nome@email.com"></div><div class="field"><label for="authPassword"><i data-lucide="lock-keyhole"></i> Palavra-passe</label><div class="password-wrap"><input id="authPassword" type="password" autocomplete="current-password" minlength="8" required placeholder="Mínimo de 8 caracteres"><button class="toggle-password" type="button" id="togglePassword" aria-label="Mostrar palavra-passe" aria-pressed="false" title="Mostrar palavra-passe"><i data-lucide="eye"></i></button></div></div><button class="primary" id="authSubmit">Entrar na minha área <i data-lucide="arrow-up-right"></i></button></form><div class="auth-divider"><span>ou</span></div><button class="google-btn" id="googleSignIn" type="button"><span class="google-g">G</span>Continuar com Google</button><div class="auth-links" id="forgotLinkWrap"><button class="text-link" type="button" id="forgotPassword">Esqueceu a palavra-passe?</button></div><form id="resetPasswordForm" class="hidden"><div class="field"><label for="newPassword">Nova palavra-passe</label><input id="newPassword" type="password" minlength="8" required autocomplete="new-password" placeholder="Mínimo de 8 caracteres"></div><div class="field"><label for="confirmNewPassword">Confirmar palavra-passe</label><input id="confirmNewPassword" type="password" minlength="8" required autocomplete="new-password" placeholder="Repete a nova palavra-passe"></div><button class="primary" type="submit">Guardar nova palavra-passe</button><button class="text-link" type="button" id="backToLogin">Voltar ao início de sessão</button></form><div class="status" id="authStatus" aria-live="polite"></div><p class="hint">O acesso é pessoal. Os clientes só podem consultar os seus próprios projetos e conteúdos.</p><p class="hint"><a href="privacidade.html" target="_blank" rel="noopener">Privacidade e Cookies</a> · <a href="termos.html" target="_blank" rel="noopener">Termos e Condições</a></p></div></div></section>
