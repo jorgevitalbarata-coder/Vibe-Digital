@@ -93,10 +93,20 @@ self.addEventListener("push", event => {
 
 self.addEventListener("notificationclick", event => {
   event.notification.close();
-  const targetUrl = new URL(
-    event.notification.data?.url || "/portal.html?view=notifications",
-    self.location.origin
-  ).href;
+  const defaultTarget = new URL("/portal.html?view=notifications", self.location.origin);
+  let requestedTarget;
+  try {
+    requestedTarget = new URL(
+      event.notification.data?.url || defaultTarget.href,
+      self.location.origin
+    );
+  } catch {
+    requestedTarget = defaultTarget;
+  }
+  // Uma notificação só pode navegar dentro da própria Vibe Digital.
+  const targetUrl = requestedTarget.origin === self.location.origin
+    ? requestedTarget.href
+    : defaultTarget.href;
   event.waitUntil((async () => {
     const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
     for (const client of windows) {
