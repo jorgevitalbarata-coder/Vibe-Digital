@@ -601,6 +601,151 @@ html[data-theme="dark"] .mobile-nav-more-grid .side-link.active{background:var(-
  .welcome h1{font-size:clamp(22px,7vw,28px)}
 }
 </style>
+<style id="vibe-mobile-polish">
+/* Mobile: palavras inteiras, cartões bem espaçados e navegação sem sobreposições. */
+@media(max-width:900px){
+ *,*::before,*::after{box-sizing:border-box;overflow-wrap:normal;word-break:normal;hyphens:manual}
+ html,body{width:100%;max-width:100%;overflow-x:clip}
+ img,video,iframe,canvas,svg{max-width:100%}
+ #authView,#appView,.topbar,.layout,.main,.section-view,.section-view>*,.panel,.panel>*{min-width:0;max-width:100%}
+ .layout{display:block;width:100%}
+ .main{width:100%;max-width:none;margin:0;padding:22px 16px calc(136px + env(safe-area-inset-bottom))}
+ .section-view{width:100%}
+ .section-view .panel,.section-view .panel>*,.panel-head,.panel-head>*,.welcome,.welcome>*{min-width:0;max-width:100%}
+ .panel{padding:18px;border-radius:17px;margin-bottom:14px;box-shadow:0 5px 18px rgba(9,36,72,.045)}
+ .panel-head{display:flex;align-items:flex-start;flex-wrap:wrap;gap:8px 12px}
+ .panel-head h3{line-height:1.3}
+ .panel-head small{white-space:normal;line-height:1.35;letter-spacing:1px}
+ .stats,.content-grid,.quick,.client-plans-grid,.crm-summary,.file-center-stats,.file-center-grid,.file-center-toolbar,.file-center-toolbar-top,.crm-form-grid,.vibe-extra-grid,.vibe-goal-summary{min-width:0}
+ .stats>*,.content-grid>*,.quick>*,.client-plans-grid>*,.crm-summary>*,.file-center-stats>*,.file-center-grid>*,.crm-form-grid>*,.vibe-extra-grid>*,.vibe-goal-summary>*{min-width:0;max-width:100%}
+ .toolbar,.plan-admin-actions,.notification-actions,.project-actions,.file-tools,.modal-actions,.crm-entry-actions{min-width:0;max-width:100%;flex-wrap:wrap}
+ .toolbar>*,.file-tools>*,.modal-actions>*,.crm-entry-actions>*,.plan-admin-actions>*,.notification-actions>*{min-width:0;max-width:100%}
+ input,select,textarea,button{max-width:100%;font-family:inherit}
+ .field,.field>*{min-width:0;max-width:100%}
+ .field input,.field select,.field textarea,.toolbar input,.toolbar select,.crm-toolbar input,.crm-toolbar select{box-sizing:border-box;width:100%;min-width:0;max-width:100%;min-height:44px}
+ .field textarea{min-height:110px}
+ .item,.notification-item,.activity-entry,.crm-entry,.plan-client-card,.portfolio-admin-card{min-width:0;max-width:100%;flex-wrap:wrap}
+ .item>*,.notification-item>*,.activity-entry>*,.crm-entry>*,.plan-client-card>*,.portfolio-admin-card>*{min-width:0;max-width:100%}
+ .item b,.item small,.notification-copy,.notification-copy b,.notification-copy small,.crm-entry-copy,.file-client-copy{overflow-wrap:normal;word-break:normal}
+ .tag{max-width:100%;white-space:normal;line-height:1.35}
+ .action,.primary,.secondary,.logout{max-width:100%;white-space:normal;line-height:1.3}
+ .table-wrap{display:block;width:100%;max-width:100%;overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;border-radius:10px}
+ .table-wrap table{min-width:590px;width:max-content;max-width:none}
+ .panel img,.panel video,.panel iframe,.panel canvas{height:auto;max-width:100%}
+ .panel pre,.panel code{max-width:100%;overflow-x:auto}
+ .panel p,.panel a{overflow-wrap:normal;word-break:normal}
+ .modal-back{box-sizing:border-box;width:100%;max-width:100%;padding:12px;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain}
+ .modal{box-sizing:border-box;width:min(100%,560px);max-width:100%;min-width:0;max-height:calc(100dvh - 24px);margin:0 auto;overflow-x:hidden;overflow-y:auto}
+ .modal form,.modal form>*{min-width:0;max-width:100%}
+ .modal input,.modal select,.modal textarea{box-sizing:border-box;width:100%;min-width:0;max-width:100%}
+ .crm-client-modal,.vibe-email-options-card{box-sizing:border-box;width:min(100%,560px);max-width:100%;min-width:0;max-height:calc(100dvh - 24px);overflow-y:auto}
+ .chat-layout,.chat-main,.chat-client-list,.chat-thread,.chat-send-form{min-width:0;max-width:100%}
+ .chat-message{max-width:min(92%,100%);overflow-wrap:normal;word-break:normal}
+ .chat-send-form textarea{box-sizing:border-box;width:100%;min-width:0;max-width:100%}
+ .file-center-upload,.file-center-toolbar-top,.file-center-toolbar,.file-center-breadcrumb,.file-client-picker,.file-client-picker-list{min-width:0;max-width:100%}
+ .file-center-toolbar-top .file-tools>*{min-width:0;max-width:100%}
+ .file-folder,.file-card,.file-client-choice{min-width:0;max-width:100%}
+ .file-card-name,.file-folder-name{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;white-space:normal;overflow-wrap:normal;word-break:normal;line-height:1.4}
+ .file-client-select{box-sizing:border-box;width:100%;min-width:0;max-width:100%}
+ .mobile-nav-drawer{box-sizing:border-box;max-width:calc(100vw - 16px)}
+ .vibe-install-app{position:static!important;z-index:auto!important;display:inline-flex;align-items:center;justify-content:center;max-width:100%;min-height:42px;margin:8px 0 14px;padding:11px 16px;border:0;border-radius:999px;background:linear-gradient(100deg,#087bf0,#00a9ed);color:#fff;font:700 12px/1.3 system-ui,sans-serif;white-space:normal;box-shadow:0 5px 16px rgba(7,29,58,.15)}
+}
+@media(max-width:600px){
+ .topbar{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto;gap:8px;width:100%;max-width:100%;min-width:0;height:auto;min-height:0;padding:10px 12px;position:sticky;top:0;z-index:20}
+ .topbar>.brand{display:flex!important;grid-column:1;grid-row:1;min-width:0;gap:7px;font-size:16px;white-space:nowrap}
+ .topbar>.brand img{width:32px;height:32px}
+ .userbox{grid-column:2;grid-row:1;display:flex;justify-content:flex-end;align-items:center;gap:7px;min-width:0;max-width:100%;flex-wrap:wrap;margin:0}
+ .userbox .notification-bell,.userbox .preview-exit{min-width:38px;min-height:38px;padding:8px}
+ .global-client-search{grid-column:1/-1;grid-row:2;display:flex;width:100%;max-width:100%;min-width:0;margin:0;padding:9px 11px}
+ .global-client-search input{font-size:12px;min-width:0}
+ .global-client-search input::placeholder{color:inherit}
+ .user-meta{display:none}
+ .logout{font-size:0;padding:9px}
+ .logout:after{content:"Sair";font-size:11px}
+ .main{padding:18px 13px calc(140px + env(safe-area-inset-bottom))}
+ .welcome{display:flex;align-items:flex-start;flex-direction:column;gap:8px;margin-bottom:18px}
+ .welcome h1{max-width:100%;font-size:clamp(23px,6.6vw,29px);line-height:1.15;letter-spacing:-.7px}
+ .welcome p{font-size:12px;line-height:1.55}
+ .date-pill{display:inline-flex;margin-top:4px}
+ .stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:14px}
+ .stat{padding:13px;min-width:0;border-radius:14px}
+ .stat-top{min-width:0;align-items:center;gap:7px;font-size:10px;line-height:1.3}
+ .stat strong{font-size:23px;margin-top:9px;overflow-wrap:normal}
+ .content-grid{grid-template-columns:minmax(0,1fr);gap:0}
+ .quick{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+ .quick button{min-width:0;min-height:78px;padding:12px;font-size:11px;line-height:1.35;white-space:normal}
+ .toolbar{display:grid;grid-template-columns:minmax(0,1fr);gap:9px}
+ .toolbar>*{width:100%}
+ .panel-head>div{min-width:0}
+ .notification-item{align-items:flex-start;flex-direction:column;gap:10px}
+ .notification-actions{display:flex;width:100%;flex-wrap:wrap}
+ .notification-actions>*{flex:1 1 120px}
+ .plan-admin-actions,.project-actions{display:flex;flex-wrap:wrap}
+ .plan-admin-actions>*,.project-actions>*{flex:1 1 120px;white-space:normal}
+ .crm-entry{flex-direction:column;gap:10px}
+ .crm-entry-actions{width:100%;display:flex;flex-wrap:wrap}
+ .crm-entry-actions select{flex:1 1 150px;max-width:100%}
+ .file-center-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ .file-card{padding:12px}
+ .file-card-actions{display:grid;grid-template-columns:minmax(0,1fr)}
+ .file-card-actions>*{width:100%;min-width:0}
+ .file-center-toolbar-top .file-tools{display:grid;grid-template-columns:minmax(0,1fr);gap:9px}
+ .file-center-toolbar-top .file-tools>*{width:100%;min-width:0}
+ .file-center-breadcrumb{flex-wrap:wrap;line-height:1.5}
+ .chat-layout{grid-template-columns:minmax(0,1fr);gap:10px;min-height:0}
+ .chat-client-list{grid-template-columns:minmax(0,1fr);max-height:190px;overflow:auto}
+ .chat-thread{height:min(48dvh,420px);min-height:230px;padding:12px 2px}
+ .chat-send-form{display:flex;flex-direction:column;align-items:stretch;gap:8px}
+ .chat-send-form>*{width:100%;max-width:100%}
+ .client-plans-grid{grid-template-columns:minmax(0,1fr)}
+ .client-plan-card{padding:17px}
+ .modal-back{display:flex;align-items:flex-start;justify-content:center;padding:12px}
+ .modal{width:100%;max-height:calc(100dvh - 24px);padding:17px;border-radius:18px}
+ .modal-actions{display:flex;flex-wrap:wrap;gap:8px}
+ .modal-actions>*{flex:1 1 120px;min-width:0;min-height:44px}
+ .crm-client-modal{padding:16px;max-height:calc(100dvh - 24px)}
+ .mobile-nav-backdrop{inset:0 0 calc(76px + env(safe-area-inset-bottom));}
+ .mobile-nav-drawer{top:max(10px,env(safe-area-inset-top));bottom:calc(88px + env(safe-area-inset-bottom));left:10px;right:10px;padding:15px}
+ .mobile-nav-more-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+ .mobile-nav-more-grid .side-link{min-height:54px;padding:10px}
+ .mobile-nav-more-grid .side-link .nav-label{white-space:normal;overflow-wrap:normal;word-break:normal;line-height:1.3}
+ .mobile-nav-bar{gap:3px}
+ .mobile-nav-item,.mobile-nav-more-trigger{min-height:58px;padding:5px 2px}
+ .mobile-nav-item .nav-label,.mobile-nav-more-trigger .nav-label{font-size:clamp(8px,2.4vw,10px);line-height:1.15;white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:normal;word-break:normal}
+ .mobile-nav{padding:6px 6px calc(6px + env(safe-area-inset-bottom))}
+ .auth{min-height:100dvh;display:grid;grid-template-columns:minmax(0,1fr);align-items:start;padding:22px 14px;background:radial-gradient(circle at 50% 0%,#e8f4ff 0,#f6f9fd 54%,#eef4fb 100%)}
+ .auth-brand{display:none}
+ .auth-side{display:grid;width:100%;min-width:0;padding:0}
+ .auth-card{width:100%;max-width:440px;margin:0 auto;padding:24px 20px;border:1px solid #e6edf5;border-radius:20px;background:#fff;box-shadow:0 12px 34px rgba(9,36,72,.08)}
+ .auth-card h2{font-size:30px}
+ .auth-card .sub{line-height:1.6}
+}
+@media(max-width:480px){
+ .file-center-grid{grid-template-columns:minmax(0,1fr)}
+ .file-card{padding:14px}
+ .file-card-actions{grid-template-columns:minmax(0,1fr)}
+ .crm-summary{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .crm-form-grid{grid-template-columns:minmax(0,1fr)}
+ .portfolio-admin-card{grid-template-columns:72px minmax(0,1fr);gap:10px}
+ .portfolio-admin-card img{width:72px;height:68px}
+ .portfolio-admin-actions{grid-column:1/-1;display:flex;flex-wrap:wrap}
+ .portfolio-admin-actions>*{flex:1 1 110px}
+}
+@media(max-width:370px){
+ .main{padding-left:10px;padding-right:10px}
+ .panel{padding:14px}
+ .stats,.crm-summary,.file-center-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .stat{padding:10px}
+ .stat-top{font-size:9px}
+ .stat strong{font-size:20px}
+ .mobile-nav-bar{gap:2px}
+ .mobile-nav-item,.mobile-nav-more-trigger{min-height:56px}
+ .mobile-nav-item .nav-label,.mobile-nav-more-trigger .nav-label{font-size:8px}
+ .mobile-nav-drawer{left:8px;right:8px;padding:12px}
+ .mobile-nav-more-grid{gap:7px}
+ .welcome h1{font-size:22px}
+}
+</style>
 </head>
 <body>
 <section class="auth" id="authView"><div class="auth-brand"><a class="brand" href="index.html"><img src="assets/vibe-mark.png" alt=""><span>vibe<span>digital</span>.</span></a><div class="brand-copy"><small>VIBE DIGITAL / ESPAÇO DE TRABALHO</small><h1>As boas ideias<br>também precisam<br>de <span style="color:#55d4f5">um lugar.</span></h1><p>Um espaço simples para acompanhar projetos, organizar conteúdos e manter tudo em sintonia.</p></div><div class="brand-foot">© Vibe Digital · Espaço de Trabalho</div></div><div class="auth-side"><div class="auth-card"><div class="eyebrow">Área reservada</div><h2 id="authTitle">Bem-vindo.</h2><p class="sub">Entra na tua conta para acompanhares o teu trabalho com a Vibe Digital.</p><div class="tabs"><button class="active" id="loginTab">Iniciar sessão</button><button id="signupTab">Criar conta</button></div><form id="authForm"><div class="field hidden" id="nameField"><label for="fullName">Nome</label><input id="fullName" autocomplete="name" placeholder="O teu nome"></div><div class="field"><label for="authEmail"><i data-lucide="mail"></i> Email</label><input id="authEmail" type="email" autocomplete="email" required placeholder="nome@email.com"></div><div class="field"><label for="authPassword"><i data-lucide="lock-keyhole"></i> Palavra-passe</label><div class="password-wrap"><input id="authPassword" type="password" autocomplete="current-password" minlength="8" required placeholder="Mínimo de 8 caracteres"><button class="toggle-password" type="button" id="togglePassword" aria-label="Mostrar palavra-passe" aria-pressed="false" title="Mostrar palavra-passe"><i data-lucide="eye"></i></button></div></div><button class="primary" id="authSubmit">Entrar na minha área <i data-lucide="arrow-up-right"></i></button></form><div class="auth-divider"><span>ou</span></div><button class="google-btn" id="googleSignIn" type="button"><span class="google-g">G</span>Continuar com Google</button><div class="auth-links" id="forgotLinkWrap"><button class="text-link" type="button" id="forgotPassword">Esqueceu a palavra-passe?</button></div><form id="resetPasswordForm" class="hidden"><div class="field"><label for="newPassword">Nova palavra-passe</label><input id="newPassword" type="password" minlength="8" required autocomplete="new-password" placeholder="Mínimo de 8 caracteres"></div><div class="field"><label for="confirmNewPassword">Confirmar palavra-passe</label><input id="confirmNewPassword" type="password" minlength="8" required autocomplete="new-password" placeholder="Repete a nova palavra-passe"></div><button class="primary" type="submit">Guardar nova palavra-passe</button><button class="text-link" type="button" id="backToLogin">Voltar ao início de sessão</button></form><div class="status" id="authStatus" aria-live="polite"></div><p class="hint">O acesso é pessoal. Os clientes só podem consultar os seus próprios projetos e conteúdos.</p><p class="hint"><a href="privacidade.html" target="_blank" rel="noopener">Privacidade e Cookies</a> · <a href="termos.html" target="_blank" rel="noopener">Termos e Condições</a></p></div></div></section>
