@@ -147,6 +147,83 @@ footer{padding:32px 0}.footer-inner{font-size:12px}
 
 </style>
 <script src="https://unpkg.com/lucide@latest"></script><script>document.addEventListener("DOMContentLoaded",()=>window.lucide?.createIcons());</script>
+<style id="vibe-mobile-public">
+/* Site público: navegação, leitura e formulários afinados para telemóvel. */
+@media(max-width:850px){
+ .hero-grid{gap:16px}
+ .contact-grid{grid-template-columns:minmax(0,1fr);gap:24px}
+ .contact-copy{max-width:680px}
+ .footer-inner{gap:14px}
+}
+@media(max-width:650px){
+ html{scroll-padding-top:76px}
+ body{overflow-x:hidden}
+ header{height:70px;z-index:50}
+ header .nav{width:calc(100% - 28px);gap:10px}
+ .brand{min-width:0;font-size:18px;gap:7px}
+ .brand img{width:35px;height:35px}
+ .menu-btn{display:grid;place-items:center;flex:0 0 44px;width:44px;height:44px;padding:0;border-radius:12px}
+ .menu-btn svg{width:21px;height:21px}
+ .navlinks{z-index:51;top:69px;left:0;right:0;max-height:calc(100dvh - 70px);overflow-y:auto;overscroll-behavior:contain;padding:14px 18px calc(22px + env(safe-area-inset-bottom));gap:5px}
+ .navlinks a{display:flex;align-items:center;min-height:44px;padding:9px 5px}
+ .navlinks .nav-cta{justify-content:center;margin-top:8px;padding:12px 16px}
+ .wrap{width:calc(100% - 30px)}
+ .hero{padding:48px 0 35px}
+ .hero h1{font-size:clamp(38px,11vw,52px);line-height:1.04;letter-spacing:-2.3px}
+ .hero-copy{font-size:14px;line-height:1.7}
+ .hero-actions{align-items:stretch;gap:10px}
+ .hero-actions .btn,.hero-actions .text-link{min-height:44px}
+ .hero-art{min-height:310px;transform:none;margin:0}
+ .social-window{width:min(100%,390px);padding:15px;transform:none}
+ .post-preview{grid-template-columns:minmax(0,1fr) minmax(0,.9fr);gap:9px}
+ .post-copy h3{font-size:clamp(18px,5vw,23px)}
+ .post-graphic{min-height:145px}
+ .float-card{padding:9px 11px;font-size:9px}
+ .float-one{right:0;top:5px}
+ .float-two{left:0;bottom:5px}
+ .section{padding:58px 0}
+ .section-head{margin-bottom:26px}
+ .section h2{font-size:clamp(29px,8vw,38px);letter-spacing:-1.3px}
+ .section-head p{font-size:13px;line-height:1.65}
+ .services,.steps,.plans,.showcase{grid-template-columns:minmax(0,1fr)}
+ .plans .plan:last-child,.show-card:nth-child(3){grid-column:auto}
+ .plan{padding:22px}
+ .plan.featured{transform:none}
+ .show-card,.show-card:nth-child(3){min-height:205px;padding:22px}
+ .contact{padding-top:58px;padding-bottom:calc(58px + env(safe-area-inset-bottom))}
+ .contact-grid{grid-template-columns:minmax(0,1fr);gap:20px}
+ .contact h2{font-size:clamp(30px,8vw,39px)}
+ .form,.contact-login-gate{width:100%;padding:17px;border-radius:16px}
+ .form{grid-template-columns:minmax(0,1fr);gap:12px}
+ .field.full,.form .btn,.form-status{grid-column:auto}
+ .field input,.field select{min-height:44px}
+ .field textarea{min-height:115px}
+ .form .btn{width:100%;min-height:46px}
+ .footer-inner{align-items:flex-start;flex-direction:column;padding-bottom:env(safe-area-inset-bottom)}
+ .footer-links{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 18px;width:100%}
+ .footer-links a{min-height:30px}
+ .public-feature{margin:18px 12px;padding:16px;border-radius:16px}
+ .public-feature form{grid-template-columns:minmax(0,1fr)}
+ .public-feature .wide{grid-column:auto}
+ .public-feature button{min-height:44px}
+ .public-news-grid,.public-portfolio-grid{grid-template-columns:minmax(0,1fr)}
+ #vibeChatLauncher{min-height:46px;right:14px;bottom:calc(14px + env(safe-area-inset-bottom))}
+ #vibeChatPanel{right:10px;bottom:calc(72px + env(safe-area-inset-bottom));width:calc(100vw - 20px);height:min(520px,calc(100dvh - 100px))}
+}
+@media(max-width:380px){
+ .wrap{width:calc(100% - 24px)}
+ .hero h1{font-size:37px;letter-spacing:-2px}
+ .hero-art{min-height:285px}
+ .post-preview{grid-template-columns:1fr .85fr}
+ .post-copy h3{font-size:18px}
+ .post-graphic{min-height:128px}
+ .float-card{max-width:130px}
+ .footer-links{gap:8px 12px}
+}
+@media(hover:none){
+ .service:hover,.nav-cta:hover,.btn:hover{transform:none}
+}
+</style>
 </head>
 <body>
 <header><div class="wrap nav"><a class="brand" href="#inicio" aria-label="Vibe Digital, início"><img src="assets/vibe-mark.png" alt=""><span>vibe<span class="digital">digital</span>.</span></a><button class="menu-btn" id="menuBtn" aria-label="Abrir menu" aria-expanded="false"><i data-lucide="menu"></i></button><nav class="navlinks" id="navlinks"><a href="#servicos">Serviços</a><a href="#processo">Como funciona</a><a href="#portfolio">Conteúdo</a><a href="#planos">Planos</a><a href="portal.html">Login</a><a href="ajuda.html">Centro de Ajuda</a><a class="nav-cta" href="#contacto">Vamos conversar <i data-lucide="arrow-up-right"></i></a></nav></div></header>
@@ -165,8 +242,9 @@ footer{padding:32px 0}.footer-inner{font-size:12px}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="portal-config.js"></script>
 <script>
 const menuBtn=document.getElementById('menuBtn'),nav=document.getElementById('navlinks');
-menuBtn.addEventListener('click',()=>{const open=nav.classList.toggle('open');menuBtn.setAttribute('aria-expanded',String(open));menuBtn.innerHTML=open?'<i data-lucide="x"></i>':'<i data-lucide="menu"></i>';window.lucide?.createIcons()});
+menuBtn.addEventListener('click',()=>{const open=nav.classList.toggle('open');menuBtn.setAttribute('aria-expanded',String(open));menuBtn.setAttribute('aria-label',open?'Fechar menu':'Abrir menu');menuBtn.innerHTML=open?'<i data-lucide="x"></i>':'<i data-lucide="menu"></i>';window.lucide?.createIcons()});
 nav.querySelectorAll('a').forEach(a=>a.addEventListener('click',()=>{nav.classList.remove('open');menuBtn.setAttribute('aria-expanded','false');menuBtn.innerHTML='<i data-lucide="menu"></i>';window.lucide?.createIcons()}));
+document.addEventListener('keydown',event=>{if(event.key==='Escape'){nav.classList.remove('open');menuBtn.setAttribute('aria-expanded','false');menuBtn.setAttribute('aria-label','Abrir menu');menuBtn.innerHTML='<i data-lucide="menu"></i>';window.lucide?.createIcons()}});
 document.getElementById('year').textContent=new Date().getFullYear();
 const contactClient=window.supabase?.createClient(window.VIBE_SUPABASE_URL,window.VIBE_SUPABASE_ANON_KEY);
 const portfolioClient=window.supabase?.createClient(window.VIBE_SUPABASE_URL,window.VIBE_SUPABASE_ANON_KEY,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
