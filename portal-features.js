@@ -963,7 +963,7 @@ async function renderVisualFeedback(){
    '<p class="vw-muted">'+(feedbackPinModeSession===session.id?'Modo de colocação ativo: clica na zona da imagem ou vídeo para adicionar um comentário.':'Seleciona uma versão e usa “Adicionar pin” para anotar.')+'</p>'+
    addVersion+'<div class="vw-section"><h4>Pins e conversas ('+pins.length+')</h4>'+(pinThreads||'<div class="vw-empty">Ainda não existem anotações nesta versão.</div>')+'</div></article>';
  })).then(x=>x.join(''));
- panel('view-projects','vibeVisualFeedbackPanel','Área de feedback visual','ANOTAÇÕES DIRETAS, VERSÕES E CONVERSAS POR PROJETO',createForm+(visible.length?'<div class="vw-grid">'+sessionCards+'</div>':'<div class="vw-empty">Ainda não existem sessões de feedback neste projeto.</div>'),true);
+ panel('view-projects','vibeVisualFeedbackPanel','Área de feedback visual','ANOTAÇÕES DIRETAS, VERSÕES E CONVERSAS POR PROJETO',createForm+(data.feedbackNotifications.filter(n=>!n.read_at).length?'<div class="vw-card"><b>'+data.feedbackNotifications.filter(n=>!n.read_at).length+' menção(ões) por ler</b> <button class="action" type="button" data-feedback-notifications-read>Marcar como lidas</button></div>':'')+(visible.length?'<div class="vw-grid">'+sessionCards+'</div>':'<div class="vw-empty">Ainda não existem sessões de feedback neste projeto.</div>'),true);
 }
 async function createFeedbackSession(e){
  e.preventDefault();if(preview())return;
@@ -1180,6 +1180,8 @@ document.addEventListener('click',async e=>{
  if(b.dataset.feedbackPinOpen){$('feedback-pin-'+b.dataset.feedbackPinOpen)?.scrollIntoView({behavior:'smooth',block:'center'})}
  if(b.dataset.feedbackReopen){const {error}=await db().rpc('reopen_vibe_visual_feedback_pin',{p_pin_id:b.dataset.feedbackReopen});if(error)alert(error.message);else await load()}
  if(b.dataset.feedbackTask)makeFeedbackTask(b.dataset.feedbackTask);
+ if(b.hasAttribute('data-feedback-notifications-read')){const ids=data.feedbackNotifications.filter(n=>!n.read_at).map(n=>n.id);if(ids.length){const {error}=await db().from('vibe_visual_feedback_notifications').update({read_at:new Date().toISOString()}).in('id',ids).eq('user_id',me().id);if(error)alert(error.message);else await load()}}
+
  if(b.dataset.resultApprove)approveResultVersion(b.dataset.resultApprove);
  if(b.dataset.resultOpen)openResultVersion(b.dataset.resultOpen);
  if(b.dataset.resultDownloadToggle){const v=data.resultVersions.find(x=>x.id===b.dataset.resultDownloadToggle);if(isAdmin()&&v){const {error}=await db().from('vibe_result_versions').update({allow_download:!v.allow_download}).eq('id',v.id);if(error)alert(error.message);else await load()}}
