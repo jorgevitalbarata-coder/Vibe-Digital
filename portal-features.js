@@ -9,7 +9,7 @@ const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const date=v=>v?new Date(String(v).length===10?v+'T12:00:00':v).toLocaleDateString('pt-PT'):'—';
 const defaults=[['perfil','Confirma os teus dados','Revê o nome, o email e os contactos associados à tua conta.',10],['marca','Partilha a identidade da marca','Disponibiliza o logótipo, as cores e algumas referências da marca.',20],['briefing','Define os objetivos','Explica o público, os serviços e os resultados que pretendes alcançar.',30],['materiais','Disponibiliza materiais','Coloca os ficheiros essenciais no Centro de Ficheiros.',40],['arranque','Confirma o plano de trabalho','Revê o âmbito do projeto e os próximos passos com a Vibe Digital.',50]];
 ;
-const data={tasks:[],onboard:[],templates:[],goals:[],rules:[],codes:[],referrals:[],articles:[],notifications:[],history:[],brands:[],references:[],briefings:[],decisions:[],decisionAudit:[],launchChecklists:[],launchItems:[],launchActivity:[],licenses:[],licenseProjects:[],licenseFiles:[],licenseAlerts:[],feedbackSessions:[],feedbackVersions:[],feedbackPins:[],feedbackComments:[],feedbackNotifications:[],feedbackActivity:[],resultArchives:[],resultVersions:[],errors:{}};
+const data={tasks:[],onboard:[],templates:[],goals:[],rules:[],codes:[],referrals:[],articles:[],notifications:[],history:[],brands:[],references:[],briefings:[],decisions:[],decisionAudit:[],launchChecklists:[],launchItems:[],launchActivity:[],licenses:[],licenseProjects:[],licenseFiles:[],licenseAlerts:[],licenseExceptions:[],feedbackSessions:[],feedbackVersions:[],feedbackPins:[],feedbackComments:[],feedbackNotifications:[],feedbackActivity:[],resultArchives:[],resultVersions:[],errors:{}};
 let selectedBrandClient='',editingLicenseId=null,selectedFeedbackSession='',selectedFeedbackVersion='',selectedResultId='',resultSearch='',resultYear='',resultChannel='';
 function addStyles(){
  if($('vibeNewFeaturesCSS'))return;
@@ -70,6 +70,7 @@ async function load(){
    a?query('vibe_asset_license_projects'):Promise.resolve([]),
    a?query('vibe_asset_license_files',q=>q.order('created_at',{ascending:false})):Promise.resolve([]),
    a?query('vibe_asset_license_alerts',q=>q.order('created_at',{ascending:false})):Promise.resolve([]),
+   a?query('vibe_asset_license_exceptions',q=>q.order('created_at',{ascending:false})):Promise.resolve([]),
    query('vibe_visual_feedback_sessions',q=>q.order('updated_at',{ascending:false})),
    query('vibe_visual_feedback_versions',q=>q.order('version_number',{ascending:false})),
    query('vibe_visual_feedback_pins',q=>q.order('created_at')),
@@ -79,7 +80,7 @@ async function load(){
    query('vibe_result_archives',q=>q.order('delivered_on',{ascending:false,nullsFirst:false}).order('created_at',{ascending:false})),
    query('vibe_result_versions',q=>q.order('version_number',{ascending:false})),
   ]);
-  [data.tasks,data.onboard,data.templates,data.goals,data.rules,data.codes,data.referrals,data.articles,data.notifications,data.history,data.brands,data.references,data.briefings,data.launchChecklists,data.launchItems,data.launchActivity,data.decisions,data.decisionAudit,data.licenses,data.licenseProjects,data.licenseFiles,data.licenseAlerts,data.feedbackSessions,data.feedbackVersions,data.feedbackPins,data.feedbackComments,data.feedbackNotifications,data.feedbackActivity,data.resultArchives,data.resultVersions]=result;
+  [data.tasks,data.onboard,data.templates,data.goals,data.rules,data.codes,data.referrals,data.articles,data.notifications,data.history,data.brands,data.references,data.briefings,data.launchChecklists,data.launchItems,data.launchActivity,data.decisions,data.decisionAudit,data.licenses,data.licenseProjects,data.licenseFiles,data.licenseAlerts,data.licenseExceptions,data.feedbackSessions,data.feedbackVersions,data.feedbackPins,data.feedbackComments,data.feedbackNotifications,data.feedbackActivity,data.resultArchives,data.resultVersions]=result;
   if(!a)data.notifications=data.notifications.filter(n=>n.client_id===clientId());
   if(a){
    const have=new Set(data.onboard.map(x=>x.client_id+'|'+x.step_key)),missing=[];
@@ -902,9 +903,12 @@ function renderLicenseCompliance(){
  if(!projectId){box.className='vw-empty';box.textContent='Seleciona um projeto para verificar as licenças associadas.';return}
  const items=data.licenseProjects.filter(x=>x.project_id===projectId).map(x=>data.licenses.find(l=>l.id===x.license_id)).filter(Boolean);
  if(!items.length){box.className='vw-empty';box.textContent='Por verificar — não existem recursos/licenças associados a este projeto.';return}
- const states=items.map(x=>({item:x,state:licenseState(x)})),bad=states.filter(x=>x.state.kind==='bad'),warn=states.filter(x=>x.state.kind==='warn'),status=bad.length?'Não conforme':warn.length?'Atenção':'Conforme';
- box.className='vw-card';box.innerHTML='<span class="vw-pill '+(bad.length?'vw-status-bad':warn.length?'vw-status-warn':'vw-status-ok')+'">'+status+'</span><p>'+items.length+' recurso(s) associado(s). '+(bad.length?'A publicação não deve avançar enquanto existirem recursos não conformes.':warn.length?'Revê os recursos com informação incompleta ou renovação próxima.':'Todos os recursos associados cumprem os dados registados.')+'</p>'+states.map(x=>'<div class="vw-file"><span>'+esc(x.item.name)+'</span><span class="vw-pill vw-status-'+x.state.kind+'">'+x.state.label+'</span></div>').join('');
+ const states=items.map(x=>({item:x,state:licenseState(x)})),bad=states.filter(x=>x.state.kind==='bad'),warn=states.filter(x=>x.state.kind==='warn'),exception=data.licenseExceptions.find(x=>x.project_id===projectId&&!x.revoked_at),status=bad.length?'Não conforme':warn.length?'Atenção':'Conforme';
+ box.className='vw-card';box.innerHTML='<span class="vw-pill '+(bad.length?'vw-status-bad':warn.length?'vw-status-warn':'vw-status-ok')+'">'+status+'</span><p>'+items.length+' recurso(s) associado(s). '+(bad.length?'A publicação não pode ser marcada como conforme enquanto existirem recursos não conformes.':warn.length?'Revê os recursos com informação incompleta ou renovação próxima.':'Todos os recursos associados cumprem os dados registados.')+'</p>'+states.map(x=>'<div class="vw-file"><span>'+esc(x.item.name)+'</span><span class="vw-pill vw-status-'+x.state.kind+'">'+x.state.label+'</span></div>').join('')+(exception?'<div class="vw-section"><span class="vw-pill vw-status-warn">Exceção registada — não conforme</span><p>'+esc(exception.reason)+'</p><button class="action" type="button" data-license-exception-revoke="'+esc(exception.id)+'">Revogar exceção</button></div>':bad.length?'<form id="vLicenseExceptionForm" class="vw-form"><div class="full"><label>Justificação da exceção (fica registada na auditoria)</label><textarea id="vLicenseExceptionReason" minlength="10" required maxlength="1500" placeholder="Explica por que motivo se autoriza uma exceção temporária…"></textarea></div><div class="full"><button class="action" type="submit">Registar exceção justificada</button></div></form>':'');
 }
+async function registerLicenseException(e){e.preventDefault();if(!isAdmin())return;const projectId=$('vLicenseComplianceProject')?.value,reason=$('vLicenseExceptionReason')?.value.trim();if(!projectId||!reason||reason.length<10){alert('Seleciona um projeto e escreve uma justificação com pelo menos 10 caracteres.');return}if(data.licenseExceptions.some(x=>x.project_id===projectId&&!x.revoked_at)){alert('Este projeto já tem uma exceção ativa.');return}const {error}=await db().from('vibe_asset_license_exceptions').insert({project_id:projectId,reason,created_by:me().id});if(error){alert(error.message);return}await load();renderLicenseCompliance()}
+async function revokeLicenseException(id){if(!isAdmin())return;const {error}=await db().from('vibe_asset_license_exceptions').update({revoked_at:new Date().toISOString(),revoked_by:me().id}).eq('id',id);if(error)alert(error.message);else await load()}
+
 
 
 let feedbackPinModeSession='';
@@ -1044,7 +1048,6 @@ async function renderResultsArchive(){
  panel('view-projects','vibeResultsArchivePanel','Arquivo de resultados','ENTREGÁVEIS FINAIS, VERSÕES APROVADAS E PORTFÓLIO',body,true);
  $('vResultSearch')?.addEventListener('input',e=>{resultSearch=e.target.value;const term=resultSearch.toLowerCase();$('vibeResultsArchivePanel')?.querySelectorAll('.vw-card').forEach(card=>card.hidden=!card.textContent.toLowerCase().includes(term))});
  $('vResultYear')?.addEventListener('change',e=>{resultYear=e.target.value;renderResultsArchive()});
- $('vResultYear')?.addEventListener('change',e=>{resultYear=e.target.value;renderResultsArchive()});
  $('vResultChannel')?.addEventListener('change',e=>{resultChannel=e.target.value;renderResultsArchive()});
  $('vResultClientFilter')?.addEventListener('change',e=>{selectedResultClient=e.target.value;renderResultsArchive()});
 }
@@ -1091,6 +1094,7 @@ function render(){
 document.addEventListener('submit',e=>{
  if(e.target.id==='vTaskForm')createTask(e);
  if(e.target.id==='vLicenseForm')saveLicense(e);
+ if(e.target.id==='vLicenseExceptionForm')registerLicenseException(e);
  if(e.target.id==='vFeedbackCreate')createFeedbackSession(e);
  if(e.target.id==='vResultCreate')createResultArchive(e);
  if(e.target.matches('[data-result-version-form]'))addResultVersion(e);
@@ -1169,6 +1173,7 @@ document.addEventListener('click',async e=>{
  if(b.dataset.taskDelete)deleteTask(b.dataset.taskDelete);
  if(b.dataset.licenseEdit){editingLicenseId=b.dataset.licenseEdit;renderLicenseManagement();$('vLicenseName')?.focus();$('vibeLicensesPanel')?.scrollIntoView({behavior:'smooth',block:'start'})}
  if(b.id==='vLicenseCancel'){editingLicenseId=null;renderLicenseManagement()}
+ if(b.dataset.licenseExceptionRevoke)revokeLicenseException(b.dataset.licenseExceptionRevoke);
  if(b.dataset.licenseArchive){if(isAdmin()&&confirm('Arquivar este recurso? O histórico e os comprovativos serão preservados.')){const {error}=await db().from('vibe_asset_licenses').update({status:'descontinuado',updated_at:new Date().toISOString()}).eq('id',b.dataset.licenseArchive);if(error)alert(error.message);else await load()}}
  if(b.dataset.licenseFile){const f=data.licenseFiles.find(x=>x.id===b.dataset.licenseFile);if(f&&isAdmin()){const {data:obj,error}=await db().storage.from('vibe-client-files').createSignedUrl(f.storage_path,300);if(error)alert(error.message);else if(obj?.signedUrl)window.open(obj.signedUrl,'_blank','noopener')}}
  if(b.dataset.feedbackPinMode){feedbackPinModeSession=feedbackPinModeSession===b.dataset.feedbackPinMode?'':b.dataset.feedbackPinMode;renderVisualFeedback()}
@@ -1271,7 +1276,7 @@ function startVibeFeatures(){
   started=true;
   let channel=db().channel('vibe-extra-'+me().id);
   ['onboarding_steps','content_templates','referral_codes','referral_leads','help_articles','client_brand_profiles','client_reference_items','client_briefings','project_launch_checklists','project_launch_checklist_items','project_launch_checklist_activity','vibe_visual_feedback_sessions','vibe_visual_feedback_versions','vibe_visual_feedback_pins','vibe_visual_feedback_comments','vibe_visual_feedback_notifications','vibe_result_archives','vibe_result_versions'].forEach(table=>{channel=channel.on('postgres_changes',{event:'*',schema:'public',table},()=>load())});
-  if(isAdmin())['internal_tasks','business_goals','automation_rules','activity_logs','project_decisions','project_decision_audit','project_launch_checklist_templates','vibe_asset_licenses','vibe_asset_license_projects','vibe_asset_license_files','vibe_asset_license_alerts','vibe_visual_feedback_activity','vibe_result_audit'].forEach(table=>{channel=channel.on('postgres_changes',{event:'*',schema:'public',table},()=>load())});
+  if(isAdmin())['internal_tasks','business_goals','automation_rules','activity_logs','project_decisions','project_decision_audit','project_launch_checklist_templates','vibe_asset_licenses','vibe_asset_license_projects','vibe_asset_license_files','vibe_asset_license_alerts','vibe_asset_license_exceptions','vibe_visual_feedback_activity','vibe_result_audit'].forEach(table=>{channel=channel.on('postgres_changes',{event:'*',schema:'public',table},()=>load())});
   else {channel=channel.on('postgres_changes',{event:'*',schema:'public',table:'activity_logs',filter:'client_id=eq.'+(clientId()||'')},()=>load());channel=channel.on('postgres_changes',{event:'*',schema:'public',table:'client_notifications',filter:'client_id=eq.'+(clientId()||'')},()=>load())}
   channel.subscribe();
  }
