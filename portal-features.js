@@ -32,7 +32,7 @@ function panel(parent,id,title,sub,body,prepend){
 }
 function say(id,t){if($(id))$(id).textContent=t}
 function featureError(...tables){
- const labels={client_brand_profiles:'portal de marca',internal_tasks:'tarefas internas',onboarding_steps:'onboarding',activity_logs:'histórico de atividade',content_templates:'modelos de conteúdo',business_goals:'objetivos e métricas',automation_rules:'automações',client_notifications:'notificações'};
+ const labels={client_brand_profiles:'portal de marca',client_reference_items:'biblioteca de referências',client_briefings:'briefings inteligentes',internal_tasks:'tarefas internas',onboarding_steps:'onboarding',activity_logs:'histórico de atividade',content_templates:'modelos de conteúdo',business_goals:'objetivos e métricas',automation_rules:'automações',client_notifications:'notificações'};
  const issues=tables.filter(table=>data.errors[table]).map(table=>labels[table]+' — '+data.errors[table]);
  return issues.length?'<div class="vibe-extra-error">Não foi possível carregar '+esc(issues.join(' · '))+'. Os restantes dados continuam disponíveis.</div>':'';
 }
@@ -376,7 +376,7 @@ function renderReferences(){
  const admin=isAdmin(),clients=customerRows(),client=admin?'':clientId();
  const list=data.references.filter(x=>admin||String(x.client_id)===String(client));
  const clientOptions=clients.map(c=>'<option value="'+esc(c.id)+'">'+esc(c.full_name||c.email||'Cliente')+'</option>').join('');
- const projectOptions=projectsFor(admin?selectedBrandClient:client).map(p=>'<option value="'+esc(p.id)+'">'+esc(p.title)+'</option>').join('');
+ const projectOptions=projectsFor(admin?'':client).map(p=>'<option value="'+esc(p.id)+'">'+esc(p.title)+'</option>').join('');
  const form='<form id="vReferenceForm" class="vibe-extra-form">'+(admin?'<div class="field"><label for="vReferenceClient">Cliente</label><select id="vReferenceClient" required><option value="">Seleciona um cliente</option>'+clientOptions+'</select></div>':'')+
  '<div class="field"><label for="vReferenceProject">Projeto (opcional)</label><select id="vReferenceProject"><option value="">Biblioteca geral</option>'+projectOptions+'</select></div>'+
  '<div class="field"><label for="vReferenceTitle">Título</label><input id="vReferenceTitle" maxlength="180" required placeholder="Ex.: Estilo visual pretendido"></div>'+
@@ -506,6 +506,11 @@ document.addEventListener('input',e=>{
 document.addEventListener('change',e=>{
  const t=e.target;
  if(t.matches('[data-task-state]'))updateTask(t.dataset.taskState,t.value);
+ if(t.id==='vReferenceClient'||t.id==='vBriefingClient'){
+  const projectId=t.id==='vReferenceClient'?'vReferenceProject':'vBriefingProject';
+  const select=$(projectId),client=t.value;
+  if(select)select.innerHTML='<option value="">Biblioteca geral / sem projeto</option>'+projectsFor(client).map(p=>'<option value="'+esc(p.id)+'">'+esc(p.title)+'</option>').join('');
+ }
  if(t.matches('[data-briefing-status]'))updateBriefing(t.dataset.briefingStatus,{status:t.value});
  if(t.id==='vTaskClient'){const client=t.value,project=$('vTaskProject');project?.querySelectorAll('option[data-client]').forEach(o=>o.hidden=Boolean(client)&&o.dataset.client!==client);if(project?.selectedOptions[0]?.hidden)project.value=''}
  if(t.matches('[data-onboard]'))toggleOnboard(t.dataset.onboard,t.checked);
