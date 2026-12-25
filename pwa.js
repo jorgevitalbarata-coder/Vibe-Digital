@@ -38,37 +38,36 @@
   installButton.textContent = "Instalar Vibe Digital";
   installButton.setAttribute("aria-label", "Instalar a aplicação Vibe Digital");
   Object.assign(installButton.style, {
-    position: "fixed",
-    right: "16px",
-    bottom: "16px",
-    zIndex: "9999",
+    position: "static",
+    display: "inline-flex",
+    alignItems: "center",
+    justifyContent: "center",
+    maxWidth: "100%",
+    minHeight: "42px",
+    margin: "10px 0",
+    padding: "11px 16px",
     border: "0",
     borderRadius: "999px",
-    padding: "13px 18px",
     background: "linear-gradient(100deg,#087bf0,#00a9ed)",
     color: "#fff",
-    font: "700 13px system-ui,sans-serif",
-    boxShadow: "0 8px 24px rgba(7,29,58,.25)",
+    font: "700 12px/1.3 system-ui,sans-serif",
+    whiteSpace: "normal",
+    boxShadow: "0 5px 16px rgba(7,29,58,.15)",
     cursor: "pointer"
   });
-  // No Espaço de Trabalho, mantém o botão acima da navegação inferior e atrás do menu Mais.
-  if (document.getElementById("mobileNav")) {
-    const installPositionStyle = document.createElement("style");
-    installPositionStyle.id = "vibe-install-app-positioning";
-    installPositionStyle.textContent = `
-      @media (max-width: 900px) {
-        .vibe-install-app {
-          right: 12px !important;
-          bottom: calc(82px + env(safe-area-inset-bottom)) !important;
-          z-index: 997 !important;
-          max-width: calc(100vw - 24px);
-        }
-      }
-    `;
-    document.head.appendChild(installPositionStyle);
-  }
 
-  document.body.appendChild(installButton);
+  // O convite de instalação fica no fluxo normal da página e nunca tapa controlos.
+  const workspaceMain = document.querySelector("#appView .main");
+  const welcome = workspaceMain?.querySelector(".welcome");
+  const publicActions = document.querySelector(".hero-actions");
+  if (workspaceMain) {
+    if (welcome) welcome.insertAdjacentElement("afterend", installButton);
+    else workspaceMain.prepend(installButton);
+  } else if (publicActions) {
+    publicActions.appendChild(installButton);
+  } else {
+    document.body.appendChild(installButton);
+  }
 
   let installPrompt = null;
   window.addEventListener("beforeinstallprompt", event => {
