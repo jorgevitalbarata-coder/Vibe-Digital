@@ -99,6 +99,7 @@ const NAV_ICON_SVG={
  gift:'<path d="M20 12v10H4V12M2 7h20v5H2zM12 7v15M12 7H7.5a2.5 2.5 0 1 1 2.5-2.5C10 6 12 7 12 7zM12 7h4.5A2.5 2.5 0 1 0 14 4.5C14 6 12 7 12 7z"/>',
  'circle-help':'<circle cx="12" cy="12" r="10"/><path d="M9.6 9a2.5 2.5 0 1 1 4.3 1.8c-1.1 1.1-1.9 1.4-1.9 3.2M12 17.5h.01"/>',
  'clipboard-list':'<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4.5h6v3H9zM9 12h6M9 16h6"/>',
+ 'more-horizontal':'<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',
  ban:'<circle cx="12" cy="12" r="9"/><path d="m5.6 5.6 12.8 12.8"/>'
 };
 function navIcon(name){return '<svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'+(NAV_ICON_SVG[name]||NAV_ICON_SVG.folder)+'</svg>'}
@@ -1491,9 +1492,38 @@ function showApp(){
  loadData();startLiveUpdates();
 }
 function renderNav(){
- const nav=navItems(),html=nav.map(([id,ico,label],i)=>'<button type="button" class="side-link '+(i===0?'active':'')+'" data-view="'+id+'"><span class="nav-icon" aria-hidden="true">'+navIcon(ico)+'</span><span class="nav-label">'+label+'</span></button>').join('');
- $('sideNav').innerHTML=html;$('mobileNav').innerHTML=html;
- document.querySelectorAll('#sideNav [data-view],#mobileNav [data-view]').forEach(b=>b.onclick=()=>openView(b.dataset.view));
+ const nav=navItems();
+ const button=(item,className='side-link')=>'<button type="button" class="'+className+'" data-view="'+item[0]+'"><span class="nav-icon" aria-hidden="true">'+navIcon(item[1])+'</span><span class="nav-label">'+item[2]+'</span></button>';
+ $('sideNav').innerHTML=nav.map((item,i)=>button(item,'side-link'+(i===0?' active':''))).join('');
+ const primaryIds=isClientUI()?['overview','projects','chat','notifications']:['overview','projects','clients','chat'];
+ const primary=primaryIds.map(id=>nav.find(item=>item[0]===id)).filter(Boolean);
+ const extra=nav.filter(item=>!primaryIds.includes(item[0]));
+ $('mobileNav').innerHTML=
+  '<button type="button" class="mobile-nav-backdrop hidden" id="mobileNavBackdrop" aria-label="Fechar menu"></button>'+
+  '<section class="mobile-nav-drawer hidden" id="mobileNavDrawer" aria-label="Mais secções">'+
+   '<div class="mobile-nav-drawer-head"><b>Explorar espaço</b><button type="button" class="mobile-nav-close" data-mobile-nav-close aria-label="Fechar menu">'+navIcon('x')+'</button></div>'+
+   '<div class="mobile-nav-more-grid">'+extra.map(item=>button(item,'side-link mobile-nav-extra')).join('')+'</div>'+
+  '</section>'+
+  '<div class="mobile-nav-bar">'+primary.map(item=>button(item,'mobile-nav-item')).join('')+
+   '<button type="button" class="mobile-nav-more-trigger" id="mobileNavMoreBtn" aria-controls="mobileNavDrawer" aria-expanded="false"><span class="nav-icon" aria-hidden="true">'+navIcon('more-horizontal')+'</span><span class="nav-label">Mais</span></button>'+
+  '</div>';
+ document.querySelectorAll('#sideNav [data-view]').forEach(b=>b.onclick=()=>openView(b.dataset.view));
+ document.querySelectorAll('#mobileNav [data-view]').forEach(b=>b.onclick=()=>openView(b.dataset.view));
+ const trigger=$('mobileNavMoreBtn'),drawer=$('mobileNavDrawer'),backdrop=$('mobileNavBackdrop');
+ trigger?.addEventListener('click',()=>{
+  const opening=drawer?.classList.contains('hidden');
+  drawer?.classList.toggle('hidden',!opening);backdrop?.classList.toggle('hidden',!opening);
+  trigger.setAttribute('aria-expanded',String(Boolean(opening)));
+ });
+ backdrop?.addEventListener('click',closeMobileNavDrawer);
+ $('mobileNav')?.querySelector('[data-mobile-nav-close]')?.addEventListener('click',closeMobileNavDrawer);
+ const activeId=document.querySelector('.section-view.active')?.id?.replace('view-','')||'overview';
+ trigger?.classList.toggle('active',!primary.some(item=>item[0]===activeId));
+}
+function closeMobileNavDrawer(){
+ $('mobileNavDrawer')?.classList.add('hidden');
+ $('mobileNavBackdrop')?.classList.add('hidden');
+ $('mobileNavMoreBtn')?.setAttribute('aria-expanded','false');
 }
 function openView(id){
  document.querySelectorAll('.section-view').forEach(v=>v.classList.remove('active'));
@@ -1501,6 +1531,8 @@ function openView(id){
  active?.classList.add('active');
  $('appView')?.classList.toggle('view-without-welcome',id!=='overview');
  document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===id));
+ const primaryMobileView=[...document.querySelectorAll('#mobileNav .mobile-nav-item[data-view]')].some(b=>b.dataset.view===id);
+ $('mobileNavMoreBtn')?.classList.toggle('active',!primaryMobileView);closeMobileNavDrawer();
  if(id==='deliveries'&&typeof renderDeliveryClients==='function')renderDeliveryClients();
  if(id==='notifications'&&isClientUI())refreshPushButton();
  if(id==='monthly-plans'&&adminActionsAllowed())renderMonthlyPlanAdmin();
