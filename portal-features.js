@@ -372,7 +372,7 @@ async function saveBrandProfile(e){
 
 
 function projectsFor(client){return (B()?.getProjects?.()||[]).filter(p=>!client||String(p.client_id)===String(client))}
-function renderReferences(){
+async function renderReferences(){
  const admin=isAdmin(),clients=customerRows(),client=admin?'':clientId();
  const list=data.references.filter(x=>admin||String(x.client_id)===String(client));
  const clientOptions=clients.map(c=>'<option value="'+esc(c.id)+'">'+esc(c.full_name||c.email||'Cliente')+'</option>').join('');
