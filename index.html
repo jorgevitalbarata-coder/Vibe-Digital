@@ -255,6 +255,7 @@ footer{padding:32px 0}.footer-inner{font-size:12px}
 }
 @media(max-width:650px){
  .wrap{width:calc(100% - 30px)}
+ .navlinks{flex:1 0 100%;width:100%;max-width:100%;max-height:min(65dvh,520px);overflow-y:auto;border-top:1px solid var(--line);padding:0;gap:4px;justify-content:stretch;flex-wrap:nowrap}
  .hero-grid{grid-template-columns:minmax(0,1fr)}
  .hero-art{width:100%;margin-inline:auto}
  .hero-actions{align-items:stretch}
@@ -291,7 +292,7 @@ footer{padding:32px 0}.footer-inner{font-size:12px}
  .nav{position:relative;display:flex;flex-wrap:wrap;gap:8px 12px}
  .brand{flex:1 1 auto;min-width:0;white-space:nowrap;overflow:visible}
  .brand>span{white-space:nowrap;overflow:visible}
- .navlinks{position:static;inset:auto;flex:1 0 100%;width:100%;max-height:min(65dvh,520px);overflow-y:auto;overscroll-behavior:contain;border-top:1px solid var(--line);box-shadow:none;padding:0;gap:4px}
+ .navlinks{position:static;inset:auto;flex:0 1 auto;width:auto;max-width:calc(100% - 160px);max-height:none;overflow:visible;overscroll-behavior:contain;border:0;box-shadow:none;padding:0;gap:10px;justify-content:flex-end;flex-wrap:wrap}
  .navlinks.open{display:flex;padding:12px 0 14px}
  .navlinks a{min-height:42px;padding:10px 6px;white-space:normal;line-height:1.35;overflow-wrap:normal}
  .navlinks .nav-cta{margin-top:5px}
