@@ -559,7 +559,7 @@ function decisionFormMarkup(record){
  field('Ligação para entrega','vDecisionDeliveryUrl',linkFor('entrega'),'type="url" placeholder="https://…')+
  field('Ligação para mensagem/conversa','vDecisionMessageUrl',linkFor('mensagem'),'type="url" placeholder="https://…')+
  field('Ligação externa','vDecisionExternalUrl',linkFor('externa'),'type="url" placeholder="https://…')+
- '<div class="field"><label for="vDecisionSupersedes">Substitui uma decisão anterior</label><select id="vDecisionSupersedes"><option value="">Não substitui outra decisão</option>'+data.decisions.filter(x=>x.id!==record?.id&&x.client_id===(record?.client_id||'')&&x.project_id===(record?.project_id||'')).map(x=>'<option value="'+esc(x.id)+'" '+(record?.supersedes_decision_id===x.id?'selected':'')+'>'+esc(x.title)+'</option>').join('')+'</select></div>'+
+ '<div class="field"><label for="vDecisionSupersedes">Substitui uma decisão anterior</label><select id="vDecisionSupersedes" '+(edit?'disabled':'')+'><option value="">Não substitui outra decisão</option>'+data.decisions.filter(x=>x.id!==record?.id&&x.client_id===(record?.client_id||'')&&x.project_id===(record?.project_id||'')&&!decisionReplacedBy(x.id)).map(x=>'<option value="'+esc(x.id)+'" '+(record?.supersedes_decision_id===x.id?'selected':'')+'>'+esc(x.title)+'</option>').join('')+'</select></div>'+
  '</div></details>'+
  (edit?'<div class="vibe-decision-change"><label for="vDecisionChangeReason">Motivo desta alteração * (fica no histórico)</label><textarea id="vDecisionChangeReason" required maxlength="2000" placeholder="Explica por que motivo estás a corrigir ou atualizar o registo."></textarea></div>':'')+
  '<div class="vibe-decision-form-actions"><button class="primary small" type="submit">'+(edit?'Guardar alteração e registar no histórico':'Guardar decisão')+'</button><span class="vibe-extra-status" id="vDecisionStatusMessage" role="status" aria-live="polite"></span></div></form>';
@@ -657,7 +657,7 @@ async function saveDecision(e){
  if(p.related_file_id&&!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(p.related_file_id)){msg('O ID do ficheiro deve ser um UUID válido.');return}
  if(p.related_links.some(x=>!/^https?:\/\//i.test(x.url))){msg('As ligações devem começar por http:// ou https://.');return}
  if(p.related_task_id&&!data.tasks.some(t=>t.id===p.related_task_id&&t.project_id===p.project_id&&t.client_id===p.client_id)){msg('A tarefa selecionada não pertence ao projeto e cliente indicados.');return}
- if(p.supersedes_decision_id&&!data.decisions.some(d=>d.id===p.supersedes_decision_id&&d.project_id===p.project_id&&d.client_id===p.client_id)){msg('A decisão substituída tem de pertencer ao mesmo projeto e cliente.');return}
+ if(p.supersedes_decision_id&&(!data.decisions.some(d=>d.id===p.supersedes_decision_id&&d.project_id===p.project_id&&d.client_id===p.client_id)||decisionReplacedBy(p.supersedes_decision_id)?.id!==editId&&decisionReplacedBy(p.supersedes_decision_id))){msg('A decisão substituída tem de pertencer ao mesmo projeto e cliente.');return}
  const existing=editId?data.decisions.find(x=>x.id===editId):null;
  if(editId&&!existing){msg('Não foi possível encontrar a decisão que estás a editar.');return}
  const reason=value=>$(value)?.value?.trim()||'';
