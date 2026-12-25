@@ -905,6 +905,106 @@ function renderLicenseCompliance(){
  box.className='vw-card';box.innerHTML='<span class="vw-pill '+(bad.length?'vw-status-bad':warn.length?'vw-status-warn':'vw-status-ok')+'">'+status+'</span><p>'+items.length+' recurso(s) associado(s). '+(bad.length?'A publicação não deve avançar enquanto existirem recursos não conformes.':warn.length?'Revê os recursos com informação incompleta ou renovação próxima.':'Todos os recursos associados cumprem os dados registados.')+'</p>'+states.map(x=>'<div class="vw-file"><span>'+esc(x.item.name)+'</span><span class="vw-pill vw-status-'+x.state.kind+'">'+x.state.label+'</span></div>').join('');
 }
 
+
+let feedbackPinModeSession='';
+function feedbackProjectsFor(client){return (B()?.getProjects?.()||[]).filter(p=>!client||String(p.client_id)===String(client))}
+async function feedbackSignedUrl(version){
+ if(!version)return '';
+ if(version.storage_path){const {data:obj,error}=await db().storage.from('vibe-client-files').createSignedUrl(version.storage_path,900);if(error){console.warn(error.message);return ''}return obj?.signedUrl||''}
+ return version.source_url||'';
+}
+function feedbackMentionOptions(session){
+ if(isAdmin())return [{id:session.client_id,label:'Cliente'}];
+ const profiles=B()?.getProfiles?.()||[],admins=[{id:'bafc9688-be59-40ef-984f-59bedc9757aa',label:'Administração'}];
+ profiles.filter(p=>String(p.email||'').toLowerCase()==='vibedigital.suport@gmail.com').forEach(p=>admins.push({id:p.id,label:'Administração'}));
+ return admins;
+}
+async function renderVisualFeedback(){
+ ensureWorkspaceStyles();
+ const admin=isAdmin(),projects=feedbackProjectsFor(admin?'':clientId()),clients=customerRows();
+ const visible=data.feedbackSessions.filter(s=>admin||String(s.client_id)===String(clientId()));
+ const clientOptions=clients.map(c=>'<option value="'+esc(c.id)+'">'+esc(c.full_name||c.email||'Cliente')+'</option>').join('');
+ const projectOptions=projects.map(p=>'<option value="'+esc(p.id)+'" data-client="'+esc(p.client_id)+'">'+esc(p.title)+'</option>').join('');
+ const createForm='<form id="vFeedbackCreate" class="vw-form"><div class="full"><b>Nova sessão de feedback</b></div>'+
+ (admin?'<div><label>Cliente</label><select id="vFeedbackClient" required><option value="">Seleciona um cliente</option>'+clientOptions+'</select></div>':'')+
+ '<div><label>Projeto</label><select id="vFeedbackProject" required><option value="">Seleciona um projeto</option>'+projectOptions+'</select></div>'+
+ '<div><label>Nome da revisão</label><input id="vFeedbackTitle" maxlength="180" required placeholder="Ex.: Publicação de lançamento — revisão"></div>'+
+ '<div><label>Tipo de conteúdo</label><select id="vFeedbackType"><option>Imagem</option><option>Peça gráfica</option><option>Vídeo</option><option>Página web</option><option>Outro</option></select></div>'+
+ '<div class="full"><label>URL de referência (opcional)</label><input id="vFeedbackUrl" type="url" maxlength="1000" placeholder="https://..."></div>'+
+ '<div class="full"><label>Ficheiro inicial (opcional se existir URL)</label><input id="vFeedbackFile" type="file" accept="image/*,video/mp4,video/webm,video/quicktime,.pdf"></div>'+
+ '<div class="full"><label>Descrição</label><textarea id="vFeedbackDescription" maxlength="3000"></textarea></div><div class="full vw-actions"><button class="primary small" type="submit">Criar sessão</button><span id="vFeedbackCreateStatus" class="vw-muted"></span></div></form>';
+ const sessionCards=await Promise.all(visible.map(async session=>{
+  const versions=data.feedbackVersions.filter(v=>v.session_id===session.id).sort((a,b)=>b.version_number-a.version_number);
+  const selected=(selectedFeedbackSession===session.id&&versions.some(v=>v.id===selectedFeedbackVersion))?versions.find(v=>v.id===selectedFeedbackVersion):versions[0];
+  const pins=data.feedbackPins.filter(p=>p.session_id===session.id&&(!selected||p.version_id===selected.id)).sort((a,b)=>a.pin_number-b.pin_number);
+  const comments=data.feedbackComments.filter(c=>pins.some(p=>p.id===c.pin_id));
+  const mediaUrl=await feedbackSignedUrl(selected);
+  let media='<div class="vw-empty">Ainda não foi carregada uma versão deste conteúdo.</div>';
+  if(selected&&(selected.mime_type||'').startsWith('image/'))media='<div class="vw-pin-stage" data-feedback-stage="'+esc(session.id)+'"><img data-feedback-media src="'+esc(mediaUrl)+'" alt="'+esc(selected.file_name||session.title)+'">'+pins.map(p=>'<button type="button" class="vw-pin" style="left:'+(Number(p.x)*100)+'%;top:'+(Number(p.y)*100)+'%" title="Pin '+p.pin_number+'" data-feedback-pin-open="'+esc(p.id)+'">'+p.pin_number+'</button>').join('')+'</div>';
+  else if(selected&&(selected.mime_type||'').startsWith('video/'))media='<div class="vw-pin-stage" data-feedback-stage="'+esc(session.id)+'"><video data-feedback-media src="'+esc(mediaUrl)+'" controls></video>'+pins.map(p=>'<button type="button" class="vw-pin" style="left:'+(Number(p.x)*100)+'%;top:'+(Number(p.y)*100)+'%" data-feedback-pin-open="'+esc(p.id)+'">'+p.pin_number+'</button>').join('')+'</div>';
+  else if(selected&&mediaUrl)media='<a class="action" href="'+esc(mediaUrl)+'" target="_blank" rel="noopener">Abrir versão '+selected.version_number+'</a>';
+  const versionSelect='<select data-feedback-version="'+esc(session.id)+'">'+versions.map(v=>'<option value="'+esc(v.id)+'" '+(selected?.id===v.id?'selected':'')+'>Versão '+v.version_number+' — '+esc(v.file_name||'Ligação externa')+'</option>').join('')+'</select>';
+  const pinThreads=pins.map(pin=>{
+   const thread=comments.filter(c=>c.pin_id===pin.id);
+   const pinStatus='<span class="vw-pill '+(pin.status==='resolvido'?'vw-status-ok':pin.status==='em_analise'?'vw-status-warn':'')+'">'+esc(pin.status.replace('_',' '))+'</span>';
+   return '<div class="vw-thread" id="feedback-pin-'+esc(pin.id)+'"><div><b>Pin '+pin.pin_number+'</b> '+pinStatus+' <small> · '+date(pin.created_at)+'</small></div><p>'+esc(pin.comment)+'</p>'+
+    thread.map(c=>'<div class="vw-file"><span><b>'+(c.user_id===session.client_id?'Cliente':'Administração')+'</b></span><small>'+date(c.created_at)+'</small></div><p>'+esc(c.body)+'</p>').join('')+
+    '<form data-feedback-comment-form="'+esc(pin.id)+'"><textarea name="body" required maxlength="2000" placeholder="Escreve uma resposta…"></textarea><div class="vw-actions">'+feedbackMentionOptions(session).map(m=>'<label class="vw-muted"><input type="checkbox" name="mention" value="'+esc(m.id)+'"> Mencionar '+esc(m.label)+'</label>').join('')+'<button class="action" type="submit">Responder</button>'+
+    (admin?'<select data-feedback-status="'+esc(pin.id)+'"><option value="aberto" '+(pin.status==='aberto'?'selected':'')+'>Aberto</option><option value="em_analise" '+(pin.status==='em_analise'?'selected':'')+'>Em análise</option><option value="resolvido" '+(pin.status==='resolvido'?'selected':'')+'>Resolvido</option><option value="reaberto" '+(pin.status==='reaberto'?'selected':'')+'>Reaberto</option></select><button type="button" class="action" data-feedback-task="'+esc(pin.id)+'">Criar tarefa</button>':pin.status==='resolvido'?'<button type="button" class="action" data-feedback-reopen="'+esc(pin.id)+'">Reabrir</button>':'')+'</div></form></div>';
+  }).join('');
+  const addVersion='<form data-feedback-version-form="'+esc(session.id)+'" class="vw-form"><div class="full"><b>Adicionar versão</b></div><div><label>Ficheiro</label><input type="file" name="file" accept="image/*,video/mp4,video/webm,video/quicktime,.pdf"></div><div><label>URL alternativa</label><input name="url" type="url" placeholder="https://..."></div><div class="full"><label>Notas</label><input name="notes" maxlength="500" placeholder="O que mudou nesta versão?"></div><div class="full"><button class="action" type="submit">Adicionar versão</button></div></form>';
+  return '<article class="vw-card"><div class="vw-actions"><span class="vw-pill">'+esc(session.source_type)+'</span><span class="vw-pill">'+esc(session.status)+'</span></div><h4>'+esc(session.title)+'</h4><p>'+esc(session.description||'')+' · '+esc((B()?.getProjects?.()||[]).find(p=>p.id===session.project_id)?.title||'Projeto')+'</p>'+
+   '<div class="vw-toolbar">'+versionSelect+'<button class="action" type="button" data-feedback-pin-mode="'+esc(session.id)+'" '+(!selected?'disabled':'')+'>Adicionar pin</button></div>'+media+
+   '<p class="vw-muted">'+(feedbackPinModeSession===session.id?'Modo de colocação ativo: clica na zona da imagem ou vídeo para adicionar um comentário.':'Seleciona uma versão e usa “Adicionar pin” para anotar.')+'</p>'+
+   addVersion+'<div class="vw-section"><h4>Pins e conversas ('+pins.length+')</h4>'+(pinThreads||'<div class="vw-empty">Ainda não existem anotações nesta versão.</div>')+'</div></article>';
+ })).then(x=>x.join(''));
+ panel('view-projects','vibeVisualFeedbackPanel','Área de feedback visual','ANOTAÇÕES DIRETAS, VERSÕES E CONVERSAS POR PROJETO',createForm+(visible.length?'<div class="vw-grid">'+sessionCards+'</div>':'<div class="vw-empty">Ainda não existem sessões de feedback neste projeto.</div>'),true);
+}
+async function createFeedbackSession(e){
+ e.preventDefault();if(preview())return;
+ const projectId=$('vFeedbackProject').value,project=feedbackProjectsFor(isAdmin()?null:clientId()).find(p=>String(p.id)===String(projectId));
+ if(!project){say('vFeedbackCreateStatus','Seleciona um projeto válido.');return}
+ const client=isAdmin()?$('vFeedbackClient').value:clientId();
+ if(!client||String(project.client_id)!==String(client)){say('vFeedbackCreateStatus','O projeto não pertence ao cliente selecionado.');return}
+ const file=$('vFeedbackFile').files[0],url=$('vFeedbackUrl').value.trim();
+ if(!file&&!url){say('vFeedbackCreateStatus','Adiciona um ficheiro ou uma ligação de referência.');return}
+ if(file&&file.size>50*1024*1024){say('vFeedbackCreateStatus','O ficheiro excede 50 MB.');return}
+ const payload={project_id:projectId,client_id:client,title:$('vFeedbackTitle').value.trim(),description:$('vFeedbackDescription').value.trim(),source_type:$('vFeedbackType').value,source_url:url,created_by:me().id};
+ const {data:session,error}=await db().from('vibe_visual_feedback_sessions').insert(payload).select('*').single();
+ if(error){say('vFeedbackCreateStatus',error.message);return}
+ let path=null,mime='text/uri-list',name='Ligação externa',size=0;
+ if(file){name=file.name;mime=file.type||'application/octet-stream';size=file.size;path=client+'/visual-feedback/'+session.id+'/'+crypto.randomUUID()+'-'+file.name.normalize('NFKD').replace(/[^\w.-]+/g,'_');const up=await db().storage.from('vibe-client-files').upload(path,file,{upsert:false,contentType:mime});if(up.error){say('vFeedbackCreateStatus','Sessão criada, mas o upload falhou: '+up.error.message);return}}
+ const {error:verError}=await db().from('vibe_visual_feedback_versions').insert({session_id:session.id,version_number:1,storage_path:path,file_name:name,mime_type:mime,file_size:size,source_url:url,uploaded_by:me().id});
+ if(verError){say('vFeedbackCreateStatus','Sessão criada, mas a versão não foi guardada: '+verError.message);return}
+ selectedFeedbackSession=session.id;await activity(client,'Nova sessão de feedback visual: '+payload.title,'visual_feedback');await load();
+}
+async function addFeedbackVersion(e){
+ e.preventDefault();const form=e.currentTarget,sessionId=form.dataset.feedbackVersionForm,session=data.feedbackSessions.find(x=>x.id===sessionId);if(!session||preview())return;
+ const file=form.elements.file.files[0],url=form.elements.url.value.trim();if(!file&&!url){alert('Seleciona um ficheiro ou introduz uma ligação.');return}if(file&&file.size>50*1024*1024){alert('O ficheiro excede 50 MB.');return}
+ const versions=data.feedbackVersions.filter(v=>v.session_id===sessionId),number=Math.max(0,...versions.map(v=>v.version_number))+1;let path=null,mime='text/uri-list',name='Ligação externa',size=0;
+ if(file){name=file.name;mime=file.type||'application/octet-stream';size=file.size;path=session.client_id+'/visual-feedback/'+session.id+'/'+crypto.randomUUID()+'-'+file.name.normalize('NFKD').replace(/[^\w.-]+/g,'_');const up=await db().storage.from('vibe-client-files').upload(path,file,{upsert:false,contentType:mime});if(up.error){alert(up.error.message);return}}
+ const {error}=await db().from('vibe_visual_feedback_versions').insert({session_id:sessionId,version_number:number,storage_path:path,file_name:name,mime_type:mime,file_size:size,source_url:url,notes:form.elements.notes.value.trim(),uploaded_by:me().id});if(error){alert(error.message);return}selectedFeedbackSession=sessionId;await load();
+}
+async function createFeedbackPin(sessionId,versionId,x,y,timestamp){
+ const session=data.feedbackSessions.find(s=>s.id===sessionId),pins=data.feedbackPins.filter(p=>p.session_id===sessionId&&p.version_id===versionId);if(!session||preview())return;
+ const comment=prompt('Descreve o que deve ser revisto nesta zona:');if(!comment?.trim())return;
+ const number=Math.max(0,...pins.map(p=>p.pin_number))+1;
+ const {data:pin,error}=await db().from('vibe_visual_feedback_pins').insert({session_id:sessionId,version_id:versionId,pin_number:number,x,y,timestamp_seconds:timestamp,comment:comment.trim(),created_by:me().id}).select('*').single();if(error){alert(error.message);return}
+ const {error:commentError}=await db().from('vibe_visual_feedback_comments').insert({pin_id:pin.id,session_id:sessionId,user_id:me().id,body:comment.trim(),mentioned_user_ids:[]});if(commentError)console.warn(commentError.message);
+ feedbackPinModeSession='';await load();
+}
+async function addFeedbackComment(e){
+ e.preventDefault();const form=e.currentTarget,pinId=form.dataset.feedbackCommentForm,pin=data.feedbackPins.find(p=>p.id===pinId);if(!pin)return;
+ const body=form.elements.body.value.trim();if(!body)return;const mentioned=Array.from(form.querySelectorAll('input[name="mention"]:checked')).map(x=>x.value);
+ const {error}=await db().from('vibe_visual_feedback_comments').insert({pin_id:pinId,session_id:pin.session_id,user_id:me().id,body,mentioned_user_ids:mentioned});if(error){alert(error.message);return}await load();
+}
+async function makeFeedbackTask(pinId){
+ if(!isAdmin())return;const pin=data.feedbackPins.find(p=>p.id===pinId);if(!pin)return;const session=data.feedbackSessions.find(s=>s.id===pin.session_id);if(!session)return;
+ if(data.tasks.some(t=>t.source_visual_pin_id===pinId)){alert('Já existe uma tarefa ligada a este pin.');return}
+ const {error}=await db().from('internal_tasks').insert({title:'Rever feedback: '+session.title+' · Pin '+pin.pin_number,description:pin.comment,client_id:session.client_id,project_id:session.project_id,assignee_name:'',priority:'Normal',status:'Por fazer',created_by:me().id,source_visual_pin_id:pinId});
+ if(error){alert('Não foi possível criar a tarefa: '+error.message);return}await activity(session.client_id,'Feedback visual convertido em tarefa: '+session.title+' · Pin '+pin.pin_number,'visual_feedback_task');await load();
+}
+
 function render(){
  ensureViews();addStyles();
  if(!isAdmin())adminPanelIds.forEach(id=>{const el=$(id);if(el){el.hidden=true;el.replaceChildren()}});
@@ -915,6 +1015,9 @@ function render(){
 document.addEventListener('submit',e=>{
  if(e.target.id==='vTaskForm')createTask(e);
  if(e.target.id==='vLicenseForm')saveLicense(e);
+ if(e.target.id==='vFeedbackCreate')createFeedbackSession(e);
+ if(e.target.matches('[data-feedback-comment-form]'))addFeedbackComment(e);
+ if(e.target.matches('[data-feedback-version-form]'))addFeedbackVersion(e);
  if(e.target.id==='vBrandForm')saveBrandProfile(e);
  if(e.target.id==='vReferenceForm')saveReference(e);
  if(e.target.id==='vBriefingForm')saveBriefing(e);
@@ -939,6 +1042,8 @@ document.addEventListener('change',e=>{
  const t=e.target;
  if(t.matches('[data-task-state]'))updateTask(t.dataset.taskState,t.value);
  if(t.id==='vLicenseComplianceProject')renderLicenseCompliance();
+ if(t.matches('[data-feedback-version]')){selectedFeedbackSession=t.dataset.feedbackVersion;selectedFeedbackVersion=t.value;renderVisualFeedback()}
+ if(t.matches('[data-feedback-status]')){if(!isAdmin())return;db().from('vibe_visual_feedback_pins').update({status:t.value,updated_at:new Date().toISOString()}).eq('id',t.dataset.feedbackStatus).then(({error})=>{if(error)alert(error.message);else load()})}
  if(t.id.startsWith('vDecisionFilter')&&t.id!=='vDecisionFilterOwner'){applyDecisionFilterUI();if(t.id==='vDecisionFilterSort')renderDecisions();}
  if(t.id==='vDecisionClient'){
   const client=t.value,projects=(B()?.getProjects?.()||[]).filter(p=>p.client_id===client);
@@ -979,6 +1084,8 @@ document.addEventListener('change',e=>{
  if(t.id==='vGoalFilter'){goalFilter=t.value;applyGoalFilters()}
 });
 document.addEventListener('click',async e=>{
+ const feedbackStage=e.target.closest('[data-feedback-stage]');
+ if(feedbackStage&&feedbackPinModeSession===feedbackStage.dataset.feedbackStage&&!e.target.closest('[data-feedback-pin-open]')){const media=feedbackStage.querySelector('[data-feedback-media]'),rect=media?.getBoundingClientRect();if(rect&&rect.width&&rect.height){const x=Math.max(0,Math.min(1,(e.clientX-rect.left)/rect.width)),y=Math.max(0,Math.min(1,(e.clientY-rect.top)/rect.height)),sid=feedbackStage.dataset.feedbackStage,version=data.feedbackVersions.filter(v=>v.session_id===sid).sort((a,b)=>b.version_number-a.version_number)[0];if(version)createFeedbackPin(sid,version.id,x,y,media.tagName==='VIDEO'?media.currentTime:null)}}
  const b=e.target.closest('button');if(!b)return;
  if(b.dataset.openView){document.querySelectorAll('.section-view').forEach(x=>x.classList.remove('active'));$('view-'+b.dataset.openView)?.classList.add('active');document.querySelectorAll('[data-view]').forEach(x=>x.classList.toggle('active',x.dataset.view===b.dataset.openView))}
  if(b.dataset.taskDelete)deleteTask(b.dataset.taskDelete);
@@ -986,6 +1093,10 @@ document.addEventListener('click',async e=>{
  if(b.id==='vLicenseCancel'){editingLicenseId=null;renderLicenseManagement()}
  if(b.dataset.licenseArchive){if(isAdmin()&&confirm('Arquivar este recurso? O histórico e os comprovativos serão preservados.')){const {error}=await db().from('vibe_asset_licenses').update({status:'descontinuado',updated_at:new Date().toISOString()}).eq('id',b.dataset.licenseArchive);if(error)alert(error.message);else await load()}}
  if(b.dataset.licenseFile){const f=data.licenseFiles.find(x=>x.id===b.dataset.licenseFile);if(f&&isAdmin()){const {data:obj,error}=await db().storage.from('vibe-client-files').createSignedUrl(f.storage_path,300);if(error)alert(error.message);else if(obj?.signedUrl)window.open(obj.signedUrl,'_blank','noopener')}}
+ if(b.dataset.feedbackPinMode){feedbackPinModeSession=feedbackPinModeSession===b.dataset.feedbackPinMode?'':b.dataset.feedbackPinMode;renderVisualFeedback()}
+ if(b.dataset.feedbackPinOpen){$('feedback-pin-'+b.dataset.feedbackPinOpen)?.scrollIntoView({behavior:'smooth',block:'center'})}
+ if(b.dataset.feedbackReopen){const {error}=await db().rpc('reopen_vibe_visual_feedback_pin',{p_pin_id:b.dataset.feedbackReopen});if(error)alert(error.message);else await load()}
+ if(b.dataset.feedbackTask)makeFeedbackTask(b.dataset.feedbackTask);
  if(b.dataset.launchClientApprove)clientApproveLaunchItem(b.dataset.launchClientApprove);
  if(b.dataset.launchArchive)archiveLaunchItem(b.dataset.launchArchive);
  if(b.dataset.launchClientFinal)submitLaunchApproval(b.dataset.launchClientFinal,b.dataset.approved==='true');
