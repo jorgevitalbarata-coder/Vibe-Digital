@@ -837,7 +837,8 @@ function ensureWorkspaceStyles(){
  document.head.appendChild(st);
 }
 function licenseState(item){
- if(item.status==='suspenso'||item.status==='descontinuado')return {label:item.status==='suspenso'?'Suspenso':'Arquivado',kind:'warn'};
+ if(item.status==='suspenso')return {label:'Suspenso',kind:'bad'};
+ if(item.status==='descontinuado')return {label:'Arquivado',kind:'warn'};
  if(item.expires_on&&item.expires_on<new Date().toISOString().slice(0,10))return {label:'Expirado',kind:'bad'};
  if(item.usage_limit!==null&&item.usage_limit!==undefined&&Number(item.usage_count)>=Number(item.usage_limit))return {label:'Limite atingido',kind:'bad'};
  if(item.expires_on&&(new Date(item.expires_on+'T12:00:00')-new Date())/86400000<=30)return {label:'Atenção',kind:'warn'};
@@ -952,7 +953,7 @@ async function renderVisualFeedback(){
   const versionSelect='<select data-feedback-version="'+esc(session.id)+'">'+versions.map(v=>'<option value="'+esc(v.id)+'" '+(selected?.id===v.id?'selected':'')+'>Versão '+v.version_number+' — '+esc(v.file_name||'Ligação externa')+'</option>').join('')+'</select>';
   const pinThreads=pins.map(pin=>{
    const thread=comments.filter(c=>c.pin_id===pin.id);
-   const pinStatus='<span class="vw-pill '+(pin.status==='resolvido'?'vw-status-ok':pin.status==='em_analise'?'vw-status-warn':'')+'">'+esc(pin.status.replace('_',' '))+'</span>';
+   const pinStatus='<span class="vw-pill '+(pin.status==='resolvido'?'vw-status-ok':pin.status==='em_analise'?'vw-status-warn':'')+'">'+esc(pin.status.replace('_',' '))+'</span>';const pinTime=pin.timestamp_seconds!==null&&pin.timestamp_seconds!==undefined?' · '+Math.floor(pin.timestamp_seconds/60)+':'+String(Math.floor(pin.timestamp_seconds%60)).padStart(2,'0'):'';
    return '<div class="vw-thread" id="feedback-pin-'+esc(pin.id)+'"><div><b>Pin '+pin.pin_number+'</b> '+pinStatus+' <small> · '+date(pin.created_at)+'</small></div><p>'+esc(pin.comment)+'</p>'+
     threadRows.map(c=>'<div class="vw-file"><span><b>'+(c.user_id===session.client_id?'Cliente':'Administração')+'</b></span><small>'+date(c.created_at)+'</small></div><p>'+esc(c.body)+'</p>').join('')+
     '<form data-feedback-comment-form="'+esc(pin.id)+'"><textarea name="body" required maxlength="2000" placeholder="Escreve uma resposta…"></textarea><div class="vw-actions">'+feedbackMentionOptions(session).map(m=>'<label class="vw-muted"><input type="checkbox" name="mention" value="'+esc(m.id)+'"> Mencionar '+esc(m.label)+'</label>').join('')+'<button class="action" type="submit">Responder</button>'+
