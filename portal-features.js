@@ -57,9 +57,11 @@ async function load(){
    query('help_articles',q=>q.order('sort_order').order('title')),
    a?Promise.resolve([]):query('client_notifications',q=>q.order('created_at',{ascending:false}).limit(100)),
    query('activity_logs',q=>q.order('created_at',{ascending:false}).limit(500)),
-   query('client_brand_profiles')
+   query('client_brand_profiles'),
+   query('client_reference_items',q=>q.order('created_at',{ascending:false})),
+   query('client_briefings',q=>q.order('created_at',{ascending:false}))
   ]);
-  [data.tasks,data.onboard,data.templates,data.goals,data.rules,data.codes,data.referrals,data.articles,data.notifications,data.history,data.brands]=result;
+  [data.tasks,data.onboard,data.templates,data.goals,data.rules,data.codes,data.referrals,data.articles,data.notifications,data.history,data.brands,data.references,data.briefings]=result;
   if(!a)data.notifications=data.notifications.filter(n=>n.client_id===clientId());
   if(a){
    const have=new Set(data.onboard.map(x=>x.client_id+'|'+x.step_key)),missing=[];
@@ -368,16 +370,126 @@ async function saveBrandProfile(e){
  await load();
 }
 
+
+function projectsFor(client){return (B()?.getProjects?.()||[]).filter(p=>!client||String(p.client_id)===String(client))}
+function renderReferences(){
+ const admin=isAdmin(),clients=customerRows(),client=admin?'':clientId();
+ const list=data.references.filter(x=>admin||String(x.client_id)===String(client));
+ const clientOptions=clients.map(c=>'<option value="'+esc(c.id)+'">'+esc(c.full_name||c.email||'Cliente')+'</option>').join('');
+ const projectOptions=projectsFor(admin?selectedBrandClient:client).map(p=>'<option value="'+esc(p.id)+'">'+esc(p.title)+'</option>').join('');
+ const form='<form id="vReferenceForm" class="vibe-extra-form">'+(admin?'<div class="field"><label for="vReferenceClient">Cliente</label><select id="vReferenceClient" required><option value="">Seleciona um cliente</option>'+clientOptions+'</select></div>':'')+
+ '<div class="field"><label for="vReferenceProject">Projeto (opcional)</label><select id="vReferenceProject"><option value="">Biblioteca geral</option>'+projectOptions+'</select></div>'+
+ '<div class="field"><label for="vReferenceTitle">Título</label><input id="vReferenceTitle" maxlength="180" required placeholder="Ex.: Estilo visual pretendido"></div>'+
+ '<div class="field"><label for="vReferenceCategory">Categoria</label><select id="vReferenceCategory"><option>Inspiração</option><option>Concorrência</option><option>Identidade visual</option><option>Redes sociais</option><option>Website</option><option>Fotografia</option><option>Outro</option></select></div>'+
+ '<div class="field full"><label for="vReferenceUrl">Ligação (opcional)</label><input id="vReferenceUrl" type="url" maxlength="2000" placeholder="https://…"></div>'+
+ '<div class="field full"><label for="vReferenceFile">Imagem ou documento (opcional)</label><input id="vReferenceFile" type="file" accept="image/png,image/jpeg,image/webp,application/pdf"><small class="vibe-extra-note">Até 10 MB por ficheiro. Também podes guardar apenas uma ligação.</small></div>'+
+ '<div class="field full"><label for="vReferenceDescription">O que devemos observar nesta referência?</label><textarea id="vReferenceDescription" maxlength="3000" placeholder="Cores, composição, linguagem, funcionalidades…"></textarea></div>'+
+ '<button class="primary small" type="submit">Guardar referência</button><span id="vReferenceStatus" class="vibe-extra-status" role="status"></span></form>';
+ const rows=await Promise.all(list.map(async item=>{
+  const owner=clients.find(c=>String(c.id)===String(item.client_id));
+  let fileUrl='';
+  if(item.file_path){const {data:obj}=await db().storage.from('vibe-client-files').createSignedUrl(item.file_path,3600);fileUrl=obj?.signedUrl||''}
+  return '<article class="vibe-extra-article"><h4>'+esc(item.title)+'</h4><p>'+esc(item.category)+' · '+date(item.created_at)+(admin?' · '+esc(owner?.full_name||owner?.email||'Cliente'):'')+'</p>'+
+   (item.description?'<div class="vibe-extra-body">'+esc(item.description)+'</div>':'')+
+   '<div class="vibe-extra-actions">'+(item.reference_url?'<a class="action" href="'+esc(item.reference_url)+'" target="_blank" rel="noopener noreferrer">Abrir ligação</a>':'')+
+   (fileUrl?'<a class="action" href="'+esc(fileUrl)+'" target="_blank" rel="noopener noreferrer">Ver ficheiro</a>':'')+
+   '<button class="action" type="button" data-reference-delete="'+esc(item.id)+'">Eliminar</button></div></article>';
+ })).then(x=>x.join(''));
+ panel('view-files','vibeReferenceLibraryPanel','Biblioteca de referências','INSPIRAÇÕES, EXEMPLOS E MATERIAIS POR CLIENTE',featureError('client_reference_items')+form+'<div class="vibe-extra-grid">'+(rows||'<div class="vibe-extra-empty">Ainda não existem referências guardadas.</div>')+'</div>',true);
+}
+async function saveReference(e){
+ e.preventDefault();
+ const admin=isAdmin(),client=admin?$('vReferenceClient')?.value:clientId();
+ if(!client){say('vReferenceStatus','Seleciona um cliente.');return}
+ const title=$('vReferenceTitle').value.trim(),url=$('vReferenceUrl').value.trim(),file=$('vReferenceFile')?.files?.[0];
+ if(!title){say('vReferenceStatus','Indica um título.');return}
+ if(url&&!/^https?:\/\//i.test(url)){say('vReferenceStatus','A ligação deve começar por https:// ou http://.');return}
+ if(file&&file.size>10*1024*1024){say('vReferenceStatus','O ficheiro não pode ultrapassar 10 MB.');return}
+ if(file&&!['image/png','image/jpeg','image/webp','application/pdf'].includes(file.type)){say('vReferenceStatus','Formato não suportado. Usa PNG, JPG, WebP ou PDF.');return}
+ let filePath=null,mediaType='link';
+ if(file){
+  const safe=file.name.normalize('NFKD').replace(/[^a-zA-Z0-9._-]+/g,'-').slice(-90)||'referencia';
+  filePath=client+'/references/'+Date.now()+'-'+safe;
+  const {error}=await db().storage.from('vibe-client-files').upload(filePath,file,{upsert:false,contentType:file.type});
+  if(error){say('vReferenceStatus','Não foi possível carregar o ficheiro: '+error.message);return}
+  mediaType=file.type.startsWith('image/')?'image':'document';
+ }
+ const project=$('vReferenceProject')?.value||null;
+ if(project&&!projectsFor(client).some(p=>String(p.id)===String(project))){if(filePath)await db().storage.from('vibe-client-files').remove([filePath]);say('vReferenceStatus','O projeto selecionado não pertence a este cliente.');return}
+ const payload={client_id:client,project_id:project,title,description:$('vReferenceDescription').value.trim(),reference_url:url||null,file_path:filePath,media_type:mediaType,category:$('vReferenceCategory').value,created_by:me().id};
+ const {error}=await db().from('client_reference_items').insert(payload);
+ if(error){if(filePath)await db().storage.from('vibe-client-files').remove([filePath]);say('vReferenceStatus','Não foi possível guardar: '+error.message);return}
+ await activity(client,'Nova referência guardada: '+title,'reference');
+ await load();
+}
+async function deleteReference(id){
+ const item=data.references.find(x=>x.id===id);if(!item)return;
+ if(!isAdmin()&&String(item.client_id)!==String(clientId()))return;
+ if(!confirm('Eliminar esta referência?'))return;
+ const {error}=await db().from('client_reference_items').delete().eq('id',id);
+ if(error){alert(error.message);return}
+ if(item.file_path)await db().storage.from('vibe-client-files').remove([item.file_path]);
+ await load();
+}
+function renderBriefings(){
+ const admin=isAdmin(),clients=customerRows();
+ const list=data.briefings.filter(x=>admin||String(x.client_id)===String(clientId()));
+ const clientOptions=clients.map(c=>'<option value="'+esc(c.id)+'">'+esc(c.full_name||c.email||'Cliente')+'</option>').join('');
+ const initialClient=admin?'':clientId();
+ const projectOptions=projectsFor(initialClient).map(p=>'<option value="'+esc(p.id)+'">'+esc(p.title)+'</option>').join('');
+ const form='<form id="vBriefingForm" class="vibe-extra-form">'+(admin?'<div class="field"><label for="vBriefingClient">Cliente</label><select id="vBriefingClient" required><option value="">Seleciona um cliente</option>'+clientOptions+'</select></div>':'')+
+ '<div class="field"><label for="vBriefingProject">Projeto (opcional)</label><select id="vBriefingProject"><option value="">Pedido / briefing geral</option>'+projectOptions+'</select></div>'+
+ '<div class="field"><label for="vBriefingTitle">Nome do briefing</label><input id="vBriefingTitle" maxlength="180" required placeholder="Ex.: Campanha de lançamento"></div>'+
+ '<div class="field"><label for="vBriefingService">Tipo de trabalho</label><select id="vBriefingService" required><option value="">Seleciona</option><option>Gestão de redes sociais</option><option>Criação de conteúdo</option><option>Estratégia digital</option><option>Identidade visual</option><option>Website</option><option>Campanha / lançamento</option><option>Outro</option></select></div>'+
+ '<div class="field full"><label for="vBriefingObjective">Objetivo principal</label><textarea id="vBriefingObjective" required maxlength="3000" placeholder="O que queres alcançar com este trabalho?"></textarea></div>'+
+ '<div class="field"><label for="vBriefingAudience">Público-alvo</label><textarea id="vBriefingAudience" maxlength="1500" placeholder="Quem queremos alcançar?"></textarea></div>'+
+ '<div class="field"><label for="vBriefingPlatforms">Canais / plataformas</label><input id="vBriefingPlatforms" maxlength="500" placeholder="Instagram, TikTok, website…"></div>'+
+ '<div class="field"><label for="vBriefingTone">Tom e linguagem</label><select id="vBriefingTone"><option value="">A definir</option><option>Profissional</option><option>Próximo e descontraído</option><option>Elegante e premium</option><option>Jovem e energético</option><option>Informativo</option><option>Criativo e ousado</option></select></div>'+
+ '<div class="field"><label for="vBriefingDeadline">Prazo desejado</label><input id="vBriefingDeadline" type="date"></div>'+
+ '<div class="field full"><label for="vBriefingVisual">Direção visual e referências</label><textarea id="vBriefingVisual" maxlength="3000" placeholder="Descreve o estilo, cores, exemplos ou ligações que gostas."></textarea></div>'+
+ '<div class="field full"><label for="vBriefingDeliverables">O que deve ser entregue?</label><textarea id="vBriefingDeliverables" maxlength="3000" placeholder="Ex.: 8 publicações, 3 stories e uma página de apresentação."></textarea></div>'+
+ '<div class="field full"><label for="vBriefingNotes">Informações adicionais</label><textarea id="vBriefingNotes" maxlength="3000" placeholder="Restrições, materiais disponíveis, pontos obrigatórios…"></textarea></div>'+
+ '<button class="primary small" type="submit">Enviar briefing</button><span id="vBriefingStatus" class="vibe-extra-status" role="status" aria-live="polite"></span></form>';
+ const rows=list.map(item=>{
+  const owner=clients.find(c=>String(c.id)===String(item.client_id));
+  const status=admin?'<select data-briefing-status="'+esc(item.id)+'"><option '+(item.status==='Recebido'?'selected':'')+'>Recebido</option><option '+(item.status==='Em análise'?'selected':'')+'>Em análise</option><option '+(item.status==='A aguardar cliente'?'selected':'')+'>A aguardar cliente</option><option '+(item.status==='Aprovado'?'selected':'')+'>Aprovado</option><option '+(item.status==='Concluído'?'selected':'')+'>Concluído</option></select>':'<span class="tag blue">'+esc(item.status)+'</span>';
+  return '<article class="vibe-extra-article"><div class="vibe-extra-row"><div class="vibe-extra-main"><h4>'+esc(item.title)+'</h4><p>'+esc(item.service)+' · '+date(item.created_at)+(admin?' · '+esc(owner?.full_name||owner?.email||'Cliente'):'')+'</p></div>'+status+'</div>'+
+   '<div class="vibe-extra-body"><b>Objetivo:</b> '+esc(item.objective)+'\n<b>Público:</b> '+esc(item.audience||'Não indicado')+'\n<b>Plataformas:</b> '+esc(item.platforms||'Não indicado')+'\n<b>Tom:</b> '+esc(item.tone||'A definir')+'\n<b>Prazo:</b> '+date(item.deadline)+'\n<b>Direção visual:</b> '+esc(item.visual_direction||'Não indicado')+'\n<b>Entregáveis:</b> '+esc(item.deliverables||'Não indicado')+'\n<b>Notas:</b> '+esc(item.extra_notes||'—')+'</div>'+
+   (admin?'<div class="field"><label for="vBriefingNote_'+esc(item.id)+'">Nota interna / resposta ao cliente</label><textarea id="vBriefingNote_'+esc(item.id)+'" maxlength="3000">'+esc(item.admin_note||'')+'</textarea><button type="button" class="action" data-briefing-note="'+esc(item.id)+'">Guardar nota</button></div>':(item.admin_note?'<div class="vibe-extra-body"><b>Nota da Vibe Digital:</b> '+esc(item.admin_note)+'</div>':''))+'</article>';
+ }).join('');
+ panel('view-projects','vibeSmartBriefingsPanel','Briefings inteligentes','RECOLHA GUIADA DE OBJETIVOS E REQUISITOS',featureError('client_briefings')+'<p class="vibe-extra-note">O formulário organiza as informações essenciais e ajuda a equipa a preparar cada trabalho com menos trocas de mensagens.</p>'+form+'<div class="vibe-extra-list">'+(rows||'<div class="vibe-extra-empty">Ainda não existem briefings enviados.</div>')+'</div>',true);
+}
+async function saveBriefing(e){
+ e.preventDefault();const admin=isAdmin(),client=admin?$('vBriefingClient')?.value:clientId();
+ if(!client){say('vBriefingStatus','Seleciona um cliente.');return}
+ const project=$('vBriefingProject')?.value||null;
+ if(project&&!projectsFor(client).some(p=>String(p.id)===String(project))){say('vBriefingStatus','O projeto selecionado não pertence a este cliente.');return}
+ const payload={client_id:client,project_id:project,title:$('vBriefingTitle').value.trim(),service:$('vBriefingService').value,objective:$('vBriefingObjective').value.trim(),audience:$('vBriefingAudience').value.trim(),platforms:$('vBriefingPlatforms').value.trim(),tone:$('vBriefingTone').value,deadline:$('vBriefingDeadline').value||null,visual_direction:$('vBriefingVisual').value.trim(),deliverables:$('vBriefingDeliverables').value.trim(),extra_notes:$('vBriefingNotes').value.trim(),created_by:me().id};
+ if(!payload.title||!payload.service||!payload.objective){say('vBriefingStatus','Preenche o nome, o tipo de trabalho e o objetivo principal.');return}
+ const {error}=await db().from('client_briefings').insert(payload);
+ if(error){say('vBriefingStatus','Não foi possível enviar: '+error.message);return}
+ await activity(client,'Briefing enviado: '+payload.title,'briefing');
+ await load();
+}
+async function updateBriefing(id,patch){
+ if(!isAdmin())return;
+ const {error}=await db().from('client_briefings').update({...patch,updated_at:new Date().toISOString()}).eq('id',id);
+ if(error){alert('Não foi possível atualizar o briefing: '+error.message);return}
+ await load();
+}
+
 function render(){
  ensureViews();addStyles();
  if(!isAdmin())adminPanelIds.forEach(id=>{const el=$(id);if(el){el.hidden=true;el.replaceChildren()}});
  if(data.errors.module)panel('view-overview','vibeFeatureModuleError','Funcionalidades adicionais','ESTADO DO CARREGAMENTO','<div class="vibe-extra-error">Ocorreu um erro ao iniciar as funcionalidades: '+esc(data.errors.module)+'</div>');
  else $('vibeFeatureModuleError')?.remove();
- renderTasks();renderBrandPortal();renderOnboarding();renderHistory();renderTemplates();renderGoals();renderRules();renderReferrals();renderHelp();renderNotifications();window.lucide?.createIcons();
+ renderTasks();renderBrandPortal();renderReferences();renderBriefings();renderOnboarding();renderHistory();renderTemplates();renderGoals();renderRules();renderReferrals();renderHelp();renderNotifications();window.lucide?.createIcons();
 }
 document.addEventListener('submit',e=>{
  if(e.target.id==='vTaskForm')createTask(e);
  if(e.target.id==='vBrandForm')saveBrandProfile(e);
+ if(e.target.id==='vReferenceForm')saveReference(e);
+ if(e.target.id==='vBriefingForm')saveBriefing(e);
  if(e.target.id==='vTemplateForm')saveTemplate(e);
  if(e.target.id==='vGoalForm')saveGoal(e);
  if(e.target.id==='vRuleForm')saveRule(e);
@@ -394,6 +506,7 @@ document.addEventListener('input',e=>{
 document.addEventListener('change',e=>{
  const t=e.target;
  if(t.matches('[data-task-state]'))updateTask(t.dataset.taskState,t.value);
+ if(t.matches('[data-briefing-status]'))updateBriefing(t.dataset.briefingStatus,{status:t.value});
  if(t.id==='vTaskClient'){const client=t.value,project=$('vTaskProject');project?.querySelectorAll('option[data-client]').forEach(o=>o.hidden=Boolean(client)&&o.dataset.client!==client);if(project?.selectedOptions[0]?.hidden)project.value=''}
  if(t.matches('[data-onboard]'))toggleOnboard(t.dataset.onboard,t.checked);
  if(t.matches('[data-rule-toggle]'))setRule(t.dataset.ruleToggle,{is_enabled:t.checked});
@@ -407,6 +520,8 @@ document.addEventListener('click',async e=>{
  const b=e.target.closest('button');if(!b)return;
  if(b.dataset.openView){document.querySelectorAll('.section-view').forEach(x=>x.classList.remove('active'));$('view-'+b.dataset.openView)?.classList.add('active');document.querySelectorAll('[data-view]').forEach(x=>x.classList.toggle('active',x.dataset.view===b.dataset.openView))}
  if(b.dataset.taskDelete)deleteTask(b.dataset.taskDelete);
+ if(b.dataset.referenceDelete)deleteReference(b.dataset.referenceDelete);
+ if(b.dataset.briefingNote){const id=b.dataset.briefingNote;updateBriefing(id,{admin_note:$('vBriefingNote_'+id)?.value.trim()||''})}
  if(b.id==='vHistoryRefresh')load();
  if(b.dataset.notificationRead)markNotification(b.dataset.notificationRead);
  if(b.dataset.tcopy){const t=data.templates.find(x=>x.id===b.dataset.tcopy);try{await navigator.clipboard.writeText(t?.body||'');b.textContent='Copiado';if(t&&!preview())await activity(isAdmin()?null:clientId(),'Modelo copiado: '+t.title,'template_copy')}catch{alert('Não foi possível copiar. Podes selecionar o texto do modelo.')}}
