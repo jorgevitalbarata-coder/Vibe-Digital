@@ -9,11 +9,12 @@ const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const date=v=>v?new Date(String(v).length===10?v+'T12:00:00':v).toLocaleDateString('pt-PT'):'—';
 const defaults=[['perfil','Confirma os teus dados','Revê o nome, o email e os contactos associados à tua conta.',10],['marca','Partilha a identidade da marca','Disponibiliza o logótipo, as cores e algumas referências da marca.',20],['briefing','Define os objetivos','Explica o público, os serviços e os resultados que pretendes alcançar.',30],['materiais','Disponibiliza materiais','Coloca os ficheiros essenciais no Centro de Ficheiros.',40],['arranque','Confirma o plano de trabalho','Revê o âmbito do projeto e os próximos passos com a Vibe Digital.',50]];
 let started=false,loading=false,queued=false,historyTerm='',historyType='',templateTerm='',templateCategory='',helpTerm='',historyClient='',goalSearch='',goalFilter='all',editingGoal=null,editingHelp=null,editingTemplate=null,editingRule=null;
-const data={tasks:[],onboard:[],templates:[],goals:[],rules:[],codes:[],referrals:[],articles:[],notifications:[],history:[],errors:{}};
+const data={tasks:[],onboard:[],templates:[],goals:[],rules:[],codes:[],referrals:[],articles:[],notifications:[],history:[],brands:[],errors:{}};
+let selectedBrandClient='';
 function addStyles(){
  if($('vibeNewFeaturesCSS'))return;
  const s=document.createElement('style');s.id='vibeNewFeaturesCSS';
- s.textContent='.vibe-extra{margin-top:16px}.vibe-extra-error{padding:10px 12px;background:#fff7ed;border:1px solid #fed7aa;color:#9a3412;border-radius:10px;font-size:11px;line-height:1.55;margin:10px 0}.vibe-extra-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.vibe-extra-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0}.vibe-extra-form .field{margin:0;min-width:0}.vibe-extra-form .full{grid-column:1/-1}.vibe-extra-form label{display:block;color:var(--muted);font-size:11px;font-weight:800;margin-bottom:5px}.vibe-extra-form input,.vibe-extra-form select,.vibe-extra-form textarea,.vibe-extra-toolbar input,.vibe-extra-toolbar select{width:100%;min-width:0;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink);padding:10px 12px;font:inherit;font-size:12px}.vibe-extra-form textarea{min-height:84px;resize:vertical}.vibe-extra-form button{justify-self:start}.vibe-extra-toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:10px 0}.vibe-extra-toolbar>*{flex:1;min-width:150px}.vibe-extra-list{display:grid;gap:8px;margin-top:12px}.vibe-extra-row{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:12px 0;border-top:1px solid var(--line)}.vibe-extra-row:first-child{border-top:0}.vibe-extra-main{min-width:0;flex:1}.vibe-extra-main b{display:block;font-size:12px;color:var(--navy)}.vibe-extra-main small{display:block;color:var(--muted);font-size:10px;margin-top:4px;line-height:1.55}.vibe-extra-main p{white-space:pre-wrap;overflow-wrap:anywhere;font-size:11px;line-height:1.6;margin:7px 0 0;color:var(--ink)}.vibe-extra-actions{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.vibe-extra-empty{padding:16px;border:1px dashed var(--line);border-radius:11px;text-align:center;color:var(--muted);font-size:11px}.vibe-extra-progress{height:8px;background:var(--pale);border-radius:99px;overflow:hidden;margin:8px 0}.vibe-extra-progress span{display:block;height:100%;background:var(--blue);border-radius:inherit}.vibe-extra-body{white-space:pre-wrap;background:var(--pale);border-radius:10px;padding:12px;margin-top:8px;font-size:11px;line-height:1.65;overflow-wrap:anywhere}.vibe-extra-code{font:800 21px Manrope;letter-spacing:3px;color:var(--blue);padding:10px 14px;border:1px dashed var(--blue);border-radius:10px;display:inline-block;background:var(--pale)}.vibe-extra-article{border:1px solid var(--line);border-radius:12px;padding:14px;background:#fff}.vibe-extra-article h4{margin:0 0 5px;color:var(--navy);font:800 14px Manrope}.vibe-extra-article p{margin:0;color:var(--muted);font-size:11px;line-height:1.6}.vibe-extra-check{display:flex;align-items:flex-start;gap:10px;padding:12px 0;border-top:1px solid var(--line)}.vibe-extra-check input{width:17px;height:17px;margin-top:2px;accent-color:var(--blue)}.vibe-extra-check label{flex:1;font-size:12px;font-weight:800}.vibe-extra-check small{display:block;font-size:10px;font-weight:400;color:var(--muted);margin-top:4px;line-height:1.5}.vibe-extra-note,.vibe-extra-status{font-size:10px;color:var(--muted);line-height:1.6}.vibe-extra-status{min-height:16px;margin-top:8px}@media(max-width:700px){.vibe-extra-grid,.vibe-extra-form{grid-template-columns:1fr}.vibe-extra-form .full{grid-column:1}.vibe-extra-row{flex-direction:column}.vibe-extra-actions{width:100%}}';
+ s.textContent='.vibe-brand-preview{display:flex;align-items:center;gap:14px;padding:14px;border:1px solid var(--line);border-radius:13px;background:var(--pale);margin:12px 0}.vibe-brand-preview img{width:76px;height:76px;object-fit:contain;background:#fff;border:1px solid var(--line);border-radius:12px;padding:8px}.vibe-brand-preview>div:last-child{min-width:0}.vibe-brand-preview b,.vibe-brand-preview small{display:block}.vibe-brand-preview b{font:800 15px Manrope;color:var(--navy);overflow-wrap:anywhere}.vibe-brand-preview small{font-size:10px;color:var(--muted);margin-top:4px}.vibe-brand-placeholder{width:76px;height:76px;flex:0 0 76px;border:1px dashed #b7c8dc;border-radius:12px;display:grid;place-items:center;align-content:center;gap:5px;color:var(--muted);font-size:9px;text-align:center}.vibe-brand-color{display:flex;align-items:center;gap:9px}.vibe-brand-color input{width:48px;height:38px;padding:3px}.vibe-brand-color span{font-size:11px;color:var(--muted)}.vibe-brand-check{display:flex;align-items:center;gap:8px;font-size:11px;color:var(--ink)}.vibe-brand-check input{width:16px;height:16px}.vibe-extra{margin-top:16px}.vibe-extra-error{padding:10px 12px;background:#fff7ed;border:1px solid #fed7aa;color:#9a3412;border-radius:10px;font-size:11px;line-height:1.55;margin:10px 0}.vibe-extra-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.vibe-extra-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0}.vibe-extra-form .field{margin:0;min-width:0}.vibe-extra-form .full{grid-column:1/-1}.vibe-extra-form label{display:block;color:var(--muted);font-size:11px;font-weight:800;margin-bottom:5px}.vibe-extra-form input,.vibe-extra-form select,.vibe-extra-form textarea,.vibe-extra-toolbar input,.vibe-extra-toolbar select{width:100%;min-width:0;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink);padding:10px 12px;font:inherit;font-size:12px}.vibe-extra-form textarea{min-height:84px;resize:vertical}.vibe-extra-form button{justify-self:start}.vibe-extra-toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:10px 0}.vibe-extra-toolbar>*{flex:1;min-width:150px}.vibe-extra-list{display:grid;gap:8px;margin-top:12px}.vibe-extra-row{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:12px 0;border-top:1px solid var(--line)}.vibe-extra-row:first-child{border-top:0}.vibe-extra-main{min-width:0;flex:1}.vibe-extra-main b{display:block;font-size:12px;color:var(--navy)}.vibe-extra-main small{display:block;color:var(--muted);font-size:10px;margin-top:4px;line-height:1.55}.vibe-extra-main p{white-space:pre-wrap;overflow-wrap:anywhere;font-size:11px;line-height:1.6;margin:7px 0 0;color:var(--ink)}.vibe-extra-actions{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.vibe-extra-empty{padding:16px;border:1px dashed var(--line);border-radius:11px;text-align:center;color:var(--muted);font-size:11px}.vibe-extra-progress{height:8px;background:var(--pale);border-radius:99px;overflow:hidden;margin:8px 0}.vibe-extra-progress span{display:block;height:100%;background:var(--blue);border-radius:inherit}.vibe-extra-body{white-space:pre-wrap;background:var(--pale);border-radius:10px;padding:12px;margin-top:8px;font-size:11px;line-height:1.65;overflow-wrap:anywhere}.vibe-extra-code{font:800 21px Manrope;letter-spacing:3px;color:var(--blue);padding:10px 14px;border:1px dashed var(--blue);border-radius:10px;display:inline-block;background:var(--pale)}.vibe-extra-article{border:1px solid var(--line);border-radius:12px;padding:14px;background:#fff}.vibe-extra-article h4{margin:0 0 5px;color:var(--navy);font:800 14px Manrope}.vibe-extra-article p{margin:0;color:var(--muted);font-size:11px;line-height:1.6}.vibe-extra-check{display:flex;align-items:flex-start;gap:10px;padding:12px 0;border-top:1px solid var(--line)}.vibe-extra-check input{width:17px;height:17px;margin-top:2px;accent-color:var(--blue)}.vibe-extra-check label{flex:1;font-size:12px;font-weight:800}.vibe-extra-check small{display:block;font-size:10px;font-weight:400;color:var(--muted);margin-top:4px;line-height:1.5}.vibe-extra-note,.vibe-extra-status{font-size:10px;color:var(--muted);line-height:1.6}.vibe-extra-status{min-height:16px;margin-top:8px}@media(max-width:700px){.vibe-extra-grid,.vibe-extra-form{grid-template-columns:1fr}.vibe-extra-form .full{grid-column:1}.vibe-extra-row{flex-direction:column}.vibe-extra-actions{width:100%}}';
  document.head.appendChild(s);
 }
 function ensureViews(){
@@ -55,9 +56,10 @@ async function load(){
    query('referral_leads',q=>q.order('created_at',{ascending:false})),
    query('help_articles',q=>q.order('sort_order').order('title')),
    a?Promise.resolve([]):query('client_notifications',q=>q.order('created_at',{ascending:false}).limit(100)),
-   query('activity_logs',q=>q.order('created_at',{ascending:false}).limit(500))
+   query('activity_logs',q=>q.order('created_at',{ascending:false}).limit(500)),
+   query('client_brand_profiles')
   ]);
-  [data.tasks,data.onboard,data.templates,data.goals,data.rules,data.codes,data.referrals,data.articles,data.notifications,data.history]=result;
+  [data.tasks,data.onboard,data.templates,data.goals,data.rules,data.codes,data.referrals,data.articles,data.notifications,data.history,data.brands]=result;
   if(!a)data.notifications=data.notifications.filter(n=>n.client_id===clientId());
   if(a){
    const have=new Set(data.onboard.map(x=>x.client_id+'|'+x.step_key)),missing=[];
@@ -306,15 +308,76 @@ function renderNotifications(){
  const body=featureError('client_notifications')+'<div class="vibe-extra-list">'+(data.notifications.map(n=>'<div class="vibe-extra-row"><div class="vibe-extra-main"><b>'+esc(n.title)+'</b><small>'+date(n.created_at)+' · '+(n.is_read?'Lida':'Por ler')+'</small><p>'+esc(n.message)+'</p></div>'+(n.is_read?'':'<button class="action" data-notification-read="'+esc(n.id)+'" '+(preview()?'disabled':'')+'>Marcar como lida</button>')+'</div>').join('')||'<div class="vibe-extra-empty">Ainda não existem notificações automáticas.</div>')+'</div>';
  panel('view-notifications','vibeAutoNotices','Atualizações automáticas','AVISOS DOS TEUS PROJETOS E CONTEÚDOS',body,true);
 }
+
+function brandRecord(id){return data.brands.find(x=>String(x.client_id)===String(id))||{}}
+async function renderBrandPortal(){
+ const clients=customerRows(),activeClient=isAdmin()?(selectedBrandClient||clients[0]?.id||''):clientId();
+ if(isAdmin()&&!selectedBrandClient&&activeClient)selectedBrandClient=activeClient;
+ const record=brandRecord(activeClient),client=clients.find(x=>String(x.id)===String(activeClient));
+ let logoUrl='';
+ if(record.logo_path){const {data:img}=await db().storage.from('vibe-client-files').createSignedUrl(record.logo_path,3600);logoUrl=img?.signedUrl||''}
+ const options=clients.map(c=>'<option value="'+esc(c.id)+'" '+(c.id===activeClient?'selected':'')+'>'+esc(c.full_name||c.email||'Cliente')+'</option>').join('');
+ const readonly=!isAdmin();
+ const field=(label,name,value,type='text',placeholder='')=>'<div class="field"><label for="vBrand_'+name+'">'+label+'</label><input id="vBrand_'+name+'" name="'+name+'" type="'+type+'" value="'+esc(value||'')+'" placeholder="'+esc(placeholder)+'" '+(readonly?'readonly':'')+'></div>';
+ const area=(label,name,value,placeholder='')=>'<div class="field full"><label for="vBrand_'+name+'">'+label+'</label><textarea id="vBrand_'+name+'" name="'+name+'" '+(readonly?'readonly':'')+' placeholder="'+esc(placeholder)+'">'+esc(value||'')+'</textarea></div>';
+ const swatch=(label,name,value)=>'<div class="field"><label for="vBrand_'+name+'">'+label+'</label><div class="vibe-brand-color"><input id="vBrand_'+name+'" name="'+name+'" type="color" value="'+esc(/^#[0-9a-f]{6}$/i.test(value||'')?value:'#1A6BFF')+'" '+(readonly?'disabled':'')+'><span>'+esc(value||'#1A6BFF')+'</span></div></div>';
+ const body=(isAdmin()?'<div class="vibe-extra-toolbar"><label for="vBrandClient">Cliente</label><select id="vBrandClient"><option value="">Seleciona um cliente</option>'+options+'</select></div>':'<p class="vibe-extra-note">Esta é a identidade de marca que a Vibe Digital utiliza como referência nos teus trabalhos.</p>')+
+ (!activeClient?'<div class="vibe-extra-empty">Ainda não existem clientes para configurar.</div>':
+ '<div class="vibe-brand-preview">'+(logoUrl?'<img src="'+esc(logoUrl)+'" alt="Logótipo de '+esc(record.brand_name||client?.full_name||'marca')+'">':'<div class="vibe-brand-placeholder"><i data-lucide="image"></i><span>Pré-visualização do logótipo</span></div>')+'<div><b>'+esc(record.brand_name||client?.company||client?.full_name||'Identidade da marca')+'</b><small>Pré-visualização da identidade visual</small></div></div>'+
+ '<form id="vBrandForm" class="vibe-extra-form" data-client-id="'+esc(activeClient)+'">'+
+ field('Nome da marca','brand_name',record.brand_name,'text','Nome público da marca')+
+ field('Website','website_url',record.website_url,'url','https://')+
+ field('Tipo de letra dos títulos','heading_font',record.heading_font||'Manrope')+
+ field('Tipo de letra do texto','body_font',record.body_font||'DM Sans')+
+ swatch('Cor principal','primary_color',record.primary_color||'#1A6BFF')+
+ swatch('Cor secundária','secondary_color',record.secondary_color||'#071D3A')+
+ swatch('Cor de destaque','accent_color',record.accent_color||'#16C6E8')+
+ area('Tom de comunicação','tone_of_voice',record.tone_of_voice,'Ex.: próximo, profissional, descontraído…')+
+ area('Público-alvo','target_audience',record.target_audience,'A quem se dirige a marca?')+
+ area('Serviços e produtos','services',record.services,'Principais serviços, produtos e propostas de valor.')+
+ area('Regras visuais','visual_guidelines',record.visual_guidelines,'Cores a privilegiar, estilos, elementos a evitar…')+
+ area('Regras de comunicação','communication_rules',record.communication_rules,'Palavras preferidas, expressões a evitar, idioma…')+
+ (isAdmin()?'<div class="field full"><label for="vBrandLogo">Logótipo (PNG, JPG, SVG ou WebP)</label><input id="vBrandLogo" name="logo" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml"><small class="vibe-extra-note">Máximo 10 MB. O ficheiro fica guardado na pasta privada do cliente.</small></div><div class="field full"><label class="vibe-brand-check"><input id="vBrandRemoveLogo" type="checkbox"> Remover o logótipo atual</label></div><button class="primary small" type="submit">Guardar identidade da marca</button>':'')+
+ '<span class="vibe-extra-status" id="vBrandStatus" role="status" aria-live="polite"></span></form>');
+ panel('view-clients','vibeBrandPortalPanel','Portal de marca','IDENTIDADE VISUAL E REGRAS DE CADA CLIENTE',body,true);
+ $('vBrandClient')?.addEventListener('change',e=>{selectedBrandClient=e.target.value;renderBrandPortal()});
+ document.querySelectorAll('#vBrandForm input[type="color"]').forEach(input=>input.addEventListener('input',()=>{input.nextElementSibling.textContent=input.value}));
+ window.lucide?.createIcons();
+}
+async function saveBrandProfile(e){
+ e.preventDefault();if(!isAdmin())return;
+ const form=e.currentTarget,client=form.dataset.clientId;if(!client)return;
+ const value=name=>form.elements[name]?.value?.trim()||'';
+ const payload={client_id:client,brand_name:value('brand_name'),website_url:value('website_url'),heading_font:value('heading_font'),body_font:value('body_font'),primary_color:value('primary_color'),secondary_color:value('secondary_color'),accent_color:value('accent_color'),tone_of_voice:value('tone_of_voice'),target_audience:value('target_audience'),services:value('services'),visual_guidelines:value('visual_guidelines'),communication_rules:value('communication_rules'),updated_by:me().id,updated_at:new Date().toISOString()};
+ const file=$('vBrandLogo')?.files?.[0],old=brandRecord(client).logo_path;
+ if(file){
+  if(file.size>10*1024*1024){say('vBrandStatus','O logótipo não pode ultrapassar 10 MB.');return}
+  if(!['image/png','image/jpeg','image/webp','image/svg+xml'].includes(file.type)){say('vBrandStatus','Formato não suportado. Usa PNG, JPG, SVG ou WebP.');return}
+  const safe=file.name.normalize('NFKD').replace(/[^a-zA-Z0-9._-]+/g,'-').slice(-90)||'logo';
+  const path=client+'/brand/'+Date.now()+'-'+safe;
+  const {error:uploadError}=await db().storage.from('vibe-client-files').upload(path,file,{upsert:false,contentType:file.type});
+  if(uploadError){say('vBrandStatus','Não foi possível carregar o logótipo: '+uploadError.message);return}
+  payload.logo_path=path;
+ }else if($('vBrandRemoveLogo')?.checked)payload.logo_path=null;
+ else if(old)payload.logo_path=old;
+ const {error}=await db().from('client_brand_profiles').upsert(payload,{onConflict:'client_id'});
+ if(error){if(file&&payload.logo_path)await db().storage.from('vibe-client-files').remove([payload.logo_path]);say('vBrandStatus','Não foi possível guardar: '+error.message);return}
+ if(old&&payload.logo_path!==old)await db().storage.from('vibe-client-files').remove([old]);
+ await activity(client,'Identidade da marca atualizada.','brand_profile');
+ say('vBrandStatus','Identidade da marca guardada com sucesso.');
+ await load();
+}
+
 function render(){
  ensureViews();addStyles();
  if(!isAdmin())adminPanelIds.forEach(id=>{const el=$(id);if(el){el.hidden=true;el.replaceChildren()}});
  if(data.errors.module)panel('view-overview','vibeFeatureModuleError','Funcionalidades adicionais','ESTADO DO CARREGAMENTO','<div class="vibe-extra-error">Ocorreu um erro ao iniciar as funcionalidades: '+esc(data.errors.module)+'</div>');
  else $('vibeFeatureModuleError')?.remove();
- renderTasks();renderOnboarding();renderHistory();renderTemplates();renderGoals();renderRules();renderReferrals();renderHelp();renderNotifications();window.lucide?.createIcons();
+ renderTasks();renderBrandPortal();renderOnboarding();renderHistory();renderTemplates();renderGoals();renderRules();renderReferrals();renderHelp();renderNotifications();window.lucide?.createIcons();
 }
 document.addEventListener('submit',e=>{
  if(e.target.id==='vTaskForm')createTask(e);
+ if(e.target.id==='vBrandForm')saveBrandProfile(e);
  if(e.target.id==='vTemplateForm')saveTemplate(e);
  if(e.target.id==='vGoalForm')saveGoal(e);
  if(e.target.id==='vRuleForm')saveRule(e);
