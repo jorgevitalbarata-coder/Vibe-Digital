@@ -2053,7 +2053,7 @@ startLiveUpdates=function(){
  const filter=isClientUI()?'client_id=eq.'+activeClientId():null;
  let channel=supabase.channel('vibe-dashboard-'+user.id+(isClientPreview()?'-preview':''));
  const subscribe=(table)=>{channel=channel.on('postgres_changes',{event:'*',schema:'public',table,...(filter?{filter}:{})},queueLiveRefresh)};
- ['projects','project_requests','content_posts','activity_logs','project_notifications','chat_messages','client_plan_requests','project_timeline','monthly_plan_subscriptions','monthly_plan_responses'].forEach(subscribe);
+ ['projects','project_requests','content_posts','activity_logs','project_notifications','chat_messages','client_plan_requests','project_timeline','monthly_plan_subscriptions','monthly_plan_responses','client_reference_items','client_briefings'].forEach(subscribe);
  channel=channel.on('postgres_changes',{event:'*',schema:'public',table:'monthly_plan_payments'},queueLiveRefresh);
  if(adminActionsAllowed()){
   ['profiles','contact_requests','notification_delivery_logs','crm_opportunities','crm_interactions'].forEach(subscribe);
