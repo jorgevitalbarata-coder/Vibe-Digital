@@ -747,6 +747,60 @@ html[data-theme="dark"] .mobile-nav-more-grid .side-link.active{background:var(-
  .welcome h1{font-size:22px}
 }
 </style>
+<style id="vibe-mobile-topbar-fix">
+/* A marca e os controlos da conta ocupam linhas distintas em telemóveis. */
+@media(max-width:600px){
+ .topbar{
+  display:grid!important;
+  grid-template-columns:minmax(0,1fr)!important;
+  grid-template-rows:auto auto auto!important;
+  align-items:center;
+  gap:9px!important;
+  padding:11px 14px!important;
+ }
+ .topbar>.brand{
+  grid-column:1!important;
+  grid-row:1!important;
+  justify-self:start;
+  width:max-content;
+  max-width:100%;
+  min-width:0;
+  white-space:nowrap;
+ }
+ .topbar>.brand>span{white-space:nowrap}
+ .topbar .userbox{
+  grid-column:1!important;
+  grid-row:2!important;
+  display:flex;
+  justify-content:flex-start!important;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:8px;
+  width:100%;
+  max-width:100%;
+  min-width:0;
+  margin:0;
+ }
+ .topbar .userbox>*{flex:0 0 auto;min-width:0;max-width:100%}
+ .topbar #previewClientBtn,.topbar .preview-exit{
+  min-height:38px;
+  padding:8px 11px;
+  white-space:nowrap;
+  font-size:11px;
+ }
+ .topbar .account-menu-wrap{display:flex;align-items:center}
+ .topbar .account-avatar{width:36px;height:36px;flex:0 0 36px}
+ .topbar .logout{min-height:38px;padding:8px 11px;white-space:nowrap}
+ .topbar .global-client-search{
+  grid-column:1!important;
+  grid-row:3!important;
+  width:100%;
+  max-width:100%;
+  min-width:0;
+  margin:0;
+ }
+}
+</style>
 </head>
 <body>
 <section class="auth" id="authView"><div class="auth-brand"><a class="brand" href="index.html"><img src="assets/vibe-mark.png" alt=""><span>vibe<span>digital</span>.</span></a><div class="brand-copy"><small>VIBE DIGITAL / ESPAÇO DE TRABALHO</small><h1>As boas ideias<br>também precisam<br>de <span style="color:#55d4f5">um lugar.</span></h1><p>Um espaço simples para acompanhar projetos, organizar conteúdos e manter tudo em sintonia.</p></div><div class="brand-foot">© Vibe Digital · Espaço de Trabalho</div></div><div class="auth-side"><div class="auth-card"><div class="eyebrow">Área reservada</div><h2 id="authTitle">Bem-vindo.</h2><p class="sub">Entra na tua conta para acompanhares o teu trabalho com a Vibe Digital.</p><div class="tabs"><button class="active" id="loginTab">Iniciar sessão</button><button id="signupTab">Criar conta</button></div><form id="authForm"><div class="field hidden" id="nameField"><label for="fullName">Nome</label><input id="fullName" autocomplete="name" placeholder="O teu nome"></div><div class="field"><label for="authEmail"><i data-lucide="mail"></i> Email</label><input id="authEmail" type="email" autocomplete="email" required placeholder="nome@email.com"></div><div class="field"><label for="authPassword"><i data-lucide="lock-keyhole"></i> Palavra-passe</label><div class="password-wrap"><input id="authPassword" type="password" autocomplete="current-password" minlength="8" required placeholder="Mínimo de 8 caracteres"><button class="toggle-password" type="button" id="togglePassword" aria-label="Mostrar palavra-passe" aria-pressed="false" title="Mostrar palavra-passe"><i data-lucide="eye"></i></button></div></div><button class="primary" id="authSubmit">Entrar na minha área <i data-lucide="arrow-up-right"></i></button></form><div class="auth-divider"><span>ou</span></div><button class="google-btn" id="googleSignIn" type="button"><span class="google-g">G</span>Continuar com Google</button><div class="auth-links" id="forgotLinkWrap"><button class="text-link" type="button" id="forgotPassword">Esqueceu a palavra-passe?</button></div><form id="resetPasswordForm" class="hidden"><div class="field"><label for="newPassword">Nova palavra-passe</label><input id="newPassword" type="password" minlength="8" required autocomplete="new-password" placeholder="Mínimo de 8 caracteres"></div><div class="field"><label for="confirmNewPassword">Confirmar palavra-passe</label><input id="confirmNewPassword" type="password" minlength="8" required autocomplete="new-password" placeholder="Repete a nova palavra-passe"></div><button class="primary" type="submit">Guardar nova palavra-passe</button><button class="text-link" type="button" id="backToLogin">Voltar ao início de sessão</button></form><div class="status" id="authStatus" aria-live="polite"></div><p class="hint">O acesso é pessoal. Os clientes só podem consultar os seus próprios projetos e conteúdos.</p><p class="hint"><a href="privacidade.html" target="_blank" rel="noopener">Privacidade e Cookies</a> · <a href="termos.html" target="_blank" rel="noopener">Termos e Condições</a></p></div></div></section>
